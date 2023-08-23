@@ -62,7 +62,8 @@ def dwell_zone_log_sync():
 
             for key, value in data.items():
                 
-                log_id = db.add_dwell_log(value['zone_id'],
+                log_id = db.add_dwell_log(value['camera_id'],
+                                          value['zone_id'],
                                           value['track_id'],
                                           value['start_times'],
                                           value['end_times'],
@@ -95,11 +96,12 @@ def dwell_zone_unmanned_log_sync():
 
             for key, value in data.items():
                 
-                log_id = db.add_dwell_unmanned_log(value['zone_id'],
-                                          value['start_time'],
-                                          value['end_time'],
-                                          value['person_type'],
-                                          value['alert_type'])
+                log_id = db.add_dwell_unmanned_log(value['camera_id'],
+                                                    value['zone_id'],
+                                                    value['start_time'],
+                                                    value['end_time'],
+                                                    value['person_type'],
+                                                    value['alert_type'])
 
                 if log_id > 0:
                     added_keys.append(key)
@@ -127,9 +129,10 @@ def manned_log_sync():
 
             for key, value in data.items():
                 
-                log_id = db.add_unmanned_log(value['zone_id'],
-                                          value['start_time'],
-                                          value['end_time'])
+                log_id = db.add_unmanned_log(value['camera_id'],
+                                             value['zone_id'],
+                                             value['start_time'],
+                                             value['end_time'])
 
                 if log_id > 0:
                     added_keys.append(key)

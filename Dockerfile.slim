@@ -16,7 +16,8 @@ RUN apt-get install vim -y
 
 # COPY ./app/dashboard/ /app/dashboard/
 # COPY ./app_secure/ /app/
-COPY ./app/ /app/
+# COPY ./app/ /app/
+COPY ./obfuscated/ /app/
 COPY ./entrypoint-slim.sh /app/entrypoint.sh
 
 EXPOSE 9990

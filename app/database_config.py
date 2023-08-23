@@ -34,10 +34,11 @@ class Database:
         session.close()
         return store_id
     
-    def add_dwell_log(self, zone_id, track_id, start_times, end_times, duration, person_type):
+    def add_dwell_log(self, camera_id, zone_id, track_id, start_times, end_times, duration, person_type):
         session = self.Session()               
         try:                                       
-            log = DwellZoneLogs(zone_id=zone_id,
+            log = DwellZoneLogs(camera_id=camera_id,
+                                zone_id=zone_id,
                        track_id=track_id,
                        start_times=start_times,
                        end_times=end_times,
@@ -55,12 +56,13 @@ class Database:
         
         return log_id
     
-    def add_dwell_unmanned_log(self, zone_id, start_time, end_time, person_type, alert_type):
+    def add_dwell_unmanned_log(self, camera_id, zone_id, start_time, end_time, person_type, alert_type):
         session = self.Session()               
         
         log_id = 0
         try:                                       
-            log = DwellZoneUnmannedLogs(zone_id=zone_id,
+            log = DwellZoneUnmannedLogs(camera_id=camera_id,
+                                        zone_id=zone_id,
                        start_time=start_time,
                        end_time=end_time,
                        person_type=person_type,
@@ -75,11 +77,12 @@ class Database:
         
         return log_id
     
-    def add_unmanned_log(self, zone_id, start_time, end_time):
+    def add_unmanned_log(self, camera_id, zone_id, start_time, end_time):
         session = self.Session()  
         log_id = 0             
         try:                                       
-            log = MannedZoneLogs(zone_id=zone_id,
+            log = MannedZoneLogs(camera_id=camera_id,
+                                 zone_id=zone_id,
                        start_time=start_time,
                        end_time=end_time)
             session.add(log)                                                  

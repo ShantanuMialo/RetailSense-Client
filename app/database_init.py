@@ -62,6 +62,7 @@ class DwellZoneLogs(Base):
     
     log_id = Column(Integer, primary_key=True)
     
+    camera_id = Column(Integer)
     zone_id = Column(Integer)
     track_id = Column(Integer)
     
@@ -78,6 +79,7 @@ class DwellZoneUnmannedLogs(Base):
     
     log_id = Column(Integer, primary_key=True)
     
+    camera_id = Column(Integer)
     zone_id = Column(Integer)
     
     start_time = Column(DateTime)
@@ -93,6 +95,7 @@ class MannedZoneLogs(Base):
     
     log_id = Column(Integer, primary_key=True)
     
+    camera_id = Column(Integer)
     zone_id = Column(Integer)
     
     start_time = Column(DateTime)
@@ -104,6 +107,7 @@ class FootfallZoneLogs(Base):
     __table_args__ = {'extend_existing': True}
     log_id = Column(Integer, primary_key=True)
     
+    camera_id = Column(Integer)
     zone_id = Column(Integer)
     track_id = Column(Integer)
     
