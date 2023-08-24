@@ -66,6 +66,7 @@ class DwellZoneLogs(Base):
     zone_id = Column(Integer)
     track_id = Column(Integer)
     
+    timestamp = Column(DateTime)
     start_times = Column(VARCHAR(None))
     end_times = Column(VARCHAR(None))
     duration = Column(Float)                # In seconds

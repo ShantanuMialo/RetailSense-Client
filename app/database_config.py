@@ -34,7 +34,7 @@ class Database:
         session.close()
         return store_id
     
-    def add_dwell_log(self, camera_id, zone_id, track_id, start_times, end_times, duration, person_type):
+    def add_dwell_log(self, camera_id, zone_id, track_id, start_times, end_times, duration, person_type, timestamp):
         session = self.Session()               
         try:                                       
             log = DwellZoneLogs(camera_id=camera_id,
@@ -43,7 +43,8 @@ class Database:
                        start_times=start_times,
                        end_times=end_times,
                        duration=duration,
-                       person_type=person_type)
+                       person_type=person_type,
+                       timestamp=timestamp)
             session.add(log)                                                  
             session.commit()
             
