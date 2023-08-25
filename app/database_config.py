@@ -1,6 +1,8 @@
 import logging
 import os
 from sqlalchemy.orm import sessionmaker, scoped_session
+import datetime
+from sqlalchemy import func
 from database_init import *
 
 
@@ -95,3 +97,112 @@ class Database:
         session.close()
         
         return log_id
+    
+    def cash_counter_details(self,store_id):
+        session = self.Session()
+        data = []
+        try:
+            zone_category_id = session.query(ZoneCategory.zone_category_id) \
+                            .filter(func.lower((ZoneCategory.zone_name)) == "cash counter").all()
+            
+            result = session.query(Zone.zone_name,Zone.zone_id) \
+                            .filter(Zone.zone_category_id == zone_category_id[0][0],Zone.store_id == store_id).all()
+            for label,value in result:
+                data.append({"label":label,"value":value})
+
+        except Exception as e:
+            logger.exception(f"Failed to get cash counter details {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+        
+    def cash_counter_overview(self,from_date,to_date,store_id):
+        session = self.Session()
+        data = {}
+        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        try:
+            zone_id = [i["value"] for i in self.cash_counter_details(store_id)]
+
+            result = session.query(DwellZoneLogs.zone_id,func.avg(DwellZoneLogs.duration).label("average wait time")) \
+                            .filter(DwellZoneLogs.zone_id.in_(zone_id),DwellZoneLogs.timestamp.between(from_date,to_date)) \
+                            .group_by(DwellZoneLogs.zone_id) \
+                            .order_by(DwellZoneLogs.zone_id) \
+                            .all()
+            
+            for id,duration in result:
+                data[str(id)] = duration
+
+        except Exception as e:
+            logger.exception(f"Failed to get cash counter overview {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+        
+    def cash_counter_overview_table(self,from_date,to_date,store_id):
+        session = self.Session()
+        data = []
+        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        try:
+            zone_category_id = session.query(ZoneCategory.zone_category_id).filter(func.lower((ZoneCategory.zone_name)) == "cash counter").all()
+            
+            result = session.query(Zone.zone_name,func.avg(DwellZoneLogs.duration).label('average wait time'),func.max(DwellZoneLogs.duration).label('maximum wait time'),func.min(DwellZoneLogs.duration).label('min wait time'),func.count(DwellZoneLogs.log_id).label('people count')) \
+                            .outerjoin(DwellZoneLogs,Zone.zone_id == DwellZoneLogs.zone_id) \
+                            .filter(Zone.zone_category_id == zone_category_id[0][0],Zone.store_id == store_id,DwellZoneLogs.timestamp.between(from_date,to_date)) \
+                            .group_by(Zone.zone_name) \
+                            .order_by(Zone.zone_name) \
+                            .all()
+            
+            for row in result:
+                data.append({
+                            "Counter Name": row[0],
+                            "Avg Wait Time": row[1],
+                            "Maximum Wait Time": row[2],
+                            "Min Wait Time": row[3],
+                            "People Count": row[4]
+                        })
+            
+        except Exception as e:
+            logger.exception(f"Failed to get cash counter overview table data {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+
+    def cash_counter_hourly_count(self,zone_id,date):
+        session = self.Session()
+        data = {}
+        date = datetime.datetime.strptime(date,"%Y-%m-%d").date()
+        try:
+            result = session.query(func.extract('hour',DwellZoneLogs.timestamp).label('h'),func.avg(DwellZoneLogs.duration).label('average wait time')) \
+                                    .filter(func.cast(DwellZoneLogs.timestamp,Date) == date,DwellZoneLogs.zone_id == zone_id) \
+                                    .group_by(func.extract('hour', DwellZoneLogs.timestamp)).order_by('h').all()
+
+            active_hours = list(set([int(i[0]) for i in result]))
+            for i in range(24):
+                if i not in active_hours:
+                    result.insert(i,(i,0))
+
+            for hours,avg_wait_time in result:
+                if int(hours) not in data:
+                    data[str(int(hours))] = float(round(avg_wait_time))
+
+        except Exception as e:
+            logger.exception(f"Failed to get hourly cash counter data")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+        
+if __name__ == "__main__":
+    db = Database()
+    print(db.cash_counter_hourly_count(401,"2023-06-01"))

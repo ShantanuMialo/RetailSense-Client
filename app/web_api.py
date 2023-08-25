@@ -144,6 +144,106 @@ def manned_log_sync():
         logger.exception('manned_log_sync FAILED')
         return jsonify({'type': 0})
     
+@app.route('/getCashCounter',methods=['GET'])
+def get_cashcounter():
+    try:
+        store_id = request.args.get('store_id')
+        up_result = {"status":1}
+        data = db.cash_counter_details(store_id)
+
+        if data:
+            up_result["Data"] = data
+            return jsonify(up_result)
+        
+        else:
+            up_result["status"] = 0
+            return jsonify(up_result)
+    except Exception as e:
+        logger.exception('get_cashcounter FAILED')
+        up_result["status"] = 0
+        return jsonify(up_result)
     
+@app.route('/getCashCounterOverviewGraph',methods=['GET'])
+def get_cashcounter_overviewgraph():
+    try:
+        from_date = request.args.get('from_date')
+        to_date = request.args.get('to_date')
+        store_id = request.args.get('store_id')
+        up_result = {"status":1}
+        
+        if from_date is None and from_date == '' and from_date == 'null' and \
+        to_date is None and to_date == '' and to_date == 'null' :
+            up_result["status"] = 0
+            return jsonify(up_result)
+        
+        data = db.cash_counter_overview(from_date,to_date,store_id)
+
+        if data:
+            up_result["Data"] = data
+            return jsonify(up_result)
+        
+        else:
+            up_result['status'] = 0
+            return jsonify(up_result)
+
+    except Exception as e:
+        logger.exception("getcashcounteroverviewgraph FAILED")
+        up_result["status"] = 0
+        return jsonify(up_result)
+
+@app.route('/getCashCounterOverviewTable',methods=['GET'])
+def get_cashcounter_overviewtable():
+    try:
+        from_date = request.args.get('from_date')
+        to_date = request.args.get('to_date')
+        store_id = request.args.get('store_id')
+        up_result = {"status":1}
+        
+        if from_date is None and from_date == '' and from_date == 'null' and \
+        to_date is None and to_date == '' and to_date == 'null' :
+            up_result["status"] = 0
+            return jsonify(up_result)
+        
+        data = db.cash_counter_overview_table(from_date,to_date,store_id)
+
+        if data:
+            up_result["Data"] = data
+            return jsonify(up_result)
+        
+        else:
+            up_result['status'] = 0
+            return jsonify(up_result)
+
+    except Exception as e:
+        logger.exception("getcashcounteroverviewtable FAILED")
+        up_result["status"] = 0
+        return jsonify(up_result)
+
+@app.route('/getHourlyCashCounter',methods=['GET'])
+def get_houlry_cashcounter():
+    try:
+        date = request.args.get('date')
+        zone_id = request.args.get('zone_id')
+        up_result = {"status":1}
+        
+        if date is None and date == '' and date == 'null':
+            up_result["status"] = 0
+            return jsonify(up_result)
+        
+        data = db.cash_counter_hourly_count(zone_id,date)
+
+        if data:
+            up_result["Data"] = data
+            return jsonify(up_result)
+        
+        else:
+            up_result['status'] = 0
+            return jsonify(up_result)
+
+    except Exception as e:
+        logger.exception("getHourlyCashCounter FAILED")
+        up_result["status"] = 0
+        return jsonify(up_result) 
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
