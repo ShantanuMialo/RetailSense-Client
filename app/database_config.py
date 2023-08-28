@@ -162,11 +162,11 @@ class Database:
             
             for row in result:
                 data.append({
-                            "Counter Name": row[0],
-                            "Avg Wait Time": row[1],
-                            "Maximum Wait Time": row[2],
-                            "Min Wait Time": row[3],
-                            "People Count": row[4]
+                            "Counter_Name": row[0],
+                            "Avg_Wait_Time": row[1],
+                            "Maximum_Wait_Time": row[2],
+                            "Min_Wait_Time": row[3],
+                            "People_Count": row[4]
                         })
             
         except Exception as e:
