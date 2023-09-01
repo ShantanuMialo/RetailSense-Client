@@ -127,10 +127,10 @@ class Database:
         try:
             zone_id = [i["value"] for i in self.cash_counter_details(store_id)]
 
-            result = session.query(DwellZoneLogs.zone_id,func.avg(DwellZoneLogs.duration).label("average wait time")) \
+            result = session.query(Zone.zone_name,func.avg(DwellZoneLogs.duration).label("average wait time")) \
+                            .outerjoin(Zone,Zone.zone_id == DwellZoneLogs.zone_id) \
                             .filter(DwellZoneLogs.zone_id.in_(zone_id),DwellZoneLogs.timestamp.between(from_date,to_date)) \
-                            .group_by(DwellZoneLogs.zone_id) \
-                            .order_by(DwellZoneLogs.zone_id) \
+                            .group_by(Zone.zone_name) \
                             .all()
             
             for id,duration in result:
@@ -203,6 +203,128 @@ class Database:
             session.close()
             return data
         
+    def get_store_details(self,organization_id):
+        session = self.Session()
+        data = []
+
+        try:
+            if int(organization_id)==0:
+                result = session.query(Stores.id,Stores.name).all()
+
+            else:
+                result = session.query(Stores.id,Stores.name).filter(Stores.organization_id == organization_id).all()
+
+            for id,name in result:
+                data.append({"label":name,"value":id})
+
+        except Exception as e:
+            logger.exception(f"Failed to get store details {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+
+    def unmanned_log_table(self,from_date,to_date,zone_id):
+        session = self.Session()
+        data = []
+        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        bagger_unmanned = 0
+        bagger_unattended = 0
+        cashier_unmanned = 0
+        cashier_unattended = 0
+        
+        try:
+            if int(zone_id)==0:
+                result = session.query(Zone.zone_name,DwellZoneUnmannedLogs.person_type,DwellZoneUnmannedLogs.start_time,DwellZoneUnmannedLogs.end_time,DwellZoneUnmannedLogs.alert_type) \
+                                .outerjoin(Zone,Zone.zone_id == DwellZoneUnmannedLogs.zone_id) \
+                                .filter(func.cast(DwellZoneUnmannedLogs.start_time,Date).between(from_date,to_date)) \
+                                .all()
+            
+            else:
+                result = session.query(Zone.zone_name,DwellZoneUnmannedLogs.person_type,DwellZoneUnmannedLogs.start_time,DwellZoneUnmannedLogs.end_time,DwellZoneUnmannedLogs.alert_type) \
+                                .outerjoin(Zone,Zone.zone_id == DwellZoneUnmannedLogs.zone_id) \
+                                .filter(DwellZoneUnmannedLogs.zone_id == zone_id,func.cast(DwellZoneUnmannedLogs.start_time,Date).between(from_date,to_date)) \
+                                .all()
+            for name,person_type,start_time,end_time,alert_type in result:
+                total_duration = (end_time-start_time)
+                total_seconds = int(total_duration.total_seconds())
+
+                hours, remainder = divmod(total_seconds, 3600)
+                minutes, seconds = divmod(remainder, 60)
+                
+                if person_type=="bagger":
+                    if alert_type == 0:
+                        bagger_unmanned += 1
+                    elif alert_type == 1:
+                        bagger_unattended += 1
+                elif person_type=="cashier":
+                    if alert_type == 0:
+                        cashier_unmanned += 1
+                    elif alert_type == 1:
+                        cashier_unattended += 1
+
+                if alert_type == 0:
+                    alert_type = "Unmanned"
+                elif alert_type == 0:
+                    alert_type = "Customer unattended"
+                
+                data.append({"Zone_name":name,
+                             "Person_type":person_type,
+                             "Start_time":str(start_time),
+                             "Duration":f"{hours:02d}:{minutes:02d}:{seconds:02d}",
+                             "Alert_type": alert_type})
+                
+        except Exception as e:
+            logger.exception(f"Failed to get Unmanned details {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data,bagger_unmanned,bagger_unattended,cashier_unmanned,cashier_unattended
+        
+    def manned_log_table(self,from_date,to_date,zone_id):
+        session = self.Session()
+        data = []
+        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        
+        try:
+            if int(zone_id)==0:
+                result = session.query(Zone.zone_name,MannedZoneLogs.start_time,MannedZoneLogs.end_time) \
+                                .outerjoin(Zone,Zone.zone_id == MannedZoneLogs.zone_id) \
+                                .filter(func.cast(MannedZoneLogs.start_time,Date).between(from_date,to_date)) \
+                                .all()
+            
+            else:
+                result = session.query(Zone.zone_name,MannedZoneLogs.start_time,MannedZoneLogs.end_time) \
+                                .outerjoin(Zone,Zone.zone_id == MannedZoneLogs.zone_id) \
+                                .filter(MannedZoneLogs.zone_id == zone_id,func.cast(MannedZoneLogs.start_time,Date).between(from_date,to_date)) \
+                                .all()
+            
+            for name,start_time,end_time in result:
+                total_duration = (end_time-start_time)
+                total_seconds = int(total_duration.total_seconds())
+
+                hours, remainder = divmod(total_seconds, 3600)
+                minutes, seconds = divmod(remainder, 60)
+                data.append({"Zone_name":name,
+                             "Person_type":"Cashier",
+                             "Start_time":str(start_time),
+                             "Duration":f"{hours:02d}:{minutes:02d}:{seconds:02d}",
+                             "Alert_type": "Unmanned"})
+                
+        except Exception as e:
+            logger.exception(f"Failed to get Manned details {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+
 if __name__ == "__main__":
     db = Database()
-    print(db.cash_counter_hourly_count(401,"2023-06-01"))
+    print(db.manned_log_table("2023-06-01","2023-06-07",401))

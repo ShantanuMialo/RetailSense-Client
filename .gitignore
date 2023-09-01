@@ -2,3 +2,4 @@
 *.db
 *.log
 obfuscated/
+app/data/logs/.dbfunc.log.swp

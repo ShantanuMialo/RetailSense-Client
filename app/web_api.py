@@ -150,14 +150,9 @@ def get_cashcounter():
         store_id = request.args.get('store_id')
         up_result = {"status":1}
         data = db.cash_counter_details(store_id)
-
-        if data:
-            up_result["Data"] = data
-            return jsonify(up_result)
+        up_result["Data"] = data
+        return jsonify(up_result)
         
-        else:
-            up_result["status"] = 0
-            return jsonify(up_result)
     except Exception as e:
         logger.exception('get_cashcounter FAILED')
         up_result["status"] = 0
@@ -178,14 +173,9 @@ def get_cashcounter_overviewgraph():
         
         data = db.cash_counter_overview(from_date,to_date,store_id)
 
-        if data:
-            up_result["Data"] = data
-            return jsonify(up_result)
+        up_result["Data"] = data
+        return jsonify(up_result)
         
-        else:
-            up_result['status'] = 0
-            return jsonify(up_result)
-
     except Exception as e:
         logger.exception("getcashcounteroverviewgraph FAILED")
         up_result["status"] = 0
@@ -206,13 +196,8 @@ def get_cashcounter_overviewtable():
         
         data = db.cash_counter_overview_table(from_date,to_date,store_id)
 
-        if data:
-            up_result["Data"] = data
-            return jsonify(up_result)
-        
-        else:
-            up_result['status'] = 0
-            return jsonify(up_result)
+        up_result["Data"] = data
+        return jsonify(up_result)
 
     except Exception as e:
         logger.exception("getcashcounteroverviewtable FAILED")
@@ -232,18 +217,79 @@ def get_houlry_cashcounter():
         
         data = db.cash_counter_hourly_count(zone_id,date)
 
-        if data:
-            up_result["Data"] = data
-            return jsonify(up_result)
-        
-        else:
-            up_result['status'] = 0
-            return jsonify(up_result)
+        up_result["Data"] = data
+        return jsonify(up_result)
 
     except Exception as e:
         logger.exception("getHourlyCashCounter FAILED")
         up_result["status"] = 0
-        return jsonify(up_result) 
+        return jsonify(up_result)
+    
+@app.route('/getStore',methods=['GET'])
+def get_store():
+    try:
+        organization_id = request.args.get('organization_id')
+        up_result = {"status":1}
+        data = db.get_store_details(organization_id)
+
+        up_result["Data"] = data
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception(f"getStore FAILED {e}")
+        up_result["status"] = 0
+        return jsonify(up_result)
+    
+@app.route('/getUnmannedLogs',methods=['GET'])
+def get_unmanned_logs():
+    try:
+        from_date = request.args.get('from_date')
+        to_date = request.args.get('to_date')
+        zone_id =  request.args.get('zone_id')
+        up_result = {"status":1}
+        
+        if from_date is None and from_date == '' and to_date == 'null' and \
+        to_date is None and to_date == '' and to_date == 'null':
+            up_result["status"] = 0
+            return jsonify(up_result)
+        data,bagger_0,bagger_1,cashier_0,cashier_1 = db.unmanned_log_table(from_date,to_date,zone_id)
+
+        up_result["bagger_unmanned"] = bagger_0
+        up_result["bagger_unattended"] = bagger_1
+        up_result["cashier_unmanned"] = cashier_0
+        up_result["cashier_unattended"] = cashier_1
+        
+        up_result["Data"] = data
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception(f"getunmannedlogs FAILED {e}")
+        up_result["status"] = 0
+        return jsonify(up_result)
+    
+@app.route('/getMannedLogs',methods=['GET'])
+def get_manned_logs():
+    try:
+        from_date = request.args.get('from_date')
+        to_date = request.args.get('to_date')
+        zone_id =  request.args.get('zone_id')
+        up_result = {"status":1}
+        
+        if from_date is None and from_date == '' and to_date == 'null' and \
+        to_date is None and to_date == '' and to_date == 'null':
+            up_result["status"] = 0
+            return jsonify(up_result)
+
+        data = db.manned_log_table(from_date,to_date,zone_id)
+
+        up_result["Data"] = data
+        
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception(f"getmannedlogs FAILED {e}")
+        up_result["status"] = 0
+        return jsonify(up_result)
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
