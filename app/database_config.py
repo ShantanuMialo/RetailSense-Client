@@ -327,4 +327,4 @@ class Database:
 
 if __name__ == "__main__":
     db = Database()
-    print(db.manned_log_table("2023-06-01","2023-06-07",401))
+    print(db.unmanned_log_table("2023-06-01","2023-06-07",0))

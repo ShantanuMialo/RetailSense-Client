@@ -253,6 +253,9 @@ def get_unmanned_logs():
             up_result["status"] = 0
             return jsonify(up_result)
         data,bagger_0,bagger_1,cashier_0,cashier_1 = db.unmanned_log_table(from_date,to_date,zone_id)
+        data_0 = db.manned_log_table(from_date,to_date,zone_id)
+
+        data.extend(data_0)
 
         up_result["bagger_unmanned"] = bagger_0
         up_result["bagger_unattended"] = bagger_1
@@ -267,29 +270,5 @@ def get_unmanned_logs():
         up_result["status"] = 0
         return jsonify(up_result)
     
-@app.route('/getMannedLogs',methods=['GET'])
-def get_manned_logs():
-    try:
-        from_date = request.args.get('from_date')
-        to_date = request.args.get('to_date')
-        zone_id =  request.args.get('zone_id')
-        up_result = {"status":1}
-        
-        if from_date is None and from_date == '' and to_date == 'null' and \
-        to_date is None and to_date == '' and to_date == 'null':
-            up_result["status"] = 0
-            return jsonify(up_result)
-
-        data = db.manned_log_table(from_date,to_date,zone_id)
-
-        up_result["Data"] = data
-        
-        return jsonify(up_result)
-    
-    except Exception as e:
-        logger.exception(f"getmannedlogs FAILED {e}")
-        up_result["status"] = 0
-        return jsonify(up_result)
-
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
