@@ -325,9 +325,9 @@ class Database:
             session.close()
             return data
         
-    def get_entry_occupancy_count(self,date,store_id):
+    def get_entry_occupancy_count(self,store_id):
         session = self.Session()
-        date = datetime.datetime.strptime(date,"%Y-%m-%d").date()
+        date = datetime.date.today()
         Entry_count = 0
         Exit_count = 0
 

@@ -270,14 +270,10 @@ def get_unmanned_logs():
 @app.route('/getEntryExitCount',methods = ['GET'])
 def get_entry_exit_count():
     try:
-        date = request.args.get('date')
         store_id = request.args.get('store_id')
         up_result = {"status":1}
-        if date == '':
-            up_result['status'] = 0
-            return jsonify(up_result)
 
-        entry_count,occupied_count = db.get_entry_occupancy_count(date,store_id)
+        entry_count,occupied_count = db.get_entry_occupancy_count(store_id)
 
         up_result['Entry_count'] = entry_count
         up_result['Total_occupied'] = occupied_count
