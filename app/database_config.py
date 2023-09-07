@@ -324,7 +324,130 @@ class Database:
         finally:
             session.close()
             return data
+        
+    def get_entry_occupancy_count(self,date,store_id):
+        session = self.Session()
+        date = datetime.datetime.strptime(date,"%Y-%m-%d").date()
+        Entry_count = 0
+        Exit_count = 0
+
+        result = session.query(FootfallZoneLogs.direction,func.count(FootfallZoneLogs.log_id).label('Count')) \
+                        .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
+                        .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id) \
+                        .group_by(FootfallZoneLogs.direction).all()
+        for direction,count in result:
+            if direction == 0:
+                Entry_count = count
+            if direction == 1:
+                Exit_count = count
+
+        Occupied_count = int(Entry_count) - int(Exit_count)
+        if Occupied_count < 0:
+            Occupied_count = 0
+
+        return Entry_count,Occupied_count
+    
+    def footfall_hourly_count(self,date,store_id):
+        session = self.Session()
+        date = datetime.datetime.strptime(date,"%Y-%m-%d").date()
+        data = {}
+        try:
+            result = session.query(func.extract('hour',FootfallZoneLogs.timestamp).label('h'),FootfallZoneLogs.gender,func.count(FootfallZoneLogs.log_id).label('count')) \
+                            .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
+                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id,FootfallZoneLogs.direction == 0) \
+                            .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
+                            .group_by(FootfallZoneLogs.gender) \
+                            .order_by('h').all()
+            
+            print(result)
+            
+            for hour, gender, count in result:
+                hour = int(hour)
+                gender_label = "female" if gender == 0 else "male"
+    
+                if hour not in data:
+                    data[hour] = {"female": 0, "male": 0}
+    
+                data[hour][gender_label] += count
+
+            for hour in range(24):
+                if hour not in data:
+                    data[hour] = {"female": 0, "male": 0}
+
+            sorted_data = {i:data[i] for i in sorted(list(data.keys()))}
+
+        except Exception as e:
+            logger.exception(f"Failed to get hourly footfall data")
+            session.rollback()
+
+        finally:
+            session.close()
+            return sorted_data
+
+    def get_demographics_gender_data(self,from_date,to_date,store_id):
+        session = self.Session()
+        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        data = {}
+
+        try:
+            result = session.query(FootfallZoneLogs.gender,func.count(FootfallZoneLogs.log_id).label('Count')) \
+                            .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
+                            .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) \
+                            .group_by(FootfallZoneLogs.gender).all()
+            
+            for gender,count in result:
+                if gender == 0:
+                    data["female"] = count
+                if gender == 1:
+                    data["male"] = count
+
+        except Exception as e:
+            logger.exception(f"Failed to get gender demographics data, {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+
+    def get_demographics_age_data(self,from_date,to_date,store_id):
+        session = self.Session()
+        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        age_groups = [0,13,17,24,34,44,54,64,120]
+        data = {}
+
+        try:
+            for ix,age in enumerate(age_groups):
+
+                from_age = age_groups[ix]+1
+                to_age = age_groups[ix+1]
+            
+                result = session.query(FootfallZoneLogs.gender,FootfallZoneLogs.age,func.count(FootfallZoneLogs.log_id).label('Count')) \
+                                .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
+                                .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),FootfallZoneLogs.age.between(from_age,to_age),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) \
+                                .group_by(FootfallZoneLogs.gender) \
+                                .group_by(FootfallZoneLogs.age) \
+                                .all()
+                
+                data[f'{from_age}-{to_age}'] = {'total':0,'female':0,'male':0}
+                for gender,age,count in result:
+                    data[f'{from_age}-{to_age}']['total'] += count
+                    if gender == 0:
+                        data[f'{from_age}-{to_age}']['female'] += count
+                    if gender == 1:
+                        data[f'{from_age}-{to_age}']['male'] += count
+
+        except Exception as e:
+            logger.exception(f"Failed to get age demographics data, {e}")
+            session.rollback()
+
+        finally:
+            session.close()
+            return data          
 
 if __name__ == "__main__":
     db = Database()
-    print(db.unmanned_log_table("2023-06-01","2023-06-07",0))
+    print(db.footfall_hourly_count("2023-06-01",1))

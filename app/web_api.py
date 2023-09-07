@@ -166,8 +166,7 @@ def get_cashcounter_overviewgraph():
         store_id = request.args.get('store_id')
         up_result = {"status":1}
         
-        if from_date is None and from_date == '' and from_date == 'null' and \
-        to_date is None and to_date == '' and to_date == 'null' :
+        if from_date == '' or to_date == '':
             up_result["status"] = 0
             return jsonify(up_result)
         
@@ -189,8 +188,7 @@ def get_cashcounter_overviewtable():
         store_id = request.args.get('store_id')
         up_result = {"status":1}
         
-        if from_date is None and from_date == '' and from_date == 'null' and \
-        to_date is None and to_date == '' and to_date == 'null' :
+        if from_date == '' or to_date == '':
             up_result["status"] = 0
             return jsonify(up_result)
         
@@ -211,7 +209,7 @@ def get_houlry_cashcounter():
         zone_id = request.args.get('zone_id')
         up_result = {"status":1}
         
-        if date is None and date == '' and date == 'null':
+        if date == '':
             up_result["status"] = 0
             return jsonify(up_result)
         
@@ -248,8 +246,7 @@ def get_unmanned_logs():
         zone_id =  request.args.get('zone_id')
         up_result = {"status":1}
         
-        if from_date is None and from_date == '' and to_date == 'null' and \
-        to_date is None and to_date == '' and to_date == 'null':
+        if from_date == '' or to_date == '':
             up_result["status"] = 0
             return jsonify(up_result)
         data,bagger_0,bagger_1,cashier_0,cashier_1 = db.unmanned_log_table(from_date,to_date,zone_id)
@@ -270,5 +267,70 @@ def get_unmanned_logs():
         up_result["status"] = 0
         return jsonify(up_result)
     
+@app.route('/getEntryExitCount',methods = ['GET'])
+def get_entry_exit_count():
+    try:
+        date = request.args.get('date')
+        store_id = request.args.get('store_id')
+        up_result = {"status":1}
+        if date == '':
+            up_result['status'] = 0
+            return jsonify(up_result)
+
+        entry_count,occupied_count = db.get_entry_occupancy_count(date,store_id)
+
+        up_result['Entry_count'] = entry_count
+        up_result['Total_occupied'] = occupied_count
+        return jsonify(up_result)
+
+    except Exception as e:
+        logger.exception(f"getEntryExitCount FAILED {e}")
+        up_result["status"] = 0
+        return jsonify(up_result)
+
+@app.route('/getHourlyFootfall',methods = ['GET'])
+def get_hourly_footfall():
+    try:
+        date = request.args.get('date')
+        store_id = request.args.get('store_id')
+        up_result = {"status":1}
+        
+        if date == '':
+            up_result["status"] = 0
+            return jsonify(up_result)
+        
+        data = db.footfall_hourly_count(date,store_id)
+
+        up_result["Data"] = data
+        return jsonify(up_result)
+
+    except Exception as e:
+        logger.exception("getHourlyfootfall FAILED")
+        up_result["status"] = 0
+        return jsonify(up_result)
+    
+@app.route('/getDemographics',methods = ['GET'])
+def get_demographics():
+    try:
+        from_date = request.args.get('from_date')
+        to_date = request.args.get('to_date')
+        store_id = request.args.get('store_id')
+        up_result = {"status":1}
+        
+        if from_date == '' or to_date == '':
+            up_result['status'] = 0
+            return jsonify(up_result)
+        
+        data_gender = db.get_demographics_gender_data(from_date,to_date,store_id)
+        data_age = db.get_demographics_age_data(from_date,to_date,store_id)
+        
+        up_result["Data"] = {"gender":data_gender,"age":data_age}
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception("getDemographics FAILED {e}")
+        up_result["status"] = 0
+        return jsonify(up_result)
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
