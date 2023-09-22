@@ -1,7 +1,7 @@
 import os
 
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct
+from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time
 from sqlalchemy import create_engine
 
 
@@ -72,6 +72,7 @@ class DwellZoneLogs(Base):
     duration = Column(Float)                # In seconds
     
     person_type = Column(VARCHAR(30))
+    image = Column(VARCHAR(30))
     
 
 class DwellZoneUnmannedLogs(Base):
@@ -121,6 +122,8 @@ class FootfallZoneLogs(Base):
     
     person_type = Column(String)                            # employee or customer
     person_distance = Column(Float)
+
+    image = Column(VARCHAR(30))
     
 
 class PersonType(Base):
@@ -138,6 +141,8 @@ if "DATABASE_URL" in os.environ:
     database_path = os.environ["DATABASE_URL"]
 else:
     database_path = 'sqlite:///data/database.db'
+
+# database_path = 'postgresql://mialo_user:mialo123@localhost:5432/retailsense'
     
 engine = create_engine(database_path, echo=False)
 

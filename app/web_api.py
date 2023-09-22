@@ -295,9 +295,11 @@ def get_hourly_footfall():
             up_result["status"] = 0
             return jsonify(up_result)
         
-        data = db.footfall_hourly_count(date,store_id)
+        data,first_entry_time,last_exit_time = db.footfall_hourly_count(date,store_id)
 
         up_result["Data"] = data
+        up_result["first_entry_time"] = first_entry_time
+        up_result["last_exit_time"] = last_exit_time
         return jsonify(up_result)
 
     except Exception as e:
@@ -327,6 +329,43 @@ def get_demographics():
         logger.exception("getDemographics FAILED {e}")
         up_result["status"] = 0
         return jsonify(up_result)
+
+@app.route('/footfall_zone_log_sync', methods=['POST'])
+def dwell_zone_log_sync():
+    try:
+        data = request.get_json()
+        data = json.loads(data)
+        key = list(data.keys())[0]
+        
+        added_keys = []
+        
+        store_id = db.authorize_device(key) # check device key authentication and fetch store_id
+
+        if store_id:
+            data = data[key]
+
+            for key, value in data.items():
+                
+                log_id = db.add_footfall_log(value['camera_id'],
+                                          value['zone_id'],
+                                          value['track_id'],
+                                          value['age'],
+                                          value['gender'],
+                                          value['direction'],
+                                          value['person_distance'],
+                                          value['person_type'],
+                                          value['timestamp'],
+                                          value['image_path'],
+                                          value['image'])
+
+                if log_id > 0:
+                    added_keys.append(key)
+                    
+                return jsonify({'type': 1, 'keys': added_keys})
+        return jsonify({'type': 0})
+    except Exception as e:
+        logger.exception('footfall_zone_log_sync FAILED')
+        return jsonify({'type': 0})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)

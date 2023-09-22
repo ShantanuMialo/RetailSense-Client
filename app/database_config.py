@@ -359,20 +359,33 @@ class Database:
                             .group_by(FootfallZoneLogs.gender) \
                             .order_by('h').all()
             
-            print(result)
+            result_0 = session.query(func.cast(FootfallZoneLogs.timestamp,Time).label('Time'),FootfallZoneLogs.direction) \
+                            .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
+                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id) \
+                            .order_by('Time').all()
+            
+            first_entry_record = None
+            last_exit_record = None
+
+            for time, direction in result_0:
+                if direction == 0 and first_entry_record is None:
+                    first_entry_record = (str(time), direction)
+                elif direction == 1:
+                    last_exit_record = (str(time), direction)
+
             
             for hour, gender, count in result:
                 hour = int(hour)
                 gender_label = "female" if gender == 0 else "male"
     
                 if hour not in data:
-                    data[hour] = {"female": 0, "male": 0}
+                    data[hour] = {"female": 0, "male": 0,"total":0}
     
                 data[hour][gender_label] += count
-
+                data[hour]["total"] += count
             for hour in range(24):
                 if hour not in data:
-                    data[hour] = {"female": 0, "male": 0}
+                    data[hour] = {"female": 0, "male": 0, "total":0}
 
             sorted_data = {i:data[i] for i in sorted(list(data.keys()))}
 
@@ -382,7 +395,7 @@ class Database:
 
         finally:
             session.close()
-            return sorted_data
+            return sorted_data,first_entry_record[0],last_exit_record[0]
 
     def get_demographics_gender_data(self,from_date,to_date,store_id):
         session = self.Session()
@@ -446,7 +459,33 @@ class Database:
 
         finally:
             session.close()
-            return data          
+            return data
+
+    def add_footfall_log(self, camera_id, zone_id, track_id, age, gender, direction, person_distance, person_type, timestamp, image_path, image):
+        session = self.Session()               
+        try:                                       
+            log = FootfallZoneLogs(camera_id=camera_id,
+                                zone_id=zone_id,
+                       track_id=track_id,
+                       age=age,
+                       gender = gender,
+                       direction = direction,
+                       person_distance = person_distance,
+                       person_type= person_type,
+                       timestamp=timestamp,
+                       image_path = image_path,
+                       image = image)
+            session.add(log)                                                  
+            session.commit()
+            
+            log_id = log.log_id                                                      
+        except Exception as e:
+            log_id = 0                                                     
+            logger.exception('Failed to add footfall log')                        
+            session.rollback()                                                    
+        session.close()
+        
+        return log_id      
 
 if __name__ == "__main__":
     db = Database()
