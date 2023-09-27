@@ -8,6 +8,7 @@ from functools import wraps
 import logging 
 import ssl
 import traceback
+import base64
 
 
 ssl._create_default_https_context = ssl._create_unverified_context
@@ -331,7 +332,7 @@ def get_demographics():
         return jsonify(up_result)
 
 @app.route('/footfall_zone_log_sync', methods=['POST'])
-def dwell_zone_log_sync():
+def footfall_zone_log_sync():
     try:
         data = request.get_json()
         data = json.loads(data)
@@ -366,6 +367,25 @@ def dwell_zone_log_sync():
     except Exception as e:
         logger.exception('footfall_zone_log_sync FAILED')
         return jsonify({'type': 0})
+    
+@app.route('/sync_image', methods=['POST'])
+def sync_image():
+    try:
+        data = request.get_json()
+        data = json.loads(data)
+        img = data['img']
+        filename = data['name']
+
+        # TODO Change to appropriate path
+        path = filename
+        with open(path, "wb") as fh:
+            fh.write(base64.b64decode(img))
+
+        return jsonify({'status': 1})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'status': 0, 'error': f'{e}'})
+
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)

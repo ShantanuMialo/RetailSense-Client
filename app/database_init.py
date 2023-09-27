@@ -74,7 +74,9 @@ class DwellZoneLogs(Base):
     person_type = Column(VARCHAR(30))
     image = Column(VARCHAR(30))
     
-
+    sync_status = Column(Boolean, default=False)
+    img_sync_status = Column(Boolean, default=False)
+    
 class DwellZoneUnmannedLogs(Base):
     __tablename__ = 'dwell_zone_unmanned_logs'
     __table_args__ = {'extend_existing': True}
@@ -124,6 +126,8 @@ class FootfallZoneLogs(Base):
     person_distance = Column(Float)
 
     image = Column(VARCHAR(30))
+    sync_status = Column(Boolean, default=False)
+    img_sync_status = Column(Boolean, default=False)
     
 
 class PersonType(Base):
