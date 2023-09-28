@@ -22,6 +22,13 @@ db = Database()
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
 
+@app.route('/dashboard/')
+def send_dash_home():
+    return send_from_directory('dashboard', 'index.html')
+
+@app.route('/dashboard/<path:path>')
+def send_dash_all(path):
+    return send_from_directory('dashboard', path)
 
 def token_required(f):
     @wraps(f)
@@ -385,6 +392,10 @@ def sync_image():
     except Exception as e:
         traceback.print_exc()
         return jsonify({'status': 0, 'error': f'{e}'})
+    
+@app.route('/')
+def send_home():
+    return send_from_directory('dashboard', 'index.html')
 
 
 if __name__ == '__main__':
