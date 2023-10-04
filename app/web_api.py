@@ -240,6 +240,8 @@ def get_store():
     try:
         organization_id = request.args.get('organization_id')
         up_result = {"status":1}
+        if organization_id==0:
+            organization_id = 1
         data = db.get_store_details(organization_id)
 
         up_result["Data"] = data
