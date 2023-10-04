@@ -30,6 +30,10 @@ def send_dash_home():
 def send_dash_all(path):
     return send_from_directory('dashboard', path)
 
+@app.route('/assets/<path:path>')
+def send_assets_all(path):
+    return send_from_directory('dashboard/assets', path)
+
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
