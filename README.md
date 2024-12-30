@@ -1,0 +1,60 @@
+Docker-compose file - 
+
+version: "2.3"
+services:
+  db:
+    container_name: db
+    image: postgres:15.3
+    restart: always
+    ports:
+      - 0.0.0.0:5432:5432
+    environment:
+      POSTGRES_USER: 'mialo'
+      POSTGRES_PASSWORD: 'admin123'
+    volumes:
+      - ./postgresql/data/:/var/lib/postgresql/data/
+
+  client:
+    container_name: client
+    restart: unless-stopped
+    image: mialo/retailsense:presitge_client
+    network_mode: host
+    ports:
+      - 0.0.0.0:9990:9990
+    volumes:
+      - ./client/data/:/app/data/
+      - ./app/license.lic:/app/license.lic
+    depends_on:
+      - "db"
+    environment:
+      - DATABASE_URL=postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client
+
+
+
+database creation - in psql
+
+\c retailsense_client
+super admin - 
+insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
+insert into role(role_name) values('mialo_admin');
+insert into user_role_mapping(user_id,role_id) values(1,1);
+
+insert into access_level(access_level_name) values('Zone Management');
+insert into access_level(access_level_name) values('Dwell Management');
+insert into access_level(access_level_name) values('Footfall Management');
+insert into access_level(access_level_name) values('Manned Management');
+insert into access_level(access_level_name) values('Heat');
+insert into access_level(access_level_name) values('User Management');
+insert into access_level(access_level_name) values('Reports');
+insert into access_level(access_level_name) values('Configuration');
+
+insert into access(role_id,access_level,permission) values(1,ARRAY[1,2,3,4,5,6,7,8],ARRAY[0]);
+
+insert into organizations (name) values('mialo');
+insert into stores(name, organization_id) values('store_1', 1);
+insert into stores(name, organization_id) values('store_2', 1);
+
+insert into devices(name, device_key, store_id) values('d1', 'd1', 1);
+insert into camera(camera_name, device_id, rtsp_link) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/');
+insert into zone_category(zone_name) values('footfall_zone');
+insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
