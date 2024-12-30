@@ -184,8 +184,8 @@ class Access(Base):
     __tablename__ = 'access'
     __table_args__ = {'extend_existing': True}
     access_id = Column(Integer, primary_key=True)
-    role_id = Column(Integer, ForeignKey('role.role_id'))
-    organization_id = Column(Integer, ForeignKey('organizations.id'))#same role_id rows have same organization_id 
+    role_id = Column(Integer, ForeignKey('role.role_id'))#unique roles have the unique organization_id
+    organization_id = Column(Integer, ForeignKey('organizations.id'))#SAME role_id rows have SAME organization_id 
     store_id = Column(Integer) #role_id may have multiple access with multiple permissions with multiple access_levels
                                 #one role_id may have access to multiple stores
                                 #multiple role_id may have access to same stores
