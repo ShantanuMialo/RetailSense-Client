@@ -1,5 +1,7 @@
 Docker-compose file - 
 
+```
+
 version: "2.3"
 services:
   db:
@@ -29,9 +31,11 @@ services:
     environment:
       - DATABASE_URL=postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client
 
-
+```
 
 database creation - in psql
+
+```
 
 \c retailsense_client
 super admin - 
@@ -58,3 +62,6 @@ insert into devices(name, device_key, store_id) values('d1', 'd1', 1);
 insert into camera(camera_name, device_id, rtsp_link) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/');
 insert into zone_category(zone_name) values('footfall_zone');
 insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
+
+
+```
