@@ -3,6 +3,7 @@ import os
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time
 from sqlalchemy import create_engine
+from sqlalchemy.dialects.postgresql import ARRAY
 
 
 Base = declarative_base()
@@ -34,6 +35,13 @@ class Devices(Base):
     device_key = Column(VARCHAR(500))
     store_id = Column(Integer, ForeignKey('stores.id'))
 
+class Camera(Base):
+    __tablename__ = 'camera'
+    __table_args__ = {'extend_existing': True}
+    camera_id = Column(Integer, primary_key=True)
+    camera_name = Column(String)
+    device_id = Column(Integer, ForeignKey('devices.id'))
+    rtsp_link = Column(String)
 
 class ZoneCategory(Base):
     __tablename__ = 'zone_category'
@@ -54,6 +62,10 @@ class Zone(Base):
     
     roi = Column(VARCHAR(50))
     store_id = Column(Integer, ForeignKey('stores.id'))
+
+    camera_id = Column(Integer, ForeignKey('camera.camera_id'))
+    delete_status = Column(Boolean, default=False)
+    is_updated = Column(Boolean, default=False)#if True, then it needs to update
     
     
 class DwellZoneLogs(Base):
@@ -138,16 +150,53 @@ class PersonType(Base):
     person_type_name = Column(String)
     embedding = Column(String)
     
+class User(Base):
+    __tablename__ = 'user'
+    __table_args__ = {'extend_existing': True}
+    user_id = Column(Integer, primary_key=True)
+    username = Column(String(200))
+    password = Column(String(500))
+    name = Column(String(500))
+    designation = Column(String(500))
+    session_time = Column(Integer)#in minutes
+    last_login = Column(DateTime)
+
+class Role(Base):
+    __tablename__ = 'role'
+    __table_args__ = {'extend_existing': True}
+    role_id = Column(Integer, primary_key=True)
+    role_name = Column(String(200), default='Super Admin')
+
+class UserRoleMapping(Base):
+    __tablename__ = 'user_role_mapping'
+    __table_args__ = {'extend_existing': True}
+    user_role_mapping_id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('user.user_id'))
+    role_id = Column(Integer, ForeignKey('role.role_id'))
+
+class AccessLevel(Base):
+    __tablename__ = 'access_level'
+    __table_args__ = {'extend_existing': True}
+    access_level_id = Column(Integer, primary_key=True)
+    access_level_name = Column(String(50))
+
+class Access(Base):
+    __tablename__ = 'access'
+    __table_args__ = {'extend_existing': True}
+    access_id = Column(Integer, primary_key=True)
+    role_id = Column(Integer, ForeignKey('role.role_id'))
+    organization_id = Column(Integer, ForeignKey('organizations.id'))#same role_id rows have same organization_id 
+    store_id = Column(Integer) #role_id may have multiple access with multiple permissions with multiple access_levels
+                                #one role_id may have access to multiple stores
+                                #multiple role_id may have access to same stores
+    access_level = Column(ARRAY(Integer))#multiple access_levels_id
+    permission = Column(ARRAY(Integer)) #0-all, 1-read, 2-write, 3-delete
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     
-if "DATABASE_URL" in os.environ:
-    database_path = os.environ["DATABASE_URL"]
-else:
-    database_path = 'sqlite:///data/database.db'
 
-# database_path = 'postgresql://mialo_user:mialo123@localhost:5432/retailsense'
-    
+database_path = 'postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
+
 engine = create_engine(database_path, echo=False)
 
 Base.metadata.create_all(engine)
