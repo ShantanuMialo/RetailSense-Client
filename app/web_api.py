@@ -9,7 +9,7 @@ import logging
 import ssl
 import traceback
 import base64
-
+import datetime
 
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -21,6 +21,7 @@ CORS(app)
 db = Database()
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
+os.makedirs('data/live_snapshot', exist_ok=True)
 
 @app.route('/dashboard/')
 def send_dash_home():
@@ -46,7 +47,8 @@ def token_required(f):
             return jsonify({'message': 'Token is missing!'}), 401
         try:
             # credentials = {}
-            data = jwt.decode(token, app.config['SECRET_KEY'])
+            data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+            print('data', data)
             # current_user = User.query.filter_by(public_id=data['public_id']).first()
             credentials = {'user_id': data['user_id']}
         except:
@@ -236,13 +238,15 @@ def get_houlry_cashcounter():
         return jsonify(up_result)
     
 @app.route('/getStore',methods=['GET'])
-def get_store():
+@token_required
+def get_store(credentials):
     try:
-        organization_id = request.args.get('organization_id')
+    
+        user_id = credentials['user_id']
+        user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+
         up_result = {"status":1}
-        if organization_id==0:
-            organization_id = 1
-        data = db.get_store_details(organization_id)
+        data = db.get_store_details(user_organization_id)
 
         up_result["Data"] = data
         return jsonify(up_result)
@@ -282,6 +286,7 @@ def get_unmanned_logs():
         return jsonify(up_result)
     
 @app.route('/getEntryExitCount',methods = ['GET'])
+@token_required
 def get_entry_exit_count():
     try:
         store_id = request.args.get('store_id')
@@ -299,6 +304,7 @@ def get_entry_exit_count():
         return jsonify(up_result)
 
 @app.route('/getHourlyFootfall',methods = ['GET'])
+@token_required
 def get_hourly_footfall():
     try:
         date = request.args.get('date')
@@ -322,6 +328,7 @@ def get_hourly_footfall():
         return jsonify(up_result)
     
 @app.route('/getDemographics',methods = ['GET'])
+@token_required
 def get_demographics():
     try:
         from_date = request.args.get('from_date')
@@ -403,6 +410,439 @@ def sync_image():
 def send_home():
     return send_from_directory('dashboard', 'index.html')
 
+@app.route('/addUser', methods=['POST'])
+@token_required
+def create_users(credentials):
+    data = request.get_json()
+    '''
+    {"username":"u3",
+    "password":"admin@123",
+    "name":"u2",
+    "role_id":7,
+    "designation":"",
+    "session_time":10
+    }
+    '''
+    username = data['username']
+    password = data['password']
+    name = data['name']
+    role_id = int(data['role_id'])
+    designation = data['designation']
+    session_time = int(data['session_time'])#In minutes
+
+    user_id = credentials['user_id']
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    role_organization_id = db.get_organization_id_by_role_id(role_id)
+
+    if user_organization_id!= None and role_organization_id!=user_organization_id:
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to this Role'})
+
+    if user_organization_id!=None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    output = db.create_users(username, password, name, role_id, designation, session_time)
+    return jsonify({'data': output})
+
+@app.route('/loginCheck', methods=['POST'])
+def login_check():
+    token = None
+    '''
+    {"password":"admin@123",
+    "username":"admin"
+    }
+    '''
+    password = request.get_json().get('password')
+    username = request.get_json().get('username')
+    data = db.get_user_details(username, password)
+    print('login_check', data)
+    if data['user_id'] != -1:
+        token = jwt.encode({'user_id': data['user_id'],
+                            'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
+                           app.config['SECRET_KEY'])
+        response = jsonify({'type': 1, 'token': token.decode('UTF-8')})
+        response.headers.add("Access-Control-Allow-Methods", "POST")
+        response.headers.add("x-access-token", token.decode('UTF-8'))
+        
+    else:
+        result = {'type': 0, 'msg': 'Login failed'}
+        response = jsonify({'result': result})
+    return response
+
+@app.route('/getAccessLevels', methods=['GET'])
+@token_required
+def get_access_levels(credentials):
+    store_id = int(request.args.get('store_id')) # store_id is necessary and it should not be 0
+    print('input', credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    print('user_organization_id', user_organization_id, user_store_permission)
+
+    if user_organization_id != None:
+        print('user_store_permission, user_store_permission')
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            print('?', user_stores, store_id)
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    #elif user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
+    #    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+    data = db.get_access_levels(credentials['user_id'], user_organization_id, store_id)
+    print(data)
+    return jsonify({'data':data})
+
+@app.route('/addRole', methods=['POST'])
+@token_required
+def add_roles(credentials):
+    data = request.get_json()
+    print(type(data), data)
+
+    ''' input data in this format - 
+        {
+            "role_name": "role1",
+            "organization_id": 1,
+            "access_data": {
+                store_id: {
+                    "permission": [
+                        0,
+                        1,
+                        2,
+                        3
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        4
+                    ]
+                },
+                "2": {
+                    "permission": [
+                        0,
+                        1,
+                        2,
+                        3
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        5
+                    ]
+                }
+            }
+        }
+    '''
+
+    user_id = credentials['user_id']
+
+    role_name = data['role_name']
+    organization_id = data['organization_id']
+    access_data = data['access_data']
+    store_ids = list(access_data.keys())
+    store_ids = [int(x) for x in store_ids]
+    print('organization_id?', organization_id, store_ids)
+
+    if len(store_ids) != len(set(store_ids)):
+        return jsonify({'type':0, 'msg':'Store Data is not Correct'})
+
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    print('!!', user_organization_id, user_store_permission)
+    flag, new_store_ids = db.check_stores_and_org(organization_id, store_ids)
+    print('new', flag, new_store_ids)
+
+    if user_organization_id!= None and user_organization_id != organization_id:
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to this Organization'})
+
+    if user_organization_id!= None:
+        user_stores = list(user_store_permission.keys())
+        #To check if the store_id is belongs to the given organization_id
+        for store_id in store_ids:
+            if not flag and store_id not in new_store_ids and store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    if user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+    if not flag:
+        return jsonify({'type':0, 'msg':'Store is not belongs to the given Organization'})
+
+    output = db.add_roles(user_id, role_name, organization_id, access_data)
+    return jsonify({'data': output})
+
+@app.route('/updateRole', methods=['POST'])
+@token_required
+def update_roles(credentials):
+    data = request.get_json()
+
+    user_id = credentials['user_id']
+
+    role_id = data['role_id']
+    role_name = data['role_name']
+    organization_id = data['organization_id']
+    access_data = data['access_data']
+    store_ids = list(access_data.keys())
+    store_ids = [int(x) for x in store_ids]
+
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    print(user_organization_id, user_store_permission)
+    if user_organization_id!= None and user_organization_id != organization_id:
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to this Organization'})
+
+    role_organization_id = db.get_organization_id_by_role_id(role_id)
+    if role_organization_id != organization_id:
+        return jsonify({'type':0, 'msg':'Role is not associated with the given Organization'})
+
+    flag, new_store_ids = db.check_stores_and_org(organization_id, store_ids)
+
+    if user_organization_id!= None:
+        user_stores = list(user_store_permission.keys())
+        print('1', user_stores, store_ids)
+        for store_id in store_ids:
+            if store_id not in new_store_ids and store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    elif user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+    if not flag:
+        return jsonify({'type':0, 'msg':'Store is not belongs to the given Organization'})
+
+    output = db.update_roles(user_id, role_id, role_name, organization_id, access_data)
+    return jsonify({'data': output})
+
+@app.route('/deleteRole', methods=['POST'])
+@token_required
+def delete_roles(credentials):
+    data = request.get_json()
+
+    role_id = int(data['role_id'])
+    organization_id = data['organization_id']
+    access_data = data['access_data']
+    store_ids = list(access_data.keys())
+    store_ids = [int(x) for x in store_ids]
+
+    user_id = credentials['user_id']
+
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    print('user_organization_id', user_organization_id)
+
+    if user_organization_id!= None and user_organization_id != organization_id:
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to this Organization'})
+
+    role_organization_id = db.get_organization_id_by_role_id(role_id)
+    print('role_organization_id', role_organization_id, organization_id)
+    if role_organization_id != organization_id:
+        return jsonify({'type':0, 'msg':'Role is not associated with the given Organization'})
+
+    if user_organization_id!= None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    '''
+    if user_organization_id!= None:
+        user_stores = list(user_store_permission.keys())
+        print('user_stores', user_stores)
+        for store_id in store_ids:
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    elif user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
+        return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+    '''
+
+    
+    output = db.delete_roles(role_id)
+    return jsonify({'data': output})
+
+@app.route('/getRoleslist', methods=['GET'])
+@token_required
+def get_roles_list(credentials):
+    #to get the list of roles and permission in the user's organization
+    user_id = credentials['user_id']
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    user_stores = list(user_store_permission.keys())
+    print(user_organization_id, user_stores)
+
+    if user_organization_id!= None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    output = db.get_roles_list(user_id, user_organization_id, user_stores)
+    print(output)
+    return jsonify({'data': output})
+
+
+@app.route('/get_cameras', methods=['GET'])
+@token_required
+def get_cameras(credentials):
+    try:
+        store_id = int(request.args.get('store_id', 0))
+        data = db.get_cameras(store_id)
+        return jsonify({'data':data})
+    except Exception as e:
+        logger.exception('get_cameras api error - {e}')
+        return jsonify({'data': []})
+
+@app.route('/get_live_snapshot', methods=['GET'])
+@token_required
+def get_live_snapshot(credentials):
+    try:
+        import cv2
+        store_id = int(request.args.get('store_id'))
+        camera_id = int(request.args.get('camera_id'))
+
+        camera_data = db.get_camera_by_id(store_id, camera_id)
+        print('camera_data', camera_data)
+
+        cap = cv2.VideoCapture(camera_data['rtsp_link'])
+        if not cap.isOpened():
+            response = jsonify({'type':0, 'image_path':None, 'msg':'Camera is not accessible'})
+        flag, frame = cap.read()
+        if not flag:
+            response = jsonify({'type':0, 'image_path':None, 'msg':'Camera frames are not readable'})
+        else:
+            write_flag = cv2.imwrite(
+                os.path.join('data/live_snapshot/', str(camera_id)+'.jpg'), 
+                frame,
+                [int(cv2.IMWRITE_JPEG_QUALITY), 20]
+            )
+            print(write_flag, 'write_flag')
+            if write_flag:
+                #response = jsonify({'type':1, 'image_path':os.path.join('data/live_snapshot/', str(camera_id)+'.jpg')})
+                return send_from_directory('data/live_snapshot/', str(camera_id)+'.jpg')
+            else:
+                return jsonify({'type':0, 'image_path':None, 'msg':'Frames saving error'})
+
+    except Exception as e:
+        return jsonify({'type':0, 'image_path':None, 'msg':'Error'})
+
+@app.route('/get_zone_category', methods=['GET'])
+@token_required
+def get_zone_category(credentials):
+    data = db.get_zone_category()
+    return jsonify({'data': data})
+
+@app.route('/get_zone_details', methods=['GET'])
+@token_required
+def get_zone_details(credentials):
+    camera_id = int(request.args.get('camera_id'))
+    store_id = int(request.args.get('store_id'))
+    data = db.get_zone_details(store_id, camera_id)
+    return jsonify({'data': data})
+
+@app.route('/create_zone', methods=['POST'])
+@token_required
+def create_zone(credentials):
+    try:
+        data = request.get_json()
+
+        zone_name = data['zone_name']
+        zone_category_id = data['zone_category_id']
+        x1, y1, x2, y2 = int(data['x1']), int(data['y1']), int(data['x2']), int(data['y2'])
+        camera_id = data['camera_id']
+        store_id = data['store_id']
+
+        user_id = credentials['user_id']
+
+        print('user_id, store_id', user_id, store_id)
+        user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+        print('user_organization_id, user_store_permission', user_organization_id, user_store_permission)
+
+        if not user_store_permission[store_id]['write']:
+            return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
+
+        zone_id = db.create_zone(zone_name, zone_category_id, x1, y1, x2, y2, camera_id, store_id)
+        if zone_id:
+            return jsonify({'type':1, 'zone_id': zone_id, 'msg': 'Zone Created Successfully'})
+        else:
+            return jsonify({'type':0, 'zone_id': zone_id, 'msg': 'Zone is not Created'})
+
+    except Exception as e:
+        return jsonify({'type':0, 'msg': 'Zone is not Created'})
+
+@app.route('/update_zone_details', methods=['POST'])
+@token_required
+def update_zone_details(credentials):
+    data = request.get_json()
+
+    zone_id = int(data['zone_id'])
+    zone_name = data['zone_name']
+    store_id = data['store_id']
+    x1, y1, x2, y2 = int(data['x1']), int(data['y1']), int(data['x2']), int(data['y2'])
+
+    user_id = credentials['user_id']
+
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+    if not user_store_permission[store_id]['write']:
+        return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
+
+    flag = db.update_zone_details(zone_id, zone_name, x1, y1, x2, y2)
+
+    if flag:
+        return jsonify({'type': 1, 'msg': 'Updated Successfully'})
+    else:
+        return jsonify({'type': 0, 'msg': 'Not Updated'})
+
+@app.route('/delete_zone', methods=['DELETE'])
+@token_required
+def delete_zone(credentials):
+    zone_id = int(request.args.get('zone_id'))
+    store_id = int(request.args.get('store_id'))
+
+    user_id = credentials['user_id']
+
+    user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+    if not user_store_permission[store_id]['delete']:
+        return jsonify({'type':0, 'msg':'User doesnot have Delete Permission'})
+
+    if db.delete_zone(zone_id):
+        return jsonify({'type':1, 'msg':'Zone is deleted Successfully'})
+    else:
+        return jsonify({'type':0, 'msg':'Zone is not deleted'})
+
+@app.route('/getOrganization', methods=['GET'])
+@token_required
+def get_organization_by_id(credentials):
+    data = db.get_organization_by_id(credentials['user_id'])
+    return jsonify({'data': data})
+
+@app.route('/getUsers', methods=['GET'])
+@token_required
+def get_users(credentials):
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], 0)
+    print('get_users, user_organization_id', user_organization_id)
+    if user_organization_id!= None and not db.check_user_access_level(credentials['user_id'], user_organization_id, 'User Management'):
+        return jsonify({'type':0, 'msg':'User doesnot have Access'})
+    data = db.get_users(credentials['user_id'], user_organization_id)
+    return jsonify({'data': data})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
+
+
+'''
+insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
+insert into role(role_name) values('mialo_admin');
+insert into user_role_mapping(user_id,role_id) values(1,1);
+
+insert into access_level(access_level_name) values('Zone Management');
+insert into access_level(access_level_name) values('Dwell Management');
+insert into access_level(access_level_name) values('Footfall Management');
+insert into access_level(access_level_name) values('Manned Management');
+insert into access_level(access_level_name) values('Heat');
+insert into access_level(access_level_name) values('User Management');
+insert into access_level(access_level_name) values('Reports');
+insert into access_level(access_level_name) values('Configuration');
+
+insert into access(role_id,access_level,permission) values(1,ARRAY[1,2,3,4,5,6,7,8],ARRAY[0]);
+
+
+insert into organizations (name) values('mialo');
+insert into stores(name, organization_id) values('store_1', 1);
+insert into stores(name, organization_id) values('store_2', 1);
+'''
