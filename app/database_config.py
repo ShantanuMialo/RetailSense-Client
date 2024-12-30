@@ -4,7 +4,9 @@ from sqlalchemy.orm import sessionmaker, scoped_session
 import datetime
 from sqlalchemy import func
 from database_init import *
-
+from passlib.hash import sha256_crypt
+import datetime
+import traceback
 
 os.makedirs('data', exist_ok=True)
 os.makedirs('data/logs/', exist_ok=True)
@@ -208,14 +210,18 @@ class Database:
         data = []
 
         try:
-            if int(organization_id)==0:
-                result = session.query(Stores.id,Stores.name).all()
+            if not organization_id:
+                result = session.query(Stores.id,Stores.name,Organizations.id,Organizations.name)\
+                        .join(Organizations, Organizations.id==Stores.organization_id)\
+                        .all()
 
             else:
-                result = session.query(Stores.id,Stores.name).filter(Stores.organization_id == organization_id).all()
+                result = session.query(Stores.id,Stores.name,Organizations.id,Organizations.name)\
+                        .join(Organizations, Organizations.id==Stores.organization_id)\
+                        .filter(Stores.organization_id == organization_id).all()
 
-            for id,name in result:
-                data.append({"label":name,"value":id})
+            for st_id,st_name,org_id,org_name in result:
+                data.append({"store_label":st_name,"store_value":st_id,"organization_label":org_name,"organization_value":org_id})
 
         except Exception as e:
             logger.exception(f"Failed to get store details {e}")
@@ -482,10 +488,757 @@ class Database:
         except Exception as e:
             log_id = 0                                                     
             logger.exception('Failed to add footfall log')                        
-            session.rollback()                                                    
+            session.rollback()
         session.close()
         
         return log_id      
+
+    def create_users(self, username, password, name, role_id, designation, session_time):
+        session = self.Session()
+        try:
+            user_data = session.query(User).filter(User.username==username).first()
+            if user_data:
+                output = {'type':0, 'msg':'username is not available'}
+            else:
+                user_data = User(username=username, 
+                                password=sha256_crypt.hash(password), 
+                                name=name,
+                                designation=designation,
+                                session_time=session_time)
+                session.add(user_data)
+                session.commit()
+
+                role_data = UserRoleMapping(user_id=user_data.user_id,role_id=role_id)
+                session.add(role_data)
+                session.commit()
+
+                output = {'type':1, 'msg':'User is created', 'user_id':user_data.user_id}
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'error in create users - {e}')
+            output = {'type':0, 'msg':'User is not Created'}
+
+        finally:
+            session.close()
+            return output
+
+    def get_user_details(self, username, password):
+        session = self.Session()
+        response = {'type': 0,'user_id':-1,'msg': 'Failed to get user details'}
+        try:
+            print(username, password)
+            result = session.query(User).filter(User.username == username).first()
+            result_dict = result.__dict__
+            if result_dict['username'] == username and sha256_crypt.verify(password, result_dict['password']):
+                user_id = result_dict["user_id"]
+                session_time = result_dict["session_time"]
+                response = {'user_id':user_id, 'session_time':session_time}
+
+                result.last_login = datetime.datetime.now()
+                session.commit()
+        except Exception as e:
+            traceback.print_exc()
+            session.rollback()
+            logging.exception('Failed to get user details')
+            print("excepion", e)
+        finally:
+            session.close()
+        return response
+
+    def get_cameras(self, store_id:int):
+        session = self.Session()
+        data = []
+        try:
+            results = session.query(Camera, Devices, Stores)\
+                .join(Devices, Devices.id==Camera.device_id)\
+                .join(Stores, Stores.id==Devices.store_id)
+
+            if store_id:
+                results = results.filter(Stores.id==store_id)
+
+            results = results.all()
+
+            for result in results:
+                data.append({
+                        'camera_id': result.Camera.camera_id,
+                        'device_id': result.Camera.device_id,
+                        'camera_name': result.Camera.camera_name,
+                        'rtsp_link': result.Camera.rtsp_link,
+                        'store_id': result.Stores.id,
+                    })
+
+        except Exception as e:
+            logger.exception(f'Error in get_cameras - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def get_camera_by_id(self, store_id, camera_id):
+        session = self.Session()
+        camera_data = {}
+        try:
+            result = session.query(Camera).get(camera_id)
+            if result:
+                camera_data = result.__dict__
+
+        except Exception as e:
+            logger.exception(f'Get_camera_by_id error - {e}')
+
+        finally:
+            session.close()
+            return camera_data
+
+    def get_zone_details(self, store_id, camera_id):
+        session = self.Session()
+        data=[]
+        try:
+            results = session.query(Zone, ZoneCategory)\
+                    .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                    .filter(Zone.camera_id==camera_id)\
+                    .filter(Zone.store_id==store_id)\
+                    .filter(Zone.delete_status==False)\
+                    .all()
+
+            for result in results:
+                data.append(
+                        {
+                            'zone_id': result.Zone.zone_id,
+                            'zone_name': result.Zone.zone_name,
+                            'zone_category_id': result.Zone.zone_category_id,
+                            'roi': result.Zone.roi,
+                            'camera_id': result.Zone.camera_id,
+                            'zone_category_name': result.ZoneCategory.zone_name,
+                        }
+                    )
+        except Exception as e:
+            logger.exception(f'get_zone_details error - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def update_zone_details(self, zone_id, zone_name, x1, y1, x2, y2):
+        session = self.Session()
+        flag = False
+        try:
+            result = session.query(Zone).get(zone_id)
+            if result:
+                result.roi = str([x1, y1, x2, y2])
+                result.zone_name = zone_name
+                result.is_updated = True
+                session.commit()
+                flag = True
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'update zone details error - {e}')
+        finally:
+            session.close()
+            return flag
+
+    def update_zone_details_old(self, zone_id, x1, y1, x2, y2):
+        session = self.Session()
+        flag = False
+        try:
+            result = session.query(Zone).get(zone_id)
+            if result:
+                result.roi = str([x1, y1, x2, y2])
+                session.commit()
+                flag = True
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'update zone details error - {e}')
+        finally:
+            session.close()
+            return flag
+
+    def get_zone_category(self):
+        session = self.Session()
+        data = []
+        try:
+            results = session.query(ZoneCategory).all()
+            for result in results:
+                data.append({
+                    'zone_category_id': result.zone_category_id,
+                    'zone_name': result.zone_name,
+                    })
+
+        except Exception as e:
+            logger.exception(f'get_zone_category error - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def create_zone(self, zone_name, zone_category_id, x1, y1, x2, y2, camera_id, store_id):
+        session = self.Session()
+        zone_id = None
+        try:
+            zone = Zone(zone_name=zone_name,
+                        zone_category_id=zone_category_id,
+                        roi=str([x1, y1, x2, y2]),
+                        store_id=store_id,
+                        camera_id=camera_id,
+                        is_updated=True,
+                )
+            session.add(zone)                                                  
+            session.commit()
+            
+            zone_id = zone.zone_id
+
+        except Exception as e:
+            logger.exception(f'error in create_zone - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return zone_id
+
+    def delete_zone(self, zone_id):
+        session = self.Session()
+        flag = False
+        try:
+            zone_data = session.query(Zone).get(zone_id)
+            if zone_data:
+                zone_data.delete_status = True
+                zone_data.is_updated = True
+                session.commit()
+                flag = True
+
+        except Exception as e:
+            logger.exception(f'error in delete_zone - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return flag
+
+    def get_access_levels_org(self, user_id, organization_id, store_id):
+        session = self.Session()
+        data = {}
+        try:
+            access_levels_data = {}
+            access_levels = session.query(AccessLevel).all()
+            for access_level in access_levels:
+                access_levels_data[access_level.access_level_id] = access_level.access_level_name
+
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+            print('current_user_role_id', current_user_role_id)
+
+            if organization_id:
+                access_data = session.query(Access)\
+                    .filter(Access.role_id==current_user_role_id)\
+                    .filter(Access.store_id==store_id)\
+                    .first()
+            else:
+                access_data = session.query(Access)\
+                    .filter(Access.store_id==store_id)\
+                    .first()
+
+            print('access_data', access_data)
+            if organization_id:
+                access_levels_ids= []
+                access_levels_names = []
+                for i in access_data.access_level:
+                    access_levels_ids.append(i)
+                    access_levels_names.append(access_levels_data[i])
+
+            else:
+                access_levels_ids = list(access_levels_data.keys())
+                access_levels_names = list(access_levels_data.values())
+
+            data[access_data.store_id] = {
+                        'access_id':access_data.access_id,
+                        'role_id':access_data.role_id,
+                        'organization_id':access_data.organization_id,
+                        'access_levels_ids':access_levels_ids,
+                        'access_levels_names':access_levels_names,
+                    }
+
+        except Exception as e:
+            logger.exception(f'Error in get_access_levels - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def get_access_levels(self, user_id, organization_id, store_id):
+        session = self.Session()
+        data = {}
+        try:
+            organization_data = {}
+            access_levels_data = {}
+            swapped_access_levels_data = {}
+            access_levels = session.query(AccessLevel).all()
+            for access_level in access_levels:
+                access_levels_data[access_level.access_level_name] = access_level.access_level_id
+                swapped_access_levels_data[access_level.access_level_id] = access_level.access_level_name
+            data['access_levels_data'] = access_levels_data
+
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+            print('current_user_role_id', current_user_role_id)
+
+            if organization_id:
+                access_data = session.query(Access, Organizations)\
+                    .join(Organizations, Organizations.id==Access.organization_id)\
+                    .filter(Access.role_id==current_user_role_id)\
+                    .filter(Access.store_id==store_id)\
+                    .first()
+
+                organization_data = {access_data.Organizations.id: access_data.Organizations.name}
+
+            else:
+                access_data = session.query(Access, Organizations)\
+                    .join(Organizations, Organizations.id==Access.organization_id)\
+                    .filter(Access.store_id==store_id)\
+                    .first()
+
+                for org_i in session.query(Organizations).all():
+                    organization_data[org_i.id] = org_i.name
+
+            print('access_data', access_data)
+            if organization_id:
+                access_levels_ids= []
+                access_levels_names = []
+                for i in access_data.Access.access_level:
+                    access_levels_ids.append(i)
+                    access_levels_names.append(swapped_access_levels_data[i])
+
+            else:
+                access_levels_ids = list(swapped_access_levels_data.keys())
+                access_levels_names = list(swapped_access_levels_data.values())
+
+            data[str(access_data.Access.store_id)] = {
+                        'access_id':access_data.Access.access_id,
+                        'role_id':access_data.Access.role_id,
+                        'organization_id':access_data.Access.organization_id,
+                        'access_levels_ids':access_levels_ids,
+                        'access_levels_names':access_levels_names,
+                    }
+
+            data['organization_data'] = organization_data
+
+        except Exception as e:
+            logger.exception(f'Error in get_access_levels - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def check_user_permission(self, user_id, store_id=0):
+        session = self.Session()
+        output = {}#{'read':False, 'write':False, 'delete':False}
+        organization_id = None
+        try:
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+            print('current_user_role_id', current_user_role_id)
+
+            access_data = session.query(Access).filter(Access.role_id==current_user_role_id)
+            org_data = access_data.first()
+            print('org_data', org_data.organization_id)
+            organization_id = org_data.organization_id
+
+            if org_data.organization_id:
+
+                if store_id:
+                    access_data = access_data.filter(Access.store_id==store_id)
+
+                access_data = access_data.all()
+
+                for access_datum in access_data:
+                    #organization_id = access_datum.organization_id
+                    
+                    #0-all, 1-read, 2-write, 3-delete
+                    output[access_datum.store_id] = {'read':False, 'write':False, 'delete':False}
+
+                    for permission in access_datum.permission:
+                        if permission == 0:
+                            output[access_datum.store_id] = {'read':True, 'write':True, 'delete':True}
+                        elif permission == 1:
+                            output[access_datum.store_id]['read'] = True
+                        elif permission == 2:
+                            output[access_datum.store_id]['write'] = True
+                        elif permission == 3:
+                            output[access_datum.store_id]['delete'] = True
+
+            else:#super_admin
+                store_data = session.query(Stores).all()
+                for store_datum in store_data:
+                    output[store_datum.id] = {'read':True, 'write':True, 'delete':True}
+
+        except Exception as e:
+            logger.exception(f'error in check_user_permission - {e}')
+
+        finally:
+            session.close()
+            return organization_id, output
+
+    def add_roles(self, user_id, role_name, organization_id, access_data):
+        session = self.Session()
+        try:
+            role_id = None
+            role_flag = False
+            permission_access_flag = False
+
+            role_data = session.query(Role).filter(Role.role_name==role_name).first()
+            if role_data:
+                role_id = role_data.role_id
+                output = {'type': 0, 'msg': 'Role Name is Already Registered'}
+            else:
+                try:
+                    role_data = Role(role_name=role_name)
+                    session.add(role_data)
+                    session.commit()
+                    role_id = role_data.role_id
+                    role_flag = True
+
+                except Exception as e:
+                    session.rollback()
+                    logger.exception(f'Error in adding role - {e}')
+                    output = {'type':0, 'msg':'Role is not Created'}
+
+                if role_id:
+                    try:
+                        for store_id, access_datum in access_data.items():
+                            new_access = Access(role_id=role_id, organization_id=organization_id, store_id=store_id,
+                                access_level=access_datum['access_levels_ids'],
+                                permission=access_datum['permission'],
+                                )
+                            session.add(new_access)
+
+                        session.commit()
+                        output = {'type': 1, 'msg': 'Role and Permission Created'}
+
+                    except Exception as e:
+                        session.rollback()
+                        logger.exception(f'Error in adding roles and access - {e}')
+                        output = {'type':0, 'msg':'Role and Permission not Created'}
+
+        except Exception as e:
+            logger.exception(f'error in add_roles - {e}')
+            output = {'type':0, 'msg':'Role Permission is not Created'}
+
+        finally:
+            session.close()
+            return output
+
+    def update_roles(self, user_id, role_id, role_name, organization_id, access_data):
+        session = self.Session()
+        try:
+            role_data = session.query(Role).get(role_id)
+            if not role_data:
+                output = {'type': 0, 'msg': 'Role is not found'}
+            else:
+                role_data.role_name = role_name
+
+                access_results = session.query(Access).filter(Access.role_id==role_id).all()
+                for access_result in access_results:
+                    session.delete(access_result)
+
+                session.commit()
+
+                try:
+                    for store_id, access_datum in access_data.items():
+                        new_access = Access(role_id=role_id, organization_id=organization_id, store_id=store_id,
+                            access_level=access_datum['access_levels_ids'],
+                            permission=access_datum['permission'],
+                            )
+                        session.add(new_access)
+
+                    session.commit()
+                    output = {'type': 1, 'msg': 'Role and Permission Updated'}
+
+                except Exception as e:
+                    session.rollback()
+                    logger.exception(f'Error in update roles - {e}')
+                    output = {'type':0, 'msg':'Role and Permission not Updated'}
+
+        except Exception as e:
+            logger.exception(f'Error in update_roles - {e}')
+            output = {'type': 0, 'msg':'Roles not Updated'}
+
+        finally:
+            session.close()
+            return output
+
+    def delete_roles(self, role_id):
+        session = self.Session()
+        try:
+            user_data = session.query(UserRoleMapping).filter(UserRoleMapping.role_id==role_id).all()
+            if user_data:
+                output = {'type': 0, 'msg':'Users accounts are created under this Role'}
+            else:
+                access_data = session.query(Access).filter(Access.role_id==role_id).delete()
+                session.commit()
+
+                role_data = session.query(Role).get(role_id)
+                if role_data:
+                    session.delete(role_data)
+                    session.commit()
+                    output = {'type': 1, 'msg':'Role is deleted'}
+                else:
+                    output = {'type': 0, 'msg':'Role is not found'}
+
+        except Exception as e:
+            logger.exception(f'Error in delete_roles - {e}')
+            output = {'type': 0, 'msg':'Role is not deleted'}
+
+        finally:
+            session.close()
+            return output
+
+    def get_roles_list(self, user_id, organization_id, store_ids):
+        session = self.Session()
+        output = {}
+        try:
+            #current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            #current_user_role_id = current_user_role_data.role_id
+
+            if organization_id:
+                access_data = session.query(Access, Role, Stores)\
+                                                    .join(Role, Role.role_id==Access.role_id)\
+                                                    .join(Stores, Stores.id==Access.store_id)\
+                                                    .filter(Access.organization_id==organization_id)\
+                                                    .all()
+                                                    #.filter(Access.store_id.in_(store_ids))\
+            else:
+                access_data = session.query(Access, Role, Stores)\
+                                                    .join(Role, Role.role_id==Access.role_id)\
+                                                    .join(Stores, Stores.id==Access.store_id)\
+                                                    .filter(Access.organization_id!=None)\
+                                                    .all()
+
+            #print(access_data)
+            for access_datum in access_data:
+                role_id = access_datum.Access.role_id
+                role_name = access_datum.Role.role_name
+                if role_name not in output:
+                    output[role_name] = {'organization_id':access_datum.Access.organization_id, 'store_data':{},
+                        'role_id': role_id,
+                    }
+
+                store_id = access_datum.Access.store_id
+                store_name = access_datum.Stores.name
+                if store_name not in output[role_name]['store_data']:
+                    output[role_name]['store_data'][store_name] = {'store_id':store_id}
+
+                #output[role_name]['role_id'] = role_id
+                output[role_name]['store_data'][store_name]['access_level_ids'] = access_datum.Access.access_level
+                output[role_name]['store_data'][store_name]['permission'] = {'read':False, 'write':False, 'delete':False}
+
+                for permission in access_datum.Access.permission:
+                    if permission == 0:
+                        output[role_name]['store_data'][store_name]['permission'] = {'read':True, 'write':True, 'delete':True}
+                    elif permission == 1:
+                        output[role_name]['store_data'][store_name]['permission']['read'] = True
+                    elif permission == 2:
+                        output[role_name]['store_data'][store_name]['permission']['write'] = True
+                    elif permission == 3:
+                        output[role_name]['store_data'][store_name]['permission']['delete'] = True
+
+
+        except Exception as e:
+            logger.exception(f'Error in get_roles_list - {e}')
+
+        finally:
+            session.close()
+            return output
+
+
+    def get_roles_list_prev(self, user_id, organization_id, store_ids):
+        session = self.Session()
+        output = {}
+        try:
+            #current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            #current_user_role_id = current_user_role_data.role_id
+
+            if organization_id:
+                access_data = session.query(Access, Role, Stores)\
+                                                    .join(Role, Role.role_id==Access.role_id)\
+                                                    .join(Stores, Stores.id==Access.store_id)\
+                                                    .filter(Access.organization_id==organization_id)\
+                                                    .all()
+                                                    #.filter(Access.store_id.in_(store_ids))\
+            else:
+                access_data = session.query(Access, Role, Stores)\
+                                                    .join(Role, Role.role_id==Access.role_id)\
+                                                    .join(Stores, Stores.id==Access.store_id)\
+                                                    .filter(Access.organization_id!=None)\
+                                                    .all()
+
+            print(access_data)
+            for access_datum in access_data:
+                role_id = access_datum.Access.role_id
+                role_name = access_datum.Role.role_name
+                if role_name not in output:
+                    output[role_name] = {'organization_id':access_datum.Access.organization_id}
+
+                store_id = access_datum.Access.store_id
+                store_name = access_datum.Stores.name
+                if store_name not in output[role_name]:
+                    output[role_name][store_name] = {'store_id':store_id}
+    
+                output[role_name]['role_id'] = role_id
+                output[role_name][store_name]['access_level_ids'] = access_datum.Access.access_level
+                output[role_name][store_name]['permission'] = {'read':False, 'write':False, 'delete':False}
+
+                for permission in access_datum.Access.permission:
+                    if permission == 0:
+                        output[role_name][store_name]['permission'] = {'read':True, 'write':True, 'delete':True}
+                    elif permission == 1:
+                        output[role_name][store_name]['permission']['read'] = True
+                    elif permission == 2:
+                        output[role_name][store_name]['permission']['write'] = True
+                    elif permission == 3:
+                        output[role_name][store_name]['permission']['delete'] = True
+
+
+        except Exception as e:
+            logger.exception(f'Error in get_roles_list - {e}')
+
+        finally:
+            session.close()
+            return output
+
+    def get_organization_id_by_role_id(self, role_id):
+        session = self.Session()
+        organization_id = None
+        try:
+            organization_id = session.query(Access.organization_id).filter(Access.role_id==role_id).first()[0]
+        except Exception as e:
+            logger.exception(f'Error in get_organization_id_by_role_id - {e}')
+        finally:
+            session.close()
+            return organization_id
+
+    def check_stores_and_org(self, organization_id, store_ids, role_id=None):
+        session = self.Session()
+        flag = True
+        new_store_ids = []
+        try:
+            if role_id == None:
+                print('??', organization_id, store_ids)
+                for store_id in store_ids:
+                    if session.query(Access).filter(Access.store_id==store_id).first():
+                        if not session.query(Access).filter(Access.organization_id==organization_id).filter(Access.store_id==store_id).first():
+                            print('false for ', store_id)
+                            flag = False
+                            break
+                    else:
+                        new_store_ids.append(store_id)
+
+            else:
+                for store_id in store_ids:
+                    if session.query(Access).filter(Access.store_id==store_id).filter(Access.role_id==role_id).first():
+                        if not session.query(Access).filter(Access.organization_id==organization_id).filter(Access.store_id==store_id).filter(Access.role_id==role_id).first():
+                            print('false for ', store_id)
+                            flag = False
+                            break
+                    else:
+                        new_store_ids.append(store_id)
+
+
+        except Exception as e:
+            logger.exception(f'Error in check_stores_and_org - {e}')
+        finally:
+            session.close()
+            print('check_stores_and_org', flag)
+            return flag, new_store_ids
+
+    def get_organization_by_id(self, user_id):
+        session = self.Session()
+        data = []
+        try:
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+
+            access_data = session.query(Access).filter(Access.role_id==current_user_role_id).first()
+
+            if access_data.organization_id:
+                org_data = session.query(Organizations).get(access_data.organization_id)
+                data.append({'label':org_data.name, 'value':org_data.id})
+
+            else:
+                org_data = session.query(Organizations).all()
+                for org_datum in org_data:
+                    data.append({'label':org_datum.name, 'value':org_datum.id})
+
+        except Exception as e:
+            logger.exception(f'Error in get_organization_by_id - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def get_users(self, user_id, user_organization_id):
+        session = self.Session()
+        data = []
+        try:
+            if user_organization_id:
+                role_data = session.query(Access.role_id).filter(Access.organization_id==user_organization_id).all()
+            else:
+                role_data = session.query(Access.role_id).filter(Access.organization_id!=None).all()
+
+            role_ids = [x[0] for x in role_data]
+            print('get_users, role_ids', role_ids)
+
+            user_data = session.query(User, Role, UserRoleMapping)\
+                .join(UserRoleMapping, UserRoleMapping.user_id==User.user_id)\
+                .join(Role, Role.role_id==UserRoleMapping.role_id)\
+                .filter(UserRoleMapping.role_id.in_(role_ids))\
+                .all()
+
+            for user_datum in user_data:
+                data.append({
+                        'user_id': user_datum.User.user_id,
+                        'username': user_datum.User.username,
+                        'name': user_datum.User.name,
+                        'designation': user_datum.User.designation,
+                        'session_time': user_datum.User.session_time,
+                        'role_id': user_datum.Role.role_id,
+                        'role_name': user_datum.Role.role_name,
+                    })
+
+        except Exception as e:
+            logger.exception(f'Error in get_users - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def check_user_access_level(self, user_id, user_organization_id, query_access_level):
+        session = self.Session()
+        flag = False
+        try:
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+
+            access_data = session.query(Access.access_level).filter(Access.organization_id==user_organization_id)\
+                .filter(Access.role_id==current_user_role_id).first()
+
+            print('access_data', access_data[0])
+            access_level = access_data[0]
+
+            access_level_data = session.query(AccessLevel).filter(AccessLevel.access_level_id.in_(access_level))\
+                .filter(AccessLevel.access_level_name==query_access_level)\
+                .all()
+
+            print('access_level_data', access_level_data)
+
+            if access_level_data:
+                flag = True
+
+        except Exception as e:
+            print(e)
+            logger.exception(f'Error in get_users - {e}')
+
+        finally:
+            session.close()
+            return flag
 
 if __name__ == "__main__":
     db = Database()
