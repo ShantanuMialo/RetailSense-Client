@@ -1239,6 +1239,35 @@ class Database:
         finally:
             session.close()
             return flag
+        
+    def get_walkpath(self, start_time, end_time):
+        session = self.Session()
+        flag = True
+        response_data = {}
+        start_time = datetime.datetime.strptime(start_time,"%Y-%m-%d %H:%M:%S")
+        end_time = datetime.datetime.strptime(end_time,"%Y-%m-%d %H:%M:%S")
+        try:
+            results = session.query(MTMC).filter(
+                and_(
+                    MTMC.start_time >= start_time,
+                    MTMC.end_time <= end_time
+                )
+            ).all()
+
+            # Prepare the response
+            for record in results:
+                global_id = record.global_id
+                # Convert flat coordinates list back to (x, y) tuples
+                points = [(record.cordinates[i], record.cordinates[i + 1]) for i in range(0, len(record.cordinates), 2)]
+                response_data[global_id] = points
+
+        except Exception as e:
+            logger.exception(f'Error in get walkpath - {e}')
+            flag = False
+
+        finally:
+            session.close()
+            return flag, response_data
 
 if __name__ == "__main__":
     db = Database()

@@ -192,10 +192,22 @@ class Access(Base):
     access_level = Column(ARRAY(Integer))#multiple access_levels_id
     permission = Column(ARRAY(Integer)) #0-all, 1-read, 2-write, 3-delete
 
+class MTMC(Base):
+    __tablename__ = 'mtmc'
+    __table_args__ = {'extend_existing': True}
+
+    id = Column(Integer, primary_key=True)
+    global_id = Column(Integer)
+    
+    start_time = Column(DateTime)
+    end_time = Column(DateTime)
+    cordinates = Column(ARRAY(Float))
+    image = Column(String)
+
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     
 
-database_path = 'postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
+database_path = 'postgresql://mialo:admin123@192.168.20.151:5432/retailsense_client'
 
 engine = create_engine(database_path, echo=False)
 

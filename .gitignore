@@ -2,6 +2,6 @@
 *.db
 *.log
 obfuscated/
-app/data/logs/.dbfunc.log.swp
+app/data/
 *.jpg
 *.jpeg

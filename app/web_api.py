@@ -35,6 +35,10 @@ def send_dash_all(path):
 def send_assets_all(path):
     return send_from_directory('dashboard/assets', path)
 
+@app.route('/floormap/<path:path>')
+def send_floormap(path):
+    return send_from_directory('data/floormap/', path)
+
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -820,6 +824,40 @@ def get_users(credentials):
         return jsonify({'type':0, 'msg':'User doesnot have Access'})
     data = db.get_users(credentials['user_id'], user_organization_id)
     return jsonify({'data': data})
+
+@app.route('/get_walkpath', methods=['GET'])
+def get_walkpath():
+    """
+    API endpoint to get points for a given time range.
+    """
+    # Parse query parameters
+    start_time_str = request.args.get('start_time')
+    end_time_str = request.args.get('end_time')
+    up_result = {'status':1}
+
+    if not start_time_str or not end_time_str:
+        return jsonify({"error": "start_time and end_time are required"})
+    try:
+        flag, result = db.get_walkpath(start_time_str,end_time_str)
+        if flag:
+            up_result['data'] = result
+            up_result['message'] = 'successful'
+            return jsonify(up_result)
+        
+        else:
+            up_result['status'] = 0
+            up_result['message'] = 'Database operation error'
+            return jsonify(up_result)
+    
+    except Exception as e:
+        up_result['status'] = 0
+        up_result['message'] = 'unsuccessful'
+        logger.exception(f'GET walkpath FAILED, {e}')
+        return jsonify(up_result)
+    
+@app.route('/get_floormap', methods=['GET'])
+def get_floormap():
+    return jsonify('floormap.png')
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
