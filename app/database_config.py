@@ -332,7 +332,7 @@ class Database:
             session.close()
             return data
         
-    def get_entry_occupancy_count(self,store_id):
+    def get_entry_occupancy_count_old(self,store_id):
         session = self.Session()
         date = datetime.date.today()
         Entry_count = 0
@@ -1349,6 +1349,518 @@ class Database:
             logger.exception(f"failed to generate heat map,{e}")
             flag = False
             return flag, {}
+
+    def get_entry_occupancy_count(self,store_id, from_date, to_date):
+        ''' sample output - 
+        {
+            "total_visit": {"count": 1000,"growth_percentage": "+20"},
+            "exit_count": 800,
+            "total_visit_peak_hour": {"time_range": "5:00PM TO 6:00PM","visitor_count": 420}
+        }
+        '''
+        try:
+            session = self.Session()
+            data = {
+                "total_visit": {"count": None,"growth_percentage": None},
+                "exit_count": None,
+                "total_visit_peak_hour": {"time_range": None, "visitor_count": None}
+            }
+
+            from_previous_day = from_date - datetime.timedelta(days=1)
+            to_previous_day = to_date - datetime.timedelta(days=1)
+
+            result = session.query(FootfallZoneLogs) \
+                            .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
+                            .filter(Zone.store_id == store_id)
+
+            current_day_result = result\
+                            .filter(FootfallZoneLogs.timestamp >= from_date)\
+                            .filter(FootfallZoneLogs.timestamp <= to_date)
+
+            # direction - 0=Entry, 1=Exit, -1=Unknown
+            current_day_entry_result = current_day_result.filter(FootfallZoneLogs.direction==0).count()
+            current_day_exit_result = current_day_result.filter(FootfallZoneLogs.direction==1).count()
+
+            previous_day_result = result\
+                            .filter(FootfallZoneLogs.timestamp >= from_previous_day)\
+                            .filter(FootfallZoneLogs.timestamp <= to_previous_day)
+
+            previous_day_entry_result = previous_day_result.filter(FootfallZoneLogs.direction==0).count()
+            previous_day_exit_result = previous_day_result.filter(FootfallZoneLogs.direction==1).count()
+            
+            print('1', current_day_entry_result, previous_day_entry_result)
+            data['total_visit']['count'] = current_day_entry_result
+            if previous_day_entry_result:
+                growth_percentage = ((current_day_entry_result-previous_day_entry_result)/previous_day_entry_result)*100
+            else:
+                growth_percentage = 100
+            data['total_visit']['growth_percentage'] = str(growth_percentage)
+
+            data['exit_count'] = previous_day_exit_result
+
+            hour_result = session.query(func.extract('hour', FootfallZoneLogs.timestamp).label('h'),
+                                            func.count(FootfallZoneLogs.log_id).label('count'))\
+                            .filter(FootfallZoneLogs.timestamp >= from_date)\
+                            .filter(FootfallZoneLogs.timestamp <= to_date)\
+                            .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
+                            .order_by(func.count(FootfallZoneLogs.log_id).desc()) \
+                            .limit(1) \
+                            .first()
+
+                            #.order_by(func.date_trunc('hour', FootfallZoneLogs.timestamp)) \
+            print('hour_result', hour_result)
+
+            data['total_visit_peak_hour']['time_range'] = str(hour_result[0]-1) + " TO " + str(hour_result[0])
+            data['total_visit_peak_hour']['visitor_count'] = hour_result[1]
+
+        except Exception as e:
+            logger.exception(f'Error in get_entry_occupancy_count - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def check_user_access_level(self, user_id, user_organization_id, query_access_level):
+        session = self.Session()
+        flag = False
+        try:
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+
+            access_data = session.query(Access.access_level).filter(Access.organization_id==user_organization_id)\
+                .filter(Access.role_id==current_user_role_id).first()
+
+            print('access_data', access_data[0])
+            access_level = access_data[0]
+
+            access_level_data = session.query(AccessLevel).filter(AccessLevel.access_level_id.in_(access_level))\
+                .filter(AccessLevel.access_level_name==query_access_level)\
+                .all()
+
+            print('access_level_data', access_level_data)
+
+            if access_level_data:
+                flag = True
+
+        except Exception as e:
+            print(e)
+            logger.exception(f'Error in get_users - {e}')
+
+        finally:
+            session.close()
+            return flag
+
+    def footfall_weekly_analysis(self, store_id):
+        try:
+            session = self.Session()
+            data = {'data':{}, 'max_count_date':None}
+            max_count = 0
+            
+            result = session.query(FootfallZoneLogs)\
+                    .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
+                    .filter(Zone.store_id == store_id)\
+                    .filter(FootfallZoneLogs.direction==0)
+
+            for i in range(7):
+                date_ = datetime.datetime.now().date() - datetime.timedelta(days=i)
+                print(i, 'date', date_, date_.weekday(), date_.strftime('%a'))
+                day_result = result\
+                        .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date_)\
+                        .count()
+                data['data'][date_.strftime('%a')] = day_result
+                if day_result > max_count:
+                        max_count = day_result
+                        data['max_count_date'] = date_.strftime('%a')
+                #else:
+                #    data['data'][date_.strftime('%Y-%m-%d')] = 0                    
+
+        except Exception as e:
+            logger.exception(f"error in footfall_weekly_analysis:{e}")
+
+        finally:
+            session.close()
+            return data
+
+    def footfall_monthly_analysis(self, store_id):
+        try:
+            session = self.Session()
+            data = {}
+            result = session.query(FootfallZoneLogs)\
+                    .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
+                    .filter(Zone.store_id == store_id)\
+                    .filter(FootfallZoneLogs.direction==0)
+
+            for i in range(30):
+                date_ = datetime.datetime.now().date() - datetime.timedelta(days=i)
+
+                day_result = result\
+                        .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date_)\
+                        .count()
+                data[date_.strftime('%Y-%m-%d')] = day_result
+
+        except Exception as e:
+            logger.exception(f"error in footfall_monthly_analysis:{e}")
+
+        finally:
+            session.close()
+            return data
+
+    def footfall_zone_wise_analysis(self, store_id, from_date, to_date):
+        try:
+            session = self.Session()
+            data = {}
+
+            results = session.query(Zone.zone_name, func.count(FootfallZoneLogs.log_id).label('footfall_count'))\
+                .join(FootfallZoneLogs, FootfallZoneLogs.zone_id == Zone.zone_id)\
+                .filter(FootfallZoneLogs.direction==0)\
+                .filter(FootfallZoneLogs.timestamp>=from_date)\
+                .filter(FootfallZoneLogs.timestamp<=to_date)\
+                .group_by(Zone.zone_name)\
+                .all()
+
+            for result in results:
+                data[result[0]] = result[1]
+
+        except Exception as e:
+            logger.exception(f"error in footfall_zone_wise_analysis:{e}")
+
+        finally:
+            session.close()
+            return data
+
+
+    def footfall_zone_wise_analysis1(self, store_id, from_date, to_date):
+        try:
+            session = self.Session()
+            data = {}
+            
+            results = session.query(Zone.zone_name, FootfallZoneLogs.direction, func.count(FootfallZoneLogs.log_id).label('footfall_count'))\
+                .join(FootfallZoneLogs, FootfallZoneLogs.zone_id == Zone.zone_id)\
+                .group_by(Zone.zone_name)\
+                .filter(FootfallZoneLogs.timestamp>=from_date)\
+                .filter(FootfallZoneLogs.timestamp<=to_date)\
+                .group_by(FootfallZoneLogs.direction)\
+                .all()
+
+            for result in results:
+                print(result)
+                if result[0] not in data:
+                    data[result[0]] = {'entry_count':0, 'exit_count':0}
+                if result[1] == 0:
+                    data[result[0]]['entry_count'] = result[2]
+                if result[1] == 1:
+                    data[result[0]]['exit_count'] = result[2]                    
+
+        except Exception as e:
+            logger.exception(f"error in footfall_zone_wise_analysis:{e}")
+
+        finally:
+            session.close()
+            return data
+
+    def dwell_zone_details(self,store_id):
+        session = self.Session()
+        data = []
+        flag = True
+        try:
+            zone_category_id = session.query(ZoneCategory.zone_category_id) \
+                            .filter(func.lower((ZoneCategory.zone_name)) == "dwell_zone").all()
+            
+            result = session.query(Zone.zone_name,Zone.zone_id) \
+                            .filter(Zone.zone_category_id == zone_category_id[0][0],Zone.store_id == store_id).all()
+            for label,value in result:
+                data.append({"zone_name":label,"zone_id":value})
+
+        except Exception as e:
+            logger.exception(f"Failed to get dwell zone details {e}")
+            session.rollback()
+            flag = False
+
+        finally:
+            session.close()
+            return flag, data
+
+    def dwell_zone_cards(self, store_id, from_date, to_date, zone_details):
+        try:
+            session = self.Session()
+            zone_ids = [zone["zone_id"] for zone in zone_details]
+
+            average_dwell_time_data_zone = {}
+            average_dwell_time_data = ''
+            total_dwell_time = 0
+            total_visitors = 0
+            peak_hour_data = {'peak_hour':'', 'total_visitors_at_peak_hour':0}
+
+            result = session.query(
+                    Zone.zone_name,
+                    func.date(DwellZoneLogs.timestamp).label('date'),
+                    func.avg(DwellZoneLogs.duration).label('average_dwell_time')
+                ) \
+                .outerjoin(Zone, Zone.zone_id == DwellZoneLogs.zone_id) \
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .group_by(Zone.zone_name, func.date(DwellZoneLogs.timestamp)) \
+                .all()
+
+            for zone_name, date, avg_dwell_time in result:
+                if zone_name not in average_dwell_time_data_zone:
+                    average_dwell_time_data_zone[zone_name] = {}
+                average_dwell_time_data_zone[zone_name][str(date)] = round(avg_dwell_time)
+
+            average_dwell_time_data = session.query(
+                    func.avg(DwellZoneLogs.duration).label('average_dwell_time')
+                ) \
+                .outerjoin(Zone, Zone.zone_id == DwellZoneLogs.zone_id) \
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .scalar()
+
+            hours_ = int(average_dwell_time_data // 3600)
+            minutes_ = int((average_dwell_time_data % 3600) // 60)
+            remaining_seconds_ = int(average_dwell_time_data % 60)
+
+            average_dwell_time_data = str(hours_)+'hr ' + str(minutes_)+'mins'
+
+            total_dwell_time_results = session.query(Zone, DwellZoneLogs)\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .all()
+
+            total_dwell_time_sec = 0
+            for total_dwell_time_result in total_dwell_time_results:
+                total_dwell_time_sec += total_dwell_time_result.DwellZoneLogs.duration
+
+            hours = int(total_dwell_time_sec // 3600)
+            minutes = int((total_dwell_time_sec % 3600) // 60)
+            remaining_seconds = int(total_dwell_time_sec % 60)
+
+            total_dwell_time = str(hours)+'hr '+str(minutes)+'mins'
+
+            #to do - need to check for the person type as the cashier/other employee is not consider as visitor
+            total_visitors = len(total_dwell_time_results)
+
+            #to do - need to check for the person type as the cashier/other employee is not consider as visitor
+            hr_result = session.query(func.extract('hour', DwellZoneLogs.timestamp).label('h'),
+                                    func.count(DwellZoneLogs.log_id).label('count')
+                                    )\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .group_by(func.extract('hour', DwellZoneLogs.timestamp)) \
+                .order_by(func.count(DwellZoneLogs.log_id).desc()) \
+                .limit(1) \
+                .first()
+
+            peak_hour_data['peak_hour'] = str(hr_result[0]-1) + ' TO ' + str(hr_result[0])
+            peak_hour_data['total_visitors_at_peak_hour'] = hr_result[1]
+
+
+
+        except Exception as e:
+            logger.exception(f"error to dwell_zone_cards {e}")
+
+        finally:
+            session.close()
+            return average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone
+
+    def dwell_zone_cards1(self, store_id, from_date, to_date, zone_details):
+        try:
+            session = self.Session()
+            zone_ids = [zone["zone_id"] for zone in zone_details]
+
+            average_dwell_time_data_zone = {}
+            average_dwell_time_data = 0
+            total_dwell_time = ''
+            total_visitors = 0
+            peak_hour_data = {'peak_hour':'', 'total_visitors_at_peak_hour':0}
+
+            result = session.query(
+                    Zone.zone_name,
+                    func.date(DwellZoneLogs.timestamp).label('date'),
+                    func.avg(DwellZoneLogs.duration).label('average_dwell_time')
+                ) \
+                .outerjoin(Zone, Zone.zone_id == DwellZoneLogs.zone_id) \
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .group_by(Zone.zone_name, func.date(DwellZoneLogs.timestamp)) \
+                .all()
+
+            for zone_name, date, avg_dwell_time in result:
+                print(zone_name, date, avg_dwell_time)
+                if zone_name not in average_dwell_time_data_zone:
+                    average_dwell_time_data_zone[zone_name] = {}
+                average_dwell_time_data_zone[zone_name][str(date)] = round(avg_dwell_time)
+                average_dwell_time_data += avg_dwell_time
+
+            average_dwell_time_data = average_dwell_time_data/len(result)
+
+            total_dwell_time_results = session.query(Zone, DwellZoneLogs)\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .all()
+            
+            total_dwell_time_sec = 0
+            for total_dwell_time_result in total_dwell_time_results:
+                total_dwell_time_sec += total_dwell_time_result.DwellZoneLogs.duration
+            
+            hours = int(total_dwell_time_sec // 3600)
+            minutes = int((total_dwell_time_sec % 3600) // 60)
+            remaining_seconds = int(total_dwell_time_sec % 60)
+            
+            total_dwell_time = str(hours)+'hr '+str(minutes)+'mins'
+            
+            #to do - need to check for the person type as the cashier/other employee is not consider as visitor
+            total_visitors = len(total_dwell_time_results)
+
+            #to do - need to check for the person type as the cashier/other employee is not consider as visitor
+            hr_result = session.query(func.extract('hour', DwellZoneLogs.timestamp).label('h'),
+                                    func.count(DwellZoneLogs.log_id).label('count')
+                                    )\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(from_date, to_date)) \
+                .group_by(func.extract('hour', DwellZoneLogs.timestamp)) \
+                .order_by(func.count(DwellZoneLogs.log_id).desc()) \
+                .limit(1) \
+                .first()
+
+            peak_hour_data['peak_hour'] = str(hr_result[0]-1) + ' TO ' + str(hr_result[0])
+            peak_hour_data['total_visitors_at_peak_hour'] = hr_result[1]
+
+        except Exception as e:
+            logger.exception(f"error to dwell_zone_cards {e}")
+
+        finally:
+            session.close()
+            return average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone
+
+    def dwell_zone_tables(self, store_id, from_date, to_date, zone_details):
+        try:
+            session = self.Session()
+            data = {}
+            zone_ids = [zone["zone_id"] for zone in zone_details]
+            
+            results = session.query(
+                        Zone.zone_name,
+                        func.count(DwellZoneLogs.log_id).label('total_customers'),
+                        DwellZoneLogs.duration,
+                    ) \
+                    .outerjoin(Zone, Zone.zone_id == DwellZoneLogs.zone_id) \
+                    .filter(DwellZoneLogs.zone_id.in_(zone_ids),DwellZoneLogs.timestamp.between(from_date,to_date)) \
+                    .group_by(Zone.zone_name) \
+                    .group_by(DwellZoneLogs.duration)\
+                    .all()
+
+            for result in results:
+                if result[0] not in data:
+                    data[result[0]] = {'total_dwell_time':0, 'average_dwell_time':0, 'total_count':0,}
+
+                data[result[0]]['total_dwell_time'] += result[2]*result[1]
+                data[result[0]]['total_count'] += result[1]
+
+            for key, val in data.items():
+                val['average_dwell_time'] = val['total_dwell_time']/val['total_count']
+    
+                hours = int(val['total_dwell_time'] // 3600)
+                minutes = int((val['total_dwell_time'] % 3600) // 60)
+                remaining_seconds = int(val['total_dwell_time'] % 60)
+                val['total_dwell_time'] = str(hours)+'hr '+str(minutes)+'mins'
+
+                hours = int(val['average_dwell_time'] // 3600)
+                minutes = int((val['average_dwell_time'] % 3600) // 60)
+                remaining_seconds = int(val['average_dwell_time'] % 60)
+                val['average_dwell_time'] = str(hours)+'hr '+str(minutes)+'mins'
+
+        except Exception as e:
+            logger.exception(f"error dwell_zone_tables {e}")
+
+        finally:
+            session.close()
+            return data
+
+    def average_dwellzone_chart(self, store_id, from_date, to_date, zone_details):
+        session = self.Session()
+        data = {}
+        try:
+            zone_ids = [zone["zone_id"] for zone in zone_details]
+
+            results = session.query(
+                        Zone.zone_name,
+                        func.count(DwellZoneLogs.log_id).label('total_customers'),
+                        func.avg(DwellZoneLogs.duration),
+                        func.sum(DwellZoneLogs.duration)
+                    ) \
+                    .outerjoin(Zone, Zone.zone_id == DwellZoneLogs.zone_id) \
+                    .filter(DwellZoneLogs.zone_id.in_(zone_ids),DwellZoneLogs.timestamp.between(from_date,to_date)) \
+                    .group_by(Zone.zone_name) \
+                    .all()
+
+
+            for result in results:
+                if result[0] not in data:
+                    hours = int(result[2] // 3600)
+                    minutes = int((result[2] % 3600) // 60)
+                    remaining_seconds = int(result[2] % 60)
+                    average_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+                    
+                    hours = int(result[3] // 3600)
+                    minutes = int((result[3] % 3600) // 60)
+                    remaining_seconds = int(result[3] % 60)
+                    total_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+
+                    data[result[0]] = {'total_visitor':result[1], 'average_dwell_time':result[2], 'total_dwell_time':result[3],
+                            'average_dwell_time_str':average_dwell_time_str, 'total_dwell_time_str':total_dwell_time_str
+                            }
+
+        except Exception as e:
+            logger.exception(f"error to average_dwellzone_chart {e}")
+
+        finally:
+            session.close()
+            return data
+
+    def dwellzone_customer_hr_count_graph(self, store_id, from_date, to_date, zone_details):
+        session = self.Session()
+        try:
+            data = {}
+            zone_ids = [zone["zone_id"] for zone in zone_details]
+
+            results = session.query(Zone.zone_name,
+                                    func.extract("hour", DwellZoneLogs.timestamp),
+                                    func.count(DwellZoneLogs.log_id),
+                                    func.sum(DwellZoneLogs.duration)
+                                    )\
+                    .outerjoin(Zone, Zone.zone_id == DwellZoneLogs.zone_id) \
+                    .filter(DwellZoneLogs.zone_id.in_(zone_ids),DwellZoneLogs.timestamp.between(from_date,to_date)) \
+                    .group_by(Zone.zone_name) \
+                    .group_by(DwellZoneLogs.timestamp) \
+                    .all()
+
+            for result in results:
+                zone_name_ = result[0]
+                if zone_name_ not in data:
+                    data[zone_name_] = {}
+
+                hours = int(result[3] // 3600)
+                minutes = int((result[3] % 3600) // 60)
+                remaining_seconds = int(result[3] % 60)
+                total_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+
+                data[zone_name_] [int(result[1])] = {'total_visitor':result[2], 'total_dwell_time':result[3], 'total_dwell_time_str':total_dwell_time_str}
+            
+            for key in data:
+                for hr in range(24):
+                    if hr not in data[key]:
+                        data[key][hr] = {'total_visitor':0, 'total_dwell_time':0, 'total_dwell_time_str':''}
+
+        except Exception as e:
+            logger.exception(f"error to  dwellzone_customer_hr_count_graph{e}")
+
+        finally:
+            session.close()
+            return data
 
 
 if __name__ == "__main__":
