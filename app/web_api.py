@@ -859,6 +859,33 @@ def get_walkpath():
 def get_floormap():
     return jsonify('floormap.png')
 
+@app.route('/get_heatmap', methods= ['GET'])
+def get_heatmap():
+    start_time_str = request.args.get('start_time')
+    end_time_str = request.args.get('end_time')
+    up_result = {'status':1}
+
+    if not start_time_str or not end_time_str:
+        return jsonify({"error": "start_time and end_time are required"})
+    try:
+        flag, result = db.fetch_and_normalize_grid_points(start_time_str,end_time_str)
+        if flag:
+            up_result['data'] = result
+            up_result['message'] = 'successful'
+            return jsonify(up_result)
+        
+        else:
+            up_result['status'] = 0
+            up_result['message'] = 'Database operation error'
+            return jsonify(up_result)
+    
+    except Exception as e:
+        up_result['status'] = 0
+        up_result['message'] = 'unsuccessful'
+        logger.exception(f'GET heatmap FAILED, {e}')
+        return jsonify(up_result)
+    
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
 

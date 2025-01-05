@@ -1,4 +1,5 @@
 import logging
+import numpy as np
 import os
 from sqlalchemy.orm import sessionmaker, scoped_session
 import datetime
@@ -1268,6 +1269,87 @@ class Database:
         finally:
             session.close()
             return flag, response_data
+        
+    import numpy as np
+
+    def fetch_and_normalize_grid_points(self, start_time, end_time, w=1591.0, h=896.0, scale=56.47021300733757):
+        """
+        Fetches points from the database, converts them to image coordinates,
+        classifies them into a 5x5 grid, normalizes the counts, and returns the data
+        as grid center coordinates with normalized counts.
+
+        :param session: SQLAlchemy session
+        :param start_time: Start time (datetime object)
+        :param end_time: End time (datetime object)
+        :param w: Width of the image
+        :param h: Height of the image
+        :return: Dictionary with grid center coordinates as keys and normalized counts as values
+        """
+        session = self.Session()
+        start_time = datetime.datetime.strptime(start_time,"%Y-%m-%d %H:%M:%S")
+        end_time = datetime.datetime.strptime(end_time,"%Y-%m-%d %H:%M:%S")
+        flag = True
+        try:
+            # Grid dimensions
+            grid_size = 5
+            cell_width = w / grid_size
+            cell_height = h / grid_size
+
+            # Initialize a dictionary to store point counts with grid center coordinates
+            grid_counts = {}
+            for row in range(grid_size):
+                for col in range(grid_size):
+                    center_x = (col + 0.5) * cell_width
+                    center_y = (row + 0.5) * cell_height
+                    grid_counts[(center_x, center_y)] = 0
+
+            # Fetch points from the database
+            records = session.query(MTMC).filter(
+                MTMC.start_time >= start_time,
+                MTMC.end_time <= end_time
+            ).all()
+
+            # Process each record
+            for record in records:
+                coordinates = record.cordinates  # Flattened list of (x, y) pairs
+                points = [(coordinates[i], coordinates[i + 1]) for i in range(0, len(coordinates), 2)]
+
+                # Convert world coordinates to image coordinates and classify points
+                for x_world, y_world in points:
+                    x_image = max(0, min(x_world * scale, w))  # Clamp x to [0, w]
+                    y_image = max(0, min(y_world * scale, h))  # Clamp y to [0, h]
+
+                    grid_x = int(x_image // cell_width)
+                    grid_y = int(y_image // cell_height)
+
+                    # Calculate the grid center
+                    center_x = (grid_x + 0.5) * cell_width
+                    center_y = (grid_y + 0.5) * cell_height
+                    grid_counts[(center_x, center_y)] += 1
+
+            # Normalize counts to the range [0, 10]
+            max_count = max(grid_counts.values())
+            if max_count > 0:
+                normalized_grid_counts = {key: (count / max_count) * 10 for key, count in grid_counts.items()}
+            else:
+                normalized_grid_counts = grid_counts  # If no points, keep counts as zeros
+
+            output = []
+            for key, value in normalized_grid_counts.items():
+                center_x, center_y = key
+                output.append({
+                    "x": center_x,
+                    "y": center_y,
+                    "value": value
+                })
+
+            return flag, output
+
+        except Exception as e:
+            logger.exception(f"failed to generate heat map,{e}")
+            flag = False
+            return flag, {}
+
 
 if __name__ == "__main__":
     db = Database()
