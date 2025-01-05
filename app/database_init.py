@@ -160,6 +160,7 @@ class User(Base):
     designation = Column(String(500))
     session_time = Column(Integer)#in minutes
     last_login = Column(DateTime)
+    user_dashboard = Column(String) # for widgets
 
 class Role(Base):
     __tablename__ = 'role'
@@ -207,7 +208,7 @@ class MTMC(Base):
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     
 
-database_path = 'postgresql://mialo:admin123@192.168.20.151:5432/retailsense_client'
+database_path = 'postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
 
 engine = create_engine(database_path, echo=False)
 
