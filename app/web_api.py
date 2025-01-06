@@ -290,12 +290,12 @@ def get_unmanned_logs():
     
 @app.route('/getEntryExitCount_old',methods = ['GET'])
 @token_required
-def get_entry_exit_count():
+def get_entry_exit_count_old():
     try:
         store_id = request.args.get('store_id')
         up_result = {"status":1}
 
-        entry_count,occupied_count = db.get_entry_occupancy_count(store_id)
+        entry_count,occupied_count = db.get_entry_occupancy_count_old(store_id)
 
         up_result['Entry_count'] = entry_count
         up_result['Total_occupied'] = occupied_count
@@ -308,7 +308,7 @@ def get_entry_exit_count():
 
 @app.route('/getHourlyFootfall',methods = ['GET'])
 @token_required
-def get_hourly_footfall():
+def get_hourly_footfall(credentials):
     try:
         date = request.args.get('date')
         store_id = request.args.get('store_id')
@@ -332,7 +332,7 @@ def get_hourly_footfall():
     
 @app.route('/getDemographics',methods = ['GET'])
 @token_required
-def get_demographics():
+def get_demographics(credentials):
     try:
         from_date = request.args.get('from_date')
         to_date = request.args.get('to_date')
