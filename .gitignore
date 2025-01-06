@@ -5,3 +5,4 @@ obfuscated/
 app/data/
 *.jpg
 *.jpeg
+*.png

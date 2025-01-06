@@ -8,6 +8,7 @@ from database_init import *
 from passlib.hash import sha256_crypt
 import datetime
 import traceback
+from PIL import Image, ImageDraw
 
 os.makedirs('data', exist_ok=True)
 os.makedirs('data/logs/', exist_ok=True)
@@ -1241,7 +1242,7 @@ class Database:
             session.close()
             return flag
         
-    def get_walkpath(self, start_time, end_time):
+    def get_walkpath(self, start_time, end_time, scale=56.47021300733757):
         session = self.Session()
         flag = True
         response_data = {}
@@ -1259,7 +1260,7 @@ class Database:
             for record in results:
                 global_id = record.global_id
                 # Convert flat coordinates list back to (x, y) tuples
-                points = [(record.cordinates[i], record.cordinates[i + 1]) for i in range(0, len(record.cordinates), 2)]
+                points = [(record.cordinates[i]*scale, record.cordinates[i + 1]*scale) for i in range(0, len(record.cordinates), 2)]
                 response_data[global_id] = points
 
         except Exception as e:
@@ -1269,8 +1270,6 @@ class Database:
         finally:
             session.close()
             return flag, response_data
-        
-    import numpy as np
 
     def fetch_and_normalize_grid_points(self, start_time, end_time, w=1591.0, h=896.0, scale=56.47021300733757):
         """
@@ -1342,7 +1341,8 @@ class Database:
                     "y": center_y,
                     "value": value
                 })
-
+            
+            session.close()           
             return flag, output
 
         except Exception as e:
