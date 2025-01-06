@@ -8,6 +8,7 @@ from database_init import *
 from passlib.hash import sha256_crypt
 import datetime
 import traceback
+from PIL import Image, ImageDraw
 
 os.makedirs('data', exist_ok=True)
 os.makedirs('data/logs/', exist_ok=True)
@@ -1342,7 +1343,8 @@ class Database:
                     "y": center_y,
                     "value": value
                 })
-
+            
+            session.close()           
             return flag, output
 
         except Exception as e:
