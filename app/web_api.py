@@ -958,10 +958,11 @@ def dwell_zone_cards(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     flag, zone_details = db.dwell_zone_details(store_id)
-    average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone = db.dwell_zone_cards(store_id, from_date, to_date, zone_details)
+    average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage = db.dwell_zone_cards(store_id, from_date, to_date, zone_details)
     return jsonify({'average_dwell_time_data':average_dwell_time_data, 'total_dwell_time':total_dwell_time,
         'total_visitors':total_visitors, 'peak_hour_data':peak_hour_data,
-        'average_dwell_time_data_zone':average_dwell_time_data_zone
+        'average_dwell_time_data_zone':average_dwell_time_data_zone,
+        'growth_percentage':growth_percentage
         })
 
 @app.route('/dwellzone_table', methods=['GET'])

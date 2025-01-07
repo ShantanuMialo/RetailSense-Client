@@ -1083,7 +1083,7 @@ class Database:
                 store_name = access_datum.Stores.name
                 if store_name not in output[role_name]:
                     output[role_name][store_name] = {'store_id':store_id}
-    
+
                 output[role_name]['role_id'] = role_id
                 output[role_name][store_name]['access_level_ids'] = access_datum.Access.access_level
                 output[role_name][store_name]['permission'] = {'read':False, 'write':False, 'delete':False}
@@ -1222,20 +1222,16 @@ class Database:
             access_data = session.query(Access.access_level).filter(Access.organization_id==user_organization_id)\
                 .filter(Access.role_id==current_user_role_id).first()
 
-            #print('access_data', access_data[0])
             access_level = access_data[0]
 
             access_level_data = session.query(AccessLevel).filter(AccessLevel.access_level_id.in_(access_level))\
                 .filter(AccessLevel.access_level_name==query_access_level)\
                 .all()
 
-            #print('access_level_data', access_level_data)
-
             if access_level_data:
                 flag = True
 
         except Exception as e:
-            #print(e)
             logger.exception(f'Error in get_users - {e}')
 
         finally:
@@ -1350,6 +1346,28 @@ class Database:
             flag = False
             return flag, {}
 
+    def convert_to_12hr_format(self, hour_24):
+        # Ensure hour is within the valid 24-hour range (0-23)
+        if not (0 <= hour_24 <= 23):
+            return "Invalid hour"
+
+        # Determine the 12-hour format and AM/PM
+        if hour_24 == 0:
+            hour_12 = 12
+            period = "AM"
+        elif hour_24 == 12:
+            hour_12 = 12
+            period = "PM"
+        elif hour_24 > 12:
+            hour_12 = hour_24 - 12
+            period = "PM"
+        else:
+            hour_12 = hour_24
+            period = "AM"
+
+        # Return the time in 12-hour format as a string
+        return f"{hour_12} {period}"
+
     def get_entry_occupancy_count(self,store_id, from_date, to_date):
         ''' sample output - 
         {
@@ -1388,7 +1406,6 @@ class Database:
             previous_day_entry_result = previous_day_result.filter(FootfallZoneLogs.direction==0).count()
             previous_day_exit_result = previous_day_result.filter(FootfallZoneLogs.direction==1).count()
             
-            #print('1', current_day_entry_result, previous_day_entry_result)
             data['total_visit']['count'] = current_day_entry_result
             if previous_day_entry_result:
                 growth_percentage = ((current_day_entry_result-previous_day_entry_result)/previous_day_entry_result)*100
@@ -1408,9 +1425,8 @@ class Database:
                             .first()
 
                             #.order_by(func.date_trunc('hour', FootfallZoneLogs.timestamp)) \
-            #print('hour_result', hour_result)
 
-            data['total_visit_peak_hour']['time_range'] = str(hour_result[0]-1) + " TO " + str(hour_result[0])
+            data['total_visit_peak_hour']['time_range'] = self.convert_to_12hr_format(hour_result[0]-1) + " TO " + self.convert_to_12hr_format(hour_result[0])
             data['total_visit_peak_hour']['visitor_count'] = hour_result[1]
 
         except Exception as e:
@@ -1430,20 +1446,16 @@ class Database:
             access_data = session.query(Access.access_level).filter(Access.organization_id==user_organization_id)\
                 .filter(Access.role_id==current_user_role_id).first()
 
-            #print('access_data', access_data[0])
             access_level = access_data[0]
 
             access_level_data = session.query(AccessLevel).filter(AccessLevel.access_level_id.in_(access_level))\
                 .filter(AccessLevel.access_level_name==query_access_level)\
                 .all()
 
-            #print('access_level_data', access_level_data)
-
             if access_level_data:
                 flag = True
 
         except Exception as e:
-            #print(e)
             logger.exception(f'Error in get_users - {e}')
 
         finally:
@@ -1618,8 +1630,11 @@ class Database:
             hours_ = int(average_dwell_time_data // 3600)
             minutes_ = int((average_dwell_time_data % 3600) // 60)
             remaining_seconds_ = int(average_dwell_time_data % 60)
-
-            average_dwell_time_data = str(hours_)+'hr ' + str(minutes_)+'mins'
+            
+            if hours_:
+                average_dwell_time_data = str(hours_)+'hr ' + str(minutes_)+'mins'
+            else:
+                average_dwell_time_data = str(minutes_)+'mins'
 
             total_dwell_time_results = session.query(Zone, DwellZoneLogs)\
                 .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
@@ -1631,11 +1646,15 @@ class Database:
             for total_dwell_time_result in total_dwell_time_results:
                 total_dwell_time_sec += total_dwell_time_result.DwellZoneLogs.duration
 
+            total_dwell_time_sec_org = total_dwell_time_sec
             hours = int(total_dwell_time_sec // 3600)
             minutes = int((total_dwell_time_sec % 3600) // 60)
             remaining_seconds = int(total_dwell_time_sec % 60)
-
-            total_dwell_time = str(hours)+'hr '+str(minutes)+'mins'
+            
+            if hours:
+                total_dwell_time = str(hours)+'hr '+str(minutes)+'mins'
+            else:
+                total_dwell_time = str(minutes)+'mins'
 
             #to do - need to check for the person type as the cashier/other employee is not consider as visitor
             total_visitors = len(total_dwell_time_results)
@@ -1652,17 +1671,31 @@ class Database:
                 .limit(1) \
                 .first()
 
-            peak_hour_data['peak_hour'] = str(hr_result[0]-1) + ' TO ' + str(hr_result[0])
+            peak_hour_data['peak_hour'] = self.convert_to_12hr_format(hr_result[0]-1) + ' TO ' + self.convert_to_12hr_format(hr_result[0])
             peak_hour_data['total_visitors_at_peak_hour'] = hr_result[1]
 
+            previous_day_from_date = from_date-datetime.timedelta(days=1)
+            previous_day_to_date = to_date-datetime.timedelta(days=1)
 
+            previous_day_total_dwell_time_data = session.query(func.sum(DwellZoneLogs.duration))\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(previous_day_from_date, previous_day_to_date)) \
+                .scalar()
+
+            if previous_day_total_dwell_time_data:
+                growth_percentage = ((total_dwell_time_sec_org-previous_day_total_dwell_time_data)/previous_day_total_dwell_time_data)*100
+            else:
+                growth_percentage = 100
+            
+            growth_percentage = str(round(growth_percentage, 2))
 
         except Exception as e:
             logger.exception(f"error to dwell_zone_cards {e}")
 
         finally:
             session.close()
-            return average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone
+            return average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage
 
     def dwell_zone_cards1(self, store_id, from_date, to_date, zone_details):
         try:
@@ -1687,7 +1720,6 @@ class Database:
                 .all()
 
             for zone_name, date, avg_dwell_time in result:
-                #print(zone_name, date, avg_dwell_time)
                 if zone_name not in average_dwell_time_data_zone:
                     average_dwell_time_data_zone[zone_name] = {}
                 average_dwell_time_data_zone[zone_name][str(date)] = round(avg_dwell_time)
@@ -1728,6 +1760,16 @@ class Database:
 
             peak_hour_data['peak_hour'] = str(hr_result[0]-1) + ' TO ' + str(hr_result[0])
             peak_hour_data['total_visitors_at_peak_hour'] = hr_result[1]
+            
+            previous_day_from_date = from_date-datetime.timedelta(days=1)
+            previous_day_to_date = to_date-datetime.timedelta(days=1)
+
+            previous_day_dwell_time_results = session.query(func.avg(DwellZoneLogs.duration))\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .filter(DwellZoneLogs.zone_id.in_(zone_ids),
+                        DwellZoneLogs.timestamp.between(previous_day_from_date, previous_day_to_date)) \
+                .salar()
+
 
         except Exception as e:
             logger.exception(f"error to dwell_zone_cards {e}")
@@ -1803,16 +1845,49 @@ class Database:
                     hours = int(result[2] // 3600)
                     minutes = int((result[2] % 3600) // 60)
                     remaining_seconds = int(result[2] % 60)
-                    average_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
-                    
+                    if hours:
+                        average_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+                    else:
+                        average_dwell_time_str = str(minutes)+'mins'
+
                     hours = int(result[3] // 3600)
                     minutes = int((result[3] % 3600) // 60)
                     remaining_seconds = int(result[3] % 60)
-                    total_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+                    if hours:
+                        total_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+                    else:
+                        total_dwell_time_str = str(minutes)+'mins'
+                    
+                    total_dwell_time_in_mins = round(result[3]/60, 2)
+                    total_dwell_time_in_hr = round(result[3]/60/60, 2)
+                    if total_dwell_time_in_mins>60:
+                        total_dwell_time_unit = 'hr'
+                        total_dwell_time = total_dwell_time_in_hr
+                    else:
+                        total_dwell_time = 'mins'
+                        total_dwell_time = total_dwell_time_in_mins
 
-                    data[result[0]] = {'total_visitor':result[1], 'average_dwell_time':result[2], 'total_dwell_time':result[3],
+                    average_dwell_time_in_mins = round(result[2]/60,2)
+                    average_dwell_time_in_hr = round(result[2]/60/60,2)
+                    if average_dwell_time_in_mins>60:
+                        average_dwell_time = average_dwell_time_in_hr
+                        average_dwell_time_unit = 'hr'
+                    else:
+                        average_dwell_time = average_dwell_time_in_mins
+                        average_dwell_time_unit = 'mins'
+
+                    data[result[0]] = {'total_visitor':result[1], 
+                            'average_dwell_time':average_dwell_time, 
+                            'average_dwell_time_unit':average_dwell_time_unit,
+                            'average_dwell_time_in_mins':average_dwell_time_in_mins,
+                            'average_dwell_time_in_hr':average_dwell_time_in_hr,
+
+                            'total_dwell_time_in_mins':total_dwell_time_in_mins,
+                            'total_dwell_time_in_hr':total_dwell_time_in_hr,
+                            'total_dwell_time':total_dwell_time,
+                            'total_dwell_time_unit':total_dwell_time_unit,
                             'average_dwell_time_str':average_dwell_time_str, 'total_dwell_time_str':total_dwell_time_str
-                            }
+                            }#average_dwell_time and total_dwell_time are in minutes
 
         except Exception as e:
             logger.exception(f"error to average_dwellzone_chart {e}")
@@ -1846,9 +1921,12 @@ class Database:
                 hours = int(result[3] // 3600)
                 minutes = int((result[3] % 3600) // 60)
                 remaining_seconds = int(result[3] % 60)
-                total_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+                if hours:
+                    total_dwell_time_str = str(hours)+'hr '+str(minutes)+'mins'
+                else:
+                    total_dwell_time_str = str(minutes)+'mins'
 
-                data[zone_name_] [int(result[1])] = {'total_visitor':result[2], 'total_dwell_time':result[3], 'total_dwell_time_str':total_dwell_time_str}
+                data[zone_name_] [int(result[1])] = {'total_visitor':result[2], 'total_dwell_time':round(result[3]/60, 2), 'total_dwell_time_str':total_dwell_time_str}
             
             for key in data:
                 for hr in range(24):
