@@ -310,10 +310,13 @@ def get_entry_exit_count_old():
 @token_required
 def get_hourly_footfall(credentials):
     try:
-        date = request.args.get('date')
-        store_id = request.args.get('store_id')
+        date = request.args.get('date', None)
+        store_id = int(request.args.get('store_id'))
         up_result = {"status":1}
         
+        if not date:
+            date = datetime.datetime.now().date().strftime('%Y-%m-%d')
+
         if date == '':
             up_result["status"] = 0
             return jsonify(up_result)
@@ -334,11 +337,16 @@ def get_hourly_footfall(credentials):
 @token_required
 def get_demographics(credentials):
     try:
-        from_date = request.args.get('from_date')
-        to_date = request.args.get('to_date')
-        store_id = request.args.get('store_id')
+        from_date = request.args.get('from_date', None)
+        to_date = request.args.get('to_date', None)
+        store_id = int(request.args.get('store_id'))
         up_result = {"status":1}
-        
+
+        if not from_date:
+            from_date = datetime.datetime.now().date().strftime('%Y-%m-%d')
+        if not to_date:
+            to_date = datetime.datetime.now().date().strftime('%Y-%m-%d')
+
         if from_date == '' or to_date == '':
             up_result['status'] = 0
             return jsonify(up_result)

@@ -529,7 +529,7 @@ class Database:
         session = self.Session()
         response = {'type': 0,'user_id':-1,'msg': 'Failed to get user details'}
         try:
-            print(username, password)
+            #print(username, password)
             result = session.query(User).filter(User.username == username).first()
             result_dict = result.__dict__
             if result_dict['username'] == username and sha256_crypt.verify(password, result_dict['password']):
@@ -543,7 +543,7 @@ class Database:
             traceback.print_exc()
             session.rollback()
             logging.exception('Failed to get user details')
-            print("excepion", e)
+            #print("excepion", e)
         finally:
             session.close()
         return response
@@ -727,7 +727,7 @@ class Database:
 
             current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
             current_user_role_id = current_user_role_data.role_id
-            print('current_user_role_id', current_user_role_id)
+            #print('current_user_role_id', current_user_role_id)
 
             if organization_id:
                 access_data = session.query(Access)\
@@ -739,7 +739,7 @@ class Database:
                     .filter(Access.store_id==store_id)\
                     .first()
 
-            print('access_data', access_data)
+            #print('access_data', access_data)
             if organization_id:
                 access_levels_ids= []
                 access_levels_names = []
@@ -781,7 +781,7 @@ class Database:
 
             current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
             current_user_role_id = current_user_role_data.role_id
-            print('current_user_role_id', current_user_role_id)
+            #print('current_user_role_id', current_user_role_id)
 
             if organization_id:
                 access_data = session.query(Access, Organizations)\
@@ -801,7 +801,7 @@ class Database:
                 for org_i in session.query(Organizations).all():
                     organization_data[org_i.id] = org_i.name
 
-            print('access_data', access_data)
+            #print('access_data', access_data)
             if organization_id:
                 access_levels_ids= []
                 access_levels_names = []
@@ -837,11 +837,11 @@ class Database:
         try:
             current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
             current_user_role_id = current_user_role_data.role_id
-            print('current_user_role_id', current_user_role_id)
+            #print('current_user_role_id', current_user_role_id)
 
             access_data = session.query(Access).filter(Access.role_id==current_user_role_id)
             org_data = access_data.first()
-            print('org_data', org_data.organization_id)
+            #print('org_data', org_data.organization_id)
             organization_id = org_data.organization_id
 
             if org_data.organization_id:
@@ -1072,7 +1072,7 @@ class Database:
                                                     .filter(Access.organization_id!=None)\
                                                     .all()
 
-            print(access_data)
+            #print(access_data)
             for access_datum in access_data:
                 role_id = access_datum.Access.role_id
                 role_name = access_datum.Role.role_name
@@ -1123,11 +1123,11 @@ class Database:
         new_store_ids = []
         try:
             if role_id == None:
-                print('??', organization_id, store_ids)
+                #print('??', organization_id, store_ids)
                 for store_id in store_ids:
                     if session.query(Access).filter(Access.store_id==store_id).first():
                         if not session.query(Access).filter(Access.organization_id==organization_id).filter(Access.store_id==store_id).first():
-                            print('false for ', store_id)
+                            #print('false for ', store_id)
                             flag = False
                             break
                     else:
@@ -1137,7 +1137,7 @@ class Database:
                 for store_id in store_ids:
                     if session.query(Access).filter(Access.store_id==store_id).filter(Access.role_id==role_id).first():
                         if not session.query(Access).filter(Access.organization_id==organization_id).filter(Access.store_id==store_id).filter(Access.role_id==role_id).first():
-                            print('false for ', store_id)
+                            #print('false for ', store_id)
                             flag = False
                             break
                     else:
@@ -1148,7 +1148,7 @@ class Database:
             logger.exception(f'Error in check_stores_and_org - {e}')
         finally:
             session.close()
-            print('check_stores_and_org', flag)
+            #print('check_stores_and_org', flag)
             return flag, new_store_ids
 
     def get_organization_by_id(self, user_id):
@@ -1186,7 +1186,7 @@ class Database:
                 role_data = session.query(Access.role_id).filter(Access.organization_id!=None).all()
 
             role_ids = [x[0] for x in role_data]
-            print('get_users, role_ids', role_ids)
+            #print('get_users, role_ids', role_ids)
 
             user_data = session.query(User, Role, UserRoleMapping)\
                 .join(UserRoleMapping, UserRoleMapping.user_id==User.user_id)\
@@ -1222,20 +1222,20 @@ class Database:
             access_data = session.query(Access.access_level).filter(Access.organization_id==user_organization_id)\
                 .filter(Access.role_id==current_user_role_id).first()
 
-            print('access_data', access_data[0])
+            #print('access_data', access_data[0])
             access_level = access_data[0]
 
             access_level_data = session.query(AccessLevel).filter(AccessLevel.access_level_id.in_(access_level))\
                 .filter(AccessLevel.access_level_name==query_access_level)\
                 .all()
 
-            print('access_level_data', access_level_data)
+            #print('access_level_data', access_level_data)
 
             if access_level_data:
                 flag = True
 
         except Exception as e:
-            print(e)
+            #print(e)
             logger.exception(f'Error in get_users - {e}')
 
         finally:
@@ -1388,15 +1388,15 @@ class Database:
             previous_day_entry_result = previous_day_result.filter(FootfallZoneLogs.direction==0).count()
             previous_day_exit_result = previous_day_result.filter(FootfallZoneLogs.direction==1).count()
             
-            print('1', current_day_entry_result, previous_day_entry_result)
+            #print('1', current_day_entry_result, previous_day_entry_result)
             data['total_visit']['count'] = current_day_entry_result
             if previous_day_entry_result:
                 growth_percentage = ((current_day_entry_result-previous_day_entry_result)/previous_day_entry_result)*100
             else:
                 growth_percentage = 100
-            data['total_visit']['growth_percentage'] = str(growth_percentage)
+            data['total_visit']['growth_percentage'] = str(round(growth_percentage, 2))
 
-            data['exit_count'] = previous_day_exit_result
+            data['exit_count'] = current_day_exit_result
 
             hour_result = session.query(func.extract('hour', FootfallZoneLogs.timestamp).label('h'),
                                             func.count(FootfallZoneLogs.log_id).label('count'))\
@@ -1408,7 +1408,7 @@ class Database:
                             .first()
 
                             #.order_by(func.date_trunc('hour', FootfallZoneLogs.timestamp)) \
-            print('hour_result', hour_result)
+            #print('hour_result', hour_result)
 
             data['total_visit_peak_hour']['time_range'] = str(hour_result[0]-1) + " TO " + str(hour_result[0])
             data['total_visit_peak_hour']['visitor_count'] = hour_result[1]
@@ -1430,20 +1430,20 @@ class Database:
             access_data = session.query(Access.access_level).filter(Access.organization_id==user_organization_id)\
                 .filter(Access.role_id==current_user_role_id).first()
 
-            print('access_data', access_data[0])
+            #print('access_data', access_data[0])
             access_level = access_data[0]
 
             access_level_data = session.query(AccessLevel).filter(AccessLevel.access_level_id.in_(access_level))\
                 .filter(AccessLevel.access_level_name==query_access_level)\
                 .all()
 
-            print('access_level_data', access_level_data)
+            #print('access_level_data', access_level_data)
 
             if access_level_data:
                 flag = True
 
         except Exception as e:
-            print(e)
+            #print(e)
             logger.exception(f'Error in get_users - {e}')
 
         finally:
@@ -1463,7 +1463,7 @@ class Database:
 
             for i in range(7):
                 date_ = datetime.datetime.now().date() - datetime.timedelta(days=i)
-                print(i, 'date', date_, date_.weekday(), date_.strftime('%a'))
+                #print(i, 'date', date_, date_.weekday(), date_.strftime('%a'))
                 day_result = result\
                         .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date_)\
                         .count()
@@ -1543,7 +1543,7 @@ class Database:
                 .all()
 
             for result in results:
-                print(result)
+                #print(result)
                 if result[0] not in data:
                     data[result[0]] = {'entry_count':0, 'exit_count':0}
                 if result[1] == 0:
@@ -1687,7 +1687,7 @@ class Database:
                 .all()
 
             for zone_name, date, avg_dwell_time in result:
-                print(zone_name, date, avg_dwell_time)
+                #print(zone_name, date, avg_dwell_time)
                 if zone_name not in average_dwell_time_data_zone:
                     average_dwell_time_data_zone[zone_name] = {}
                 average_dwell_time_data_zone[zone_name][str(date)] = round(avg_dwell_time)

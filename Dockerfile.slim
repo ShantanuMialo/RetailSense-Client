@@ -6,6 +6,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get install tzdata
 ENV TZ=Asia/Kolkata
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+RUN apt-get update && apt-get install procps -y
 
 WORKDIR /app
 COPY requirements.txt /app/
@@ -16,10 +17,10 @@ RUN apt-get install vim -y
 
 # COPY ./app/dashboard/ /app/dashboard/
 # COPY ./app_secure/ /app/
-# COPY ./app/ /app/
-COPY ./obfuscated/ /app/
+COPY ./app/ /app/
+#COPY ./obfuscated/ /app/
 COPY ./entrypoint-slim.sh /app/entrypoint.sh
 COPY ./app/dashboard/ /app/dashboard/
 
 EXPOSE 9990
-CMD sh entrypoint.sh
+CMD sh entrypoint1.sh
