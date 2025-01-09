@@ -10,6 +10,7 @@ import ssl
 import traceback
 import base64
 import datetime
+import cv2
 
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -686,6 +687,16 @@ def get_roles_list(credentials):
 def get_cameras(credentials):
     try:
         store_id = int(request.args.get('store_id', 0))
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
         data = db.get_cameras(store_id)
         return jsonify({'data':data})
     except Exception as e:
@@ -696,12 +707,22 @@ def get_cameras(credentials):
 @token_required
 def get_live_snapshot(credentials):
     try:
-        import cv2
         store_id = int(request.args.get('store_id'))
         camera_id = int(request.args.get('camera_id'))
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_camera_with_store(store_id, camera_id):
+            return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
 
         camera_data = db.get_camera_by_id(store_id, camera_id)
-        #print('camera_data', camera_data)
 
         cap = cv2.VideoCapture(camera_data['rtsp_link'])
         if not cap.isOpened():
@@ -1074,6 +1095,84 @@ def get_entry_exit_count(credentials):
     data = db.get_entry_occupancy_count(store_id, from_date, to_date)
 
     return jsonify(data)
+
+@app.route('/add_widget', methods=['POST'])
+@token_required
+def add_widget(credentials):
+    try:
+        user_id = credentials['user_id']
+        data = request.get_json()
+        up_result = {"status":1, "message":"successful"}
+
+        if not data:
+            up_result['message'] = "select widgets"
+            up_result['status'] = 0
+        
+        flag, id = db.add_user_widget(user_id,data)
+
+        if flag:
+            up_result['user_id'] = id
+
+        else:
+            up_result['status'] = 0
+            up_result['message'] = 'error in database operation'
+
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception(f'FAILED TO ADD WIDGET, {e}')
+        up_result['status'] = 0
+        up_result['message'] = 'Unsuccessful'
+        return jsonify(up_result)
+
+@app.route('/user_widget',methods = ['GET'])
+@token_required
+def get_widget(credentials):
+    try:
+        user_id = credentials['user_id']
+        up_result = {"status":1, "message":"successful"}
+
+        flag, data = db.get_user_widget(user_id)
+
+        if flag:
+            up_result['data'] = data
+
+        else:
+            up_result['status'] = 0
+            up_result['message'] = 'error in database operation'
+
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception(f'FAILED TO GET WIDGET, {e}')
+        up_result['status'] = 0
+        up_result['message'] = 'Unsuccessful'
+        return jsonify(up_result)
+    
+@app.route('/remove_widget',methods=['POST'])
+@token_required
+def remove_widget(credentials):
+    try:
+        user_id=credentials['user_id']
+        widget_id = request.get_json().get('id')
+        up_result={'status':1,'message':'Successful'}
+
+        flag = db.remove_widget(user_id,widget_id)
+
+        if flag:
+            return jsonify(up_result)
+        
+        else:
+            up_result['message'] = 'Database operaion error'
+            up_result['status'] = 0
+
+            return jsonify(up_result)
+        
+    except Exception as e:
+        logger.exception(f"FAILED TO REMOVE WIDGET:{e}")
+        up_result['message'] = 'Unsuccessful'
+        up_result['status'] = 0
+        return jsonify(up_result)
 
 
 if __name__ == '__main__':
