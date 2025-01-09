@@ -466,6 +466,10 @@ class Database:
                     if gender == 1:
                         data[f'{from_age}-{to_age}']['male'] += count
 
+                if True:# remove the 0 valued items for the ui
+                    if data[f'{from_age}-{to_age}']['total'] == 0:
+                        del data[f'{from_age}-{to_age}']
+
         except Exception as e:
             logger.exception(f"Failed to get age demographics data, {e}")
             session.rollback()

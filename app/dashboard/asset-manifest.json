@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/dashboard/static/css/main.531d1c39.css",
-    "main.js": "/dashboard/static/js/main.c16b5ad3.js",
+    "main.css": "/dashboard/static/css/main.f7d93aff.css",
+    "main.js": "/dashboard/static/js/main.150db4bf.js",
     "static/media/curved10.jpg": "/dashboard/static/media/curved10.fea9af7a14f5c725be3e.jpg",
     "static/media/crm.png": "/dashboard/static/media/crm.d3c6743821691bf15fc7.png",
     "static/media/automotive.png": "/dashboard/static/media/automotive.17d1d188fb8ebd2a07d9.png",
@@ -74,7 +74,7 @@
     "index.html": "/dashboard/index.html"
   },
   "entrypoints": [
-    "static/css/main.531d1c39.css",
-    "static/js/main.c16b5ad3.js"
+    "static/css/main.f7d93aff.css",
+    "static/js/main.150db4bf.js"
   ]
 }
