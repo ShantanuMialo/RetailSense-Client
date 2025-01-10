@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/dashboard/static/css/main.f7d93aff.css",
-    "main.js": "/dashboard/static/js/main.150db4bf.js",
+    "main.css": "/dashboard/static/css/main.cb05bf73.css",
+    "main.js": "/dashboard/static/js/main.5e15e2d6.js",
     "static/media/curved10.jpg": "/dashboard/static/media/curved10.fea9af7a14f5c725be3e.jpg",
     "static/media/crm.png": "/dashboard/static/media/crm.d3c6743821691bf15fc7.png",
     "static/media/automotive.png": "/dashboard/static/media/automotive.17d1d188fb8ebd2a07d9.png",
@@ -21,7 +21,6 @@
     "static/media/img-3.jpg": "/dashboard/static/media/img-3.6a692091d1aec33aca3c.jpg",
     "static/media/pricing-header-bg.jpg": "/dashboard/static/media/pricing-header-bg.7c51aa44417d2e129771.jpg",
     "static/media/ivana-square.jpg": "/dashboard/static/media/ivana-square.b81557efed63d1fcda92.jpg",
-    "static/media/Demo.jpg": "/dashboard/static/media/Demo.012bdbf02175d6ce38ee.jpg",
     "static/media/img-1-1200x1000.jpg": "/dashboard/static/media/img-1-1200x1000.012bdbf02175d6ce38ee.jpg",
     "static/media/team-1.jpg": "/dashboard/static/media/team-1.70911cddbb86ea83b652.jpg",
     "static/media/brand-logo.png": "/dashboard/static/media/brand-logo.5e49f51c2fc487e3c31d.png",
@@ -74,7 +73,7 @@
     "index.html": "/dashboard/index.html"
   },
   "entrypoints": [
-    "static/css/main.f7d93aff.css",
-    "static/js/main.150db4bf.js"
+    "static/css/main.cb05bf73.css",
+    "static/js/main.5e15e2d6.js"
   ]
 }

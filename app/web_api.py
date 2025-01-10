@@ -313,13 +313,26 @@ def get_hourly_footfall(credentials):
     try:
         date = request.args.get('date', None)
         store_id = int(request.args.get('store_id'))
-        up_result = {"status":1}
-        
+        up_result = {"type":1}
+
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+            if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
         if not date:
             date = datetime.datetime.now().date().strftime('%Y-%m-%d')
 
         if date == '':
-            up_result["status"] = 0
+            up_result["type"] = 0
             return jsonify(up_result)
         
         data,first_entry_time,last_exit_time = db.footfall_hourly_count(date,store_id)
@@ -331,7 +344,7 @@ def get_hourly_footfall(credentials):
 
     except Exception as e:
         logger.exception("getHourlyfootfall FAILED")
-        up_result["status"] = 0
+        up_result["type"] = 0
         return jsonify(up_result)
     
 @app.route('/getDemographics',methods = ['GET'])
@@ -340,18 +353,33 @@ def get_demographics(credentials):
     try:
         from_date = request.args.get('from_date', None)
         to_date = request.args.get('to_date', None)
+
         store_id = int(request.args.get('store_id'))
-        up_result = {"status":1}
+        up_result = {"type":1}
 
-        if not from_date:
-            from_date = datetime.datetime.now().date().strftime('%Y-%m-%d')
-        if not to_date:
-            to_date = datetime.datetime.now().date().strftime('%Y-%m-%d')
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
-        if from_date == '' or to_date == '':
-            up_result['status'] = 0
-            return jsonify(up_result)
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+            if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        if from_date:
+            from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        else:
+            from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0)
         
+        if to_date:
+            to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+        else:
+            to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+       
         data_gender = db.get_demographics_gender_data(from_date,to_date,store_id)
         data_age = db.get_demographics_age_data(from_date,to_date,store_id)
         
@@ -360,7 +388,7 @@ def get_demographics(credentials):
     
     except Exception as e:
         logger.exception("getDemographics FAILED {e}")
-        up_result["status"] = 0
+        up_result["type"] = 0
         return jsonify(up_result)
 
 @app.route('/footfall_zone_log_sync', methods=['POST'])
@@ -911,7 +939,28 @@ def get_heatmap():
 def footfall_weekly_analysis(credentials):
 
     store_id = int(request.args.get('store_id'))
-    data = db.footfall_weekly_analysis(store_id)
+    date = request.args.get('date', None)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None: 
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    if date:
+        date = datetime.datetime.strptime(date, '%Y-%m-%d')
+    else:
+        date = datetime.datetime.now().date()
+
+    data = db.footfall_weekly_analysis(store_id, date)
+
     return jsonify(data)
 
 @app.route('/footfall_monthly_analysis', methods=['GET'])
@@ -919,7 +968,27 @@ def footfall_weekly_analysis(credentials):
 def footfall_monthly_analysis(credentials):
 
     store_id = int(request.args.get('store_id'))
-    data = db.footfall_monthly_analysis(store_id)
+    date = request.args.get('date', None)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    if date:
+        date = datetime.datetime.strptime(date, '%Y-%m-%d')
+    else:
+        date = datetime.datetime.now().date()
+
+    data = db.footfall_monthly_analysis(store_id, date)
     return jsonify(data)
 
 @app.route('/footfall_zone_wise_analysis', methods=['GET'])
@@ -929,6 +998,19 @@ def footfall_zone_wise_analysis(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
@@ -940,7 +1022,7 @@ def footfall_zone_wise_analysis(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     data = db.footfall_zone_wise_analysis(store_id, from_date, to_date)
-    return jsonify(data)
+    return jsonify({'type':1, 'data':data})
 
 @app.route('/footfall_zone_wise_analysis1', methods=['GET'])
 @token_required
@@ -949,6 +1031,19 @@ def footfall_zone_wise_analysis1(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
@@ -969,6 +1064,19 @@ def dwell_zone_cards(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
 
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
     else:
@@ -983,7 +1091,8 @@ def dwell_zone_cards(credentials):
     return jsonify({'average_dwell_time_data':average_dwell_time_data, 'total_dwell_time':total_dwell_time,
         'total_visitors':total_visitors, 'peak_hour_data':peak_hour_data,
         'average_dwell_time_data_zone':average_dwell_time_data_zone,
-        'growth_percentage':growth_percentage
+        'growth_percentage':growth_percentage,
+        'type':1,
         })
 
 @app.route('/dwellzone_table', methods=['GET'])
@@ -1022,6 +1131,19 @@ def dwell_zone_tables(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
 
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
     else:
@@ -1033,7 +1155,7 @@ def dwell_zone_tables(credentials):
 
     flag, zone_details = db.dwell_zone_details(store_id)
     data = db.dwell_zone_tables(store_id, from_date, to_date, zone_details)
-    return jsonify(data)
+    return jsonify({'type':1, 'data':data})
 
 @app.route('/average_dwellzone_chart', methods=['GET'])
 @token_required
@@ -1041,6 +1163,19 @@ def average_dwellzone_chart(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
@@ -1062,6 +1197,19 @@ def dwellzone_customer_hr_count_graph(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
 
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
     else:
@@ -1073,7 +1221,7 @@ def dwellzone_customer_hr_count_graph(credentials):
 
     flag, zone_details = db.dwell_zone_details(store_id)
     data = db.dwellzone_customer_hr_count_graph(store_id, from_date, to_date, zone_details)
-    return jsonify(data)
+    return jsonify({'type':1, 'data':data})
 
 @app.route('/getEntryExitCount',methods = ['GET'])
 @token_required
@@ -1081,6 +1229,19 @@ def get_entry_exit_count(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     #from_date and to_date has to be the same date
     if from_date:
@@ -1093,7 +1254,6 @@ def get_entry_exit_count(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
     
     data = db.get_entry_occupancy_count(store_id, from_date, to_date)
-
     return jsonify(data)
 
 @app.route('/add_widget', methods=['POST'])

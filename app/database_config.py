@@ -412,9 +412,9 @@ class Database:
 
     def get_demographics_gender_data(self,from_date,to_date,store_id):
         session = self.Session()
-        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
-        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
-        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        #from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        #to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        #to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
         data = {}
 
         try:
@@ -439,9 +439,9 @@ class Database:
 
     def get_demographics_age_data(self,from_date,to_date,store_id):
         session = self.Session()
-        from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
-        to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
-        to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
+        #from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
+        #to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
+        #to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
         age_groups = [0,13,17,24,34,44,54,64,120]
         data = {}
 
@@ -1382,7 +1382,8 @@ class Database:
         {
             "total_visit": {"count": 1000,"growth_percentage": "+20"},
             "exit_count": 800,
-            "total_visit_peak_hour": {"time_range": "5:00PM TO 6:00PM","visitor_count": 420}
+            "total_visit_peak_hour": {"time_range": "5:00PM TO 6:00PM","visitor_count": 420},
+            "type":1
         }
         '''
         try:
@@ -1390,7 +1391,9 @@ class Database:
             data = {
                 "total_visit": {"count": None,"growth_percentage": None},
                 "exit_count": None,
-                "total_visit_peak_hour": {"time_range": None, "visitor_count": None}
+                "total_visit_peak_hour": {"time_range": None, "visitor_count": None},
+                "type":0,
+                'msg':''
             }
 
             from_previous_day = from_date - datetime.timedelta(days=1)
@@ -1443,8 +1446,10 @@ class Database:
             if hour_result:
                 data['total_visit_peak_hour']['time_range'] = self.convert_to_12hr_format(hour_result[0]) + " TO " + self.convert_to_12hr_format(hour_result[0]+1)
                 data['total_visit_peak_hour']['visitor_count'] = hour_result[1]
-        
+            data['type'] = 1
+
         except Exception as e:
+            data['msg'] = 'Failed to get data'
             logger.exception(f'Error in get_entry_occupancy_count - {e}')
 
         finally:
@@ -1477,10 +1482,10 @@ class Database:
             session.close()
             return flag
 
-    def footfall_weekly_analysis(self, store_id):
+    def footfall_weekly_analysis(self, store_id, input_date):
         try:
             session = self.Session()
-            data = {'data':{'day':[], 'count':[]}, 'max_count_date':None}
+            data = {'data':{'day':[], 'count':[]}, 'max_count_date':None, 'type':0, 'msg':''}
             max_count = 0
             
             result = session.query(FootfallZoneLogs)\
@@ -1489,7 +1494,7 @@ class Database:
                     .filter(FootfallZoneLogs.direction==0)
 
             for i in range(7):
-                date_ = datetime.datetime.now().date() - datetime.timedelta(days=6-i)
+                date_ = input_date - datetime.timedelta(days=6-i)
                 #print(i, 'date', date_, date_.weekday(), date_.strftime('%a'))
                 day_result = result\
                         .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date_)\
@@ -1501,32 +1506,38 @@ class Database:
                         data['max_count_date'] = date_.strftime('%a')
                 #else:
                 #    data['data'][date_.strftime('%Y-%m-%d')] = 0                    
-                
+            
+            data['type'] = 1
+
         except Exception as e:
+            data['msg'] = 'Failed to get data'
             logger.exception(f"error in footfall_weekly_analysis:{e}")
 
         finally:
             session.close()
             return data
 
-    def footfall_monthly_analysis(self, store_id):
+    def footfall_monthly_analysis(self, store_id, input_date):
         try:
             session = self.Session()
-            data = {}
+            data = {'data':{}, 'type':0, 'msg':''}
             result = session.query(FootfallZoneLogs)\
                     .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
                     .filter(Zone.store_id == store_id)\
                     .filter(FootfallZoneLogs.direction==0)
 
             for i in range(30):
-                date_ = datetime.datetime.now().date() - datetime.timedelta(days=i)
+                date_ = input_date - datetime.timedelta(days=i)
 
                 day_result = result\
                         .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date_)\
                         .count()
-                data[date_.strftime('%Y-%m-%d')] = day_result
+                data['data'][date_.strftime('%Y-%m-%d')] = day_result
+            
+            data['type'] = 1
 
         except Exception as e:
+            data['msg'] = 'Failed to get data'
             logger.exception(f"error in footfall_monthly_analysis:{e}")
 
         finally:
@@ -1560,7 +1571,7 @@ class Database:
     def footfall_zone_wise_analysis1(self, store_id, from_date, to_date):
         try:
             session = self.Session()
-            data = {}
+            data = {'data':{}, 'type':0, 'msg':''}
             
             results = session.query(Zone.zone_name, FootfallZoneLogs.direction, func.count(FootfallZoneLogs.log_id).label('footfall_count'))\
                 .join(FootfallZoneLogs, FootfallZoneLogs.zone_id == Zone.zone_id)\
@@ -1572,15 +1583,17 @@ class Database:
                 .all()
 
             for result in results:
-                #print(result)
-                if result[0] not in data:
-                    data[result[0]] = {'entry_count':0, 'exit_count':0}
+                if result[0] not in data['data']:
+                    data['data'][result[0]] = {'entry_count':0, 'exit_count':0}
                 if result[1] == 0:
-                    data[result[0]]['entry_count'] = result[2]
+                    data['data'][result[0]]['entry_count'] = result[2]
                 if result[1] == 1:
-                    data[result[0]]['exit_count'] = result[2]                    
+                    data['data'][result[0]]['exit_count'] = result[2]                    
+
+            data['type'] = 1
 
         except Exception as e:
+            data['msg'] = 'Failed to get data' 
             logger.exception(f"error in footfall_zone_wise_analysis:{e}")
 
         finally:
@@ -1830,7 +1843,7 @@ class Database:
 
             for key, val in data.items():
                 val['average_dwell_time'] = val['total_dwell_time']/val['total_count']
-    
+ 
                 hours = int(val['total_dwell_time'] // 3600)
                 minutes = int((val['total_dwell_time'] % 3600) // 60)
                 remaining_seconds = int(val['total_dwell_time'] % 60)
@@ -1856,7 +1869,7 @@ class Database:
 
     def average_dwellzone_chart(self, store_id, from_date, to_date, zone_details):
         session = self.Session()
-        data = {}
+        data = {'data':{}, 'type':0, 'msg':''}
         try:
             zone_ids = [zone["zone_id"] for zone in zone_details]
 
@@ -1908,7 +1921,7 @@ class Database:
                         average_dwell_time = average_dwell_time_in_mins
                         average_dwell_time_unit = 'mins'
 
-                    data[result[0]] = {'total_visitor':result[1], 
+                    data['data'][result[0]] = {'total_visitor':result[1], 
                             'average_dwell_time':average_dwell_time, 
                             'average_dwell_time_unit':average_dwell_time_unit,
                             'average_dwell_time_in_mins':average_dwell_time_in_mins,
@@ -1920,8 +1933,11 @@ class Database:
                             'total_dwell_time_unit':total_dwell_time_unit,
                             'average_dwell_time_str':average_dwell_time_str, 'total_dwell_time_str':total_dwell_time_str
                             }#average_dwell_time and total_dwell_time are in minutes
+            
+            data['type'] = 1
 
         except Exception as e:
+            data['msg'] = 'Average Dwell Zone chart is not Generated'
             logger.exception(f"error to average_dwellzone_chart {e}")
 
         finally:
