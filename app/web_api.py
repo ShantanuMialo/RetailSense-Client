@@ -325,7 +325,7 @@ def get_hourly_footfall(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if not date:
@@ -367,7 +367,7 @@ def get_demographics(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if from_date:
@@ -951,7 +951,7 @@ def footfall_weekly_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if date:
@@ -980,7 +980,7 @@ def footfall_monthly_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if date:
@@ -1009,7 +1009,7 @@ def footfall_zone_wise_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1042,7 +1042,7 @@ def footfall_zone_wise_analysis1(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1074,7 +1074,7 @@ def dwell_zone_cards(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1141,7 +1141,7 @@ def dwell_zone_tables(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1174,7 +1174,7 @@ def average_dwellzone_chart(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1207,7 +1207,7 @@ def dwellzone_customer_hr_count_graph(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1240,7 +1240,7 @@ def get_entry_exit_count(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     #from_date and to_date has to be the same date
@@ -1334,6 +1334,172 @@ def remove_widget(credentials):
         up_result['status'] = 0
         return jsonify(up_result)
 
+@app.route('/add_campaign', methods=['POST'])
+@token_required
+def add_campaign(credentials):
+    data = request.get_json()
+    campaign_name = data['campaign_name']
+    campaign_type = data['campaign_type']
+    campaign_budget = data['campaign_budget']
+    start_date = data['start_date']
+    end_date = data['end_date']
+    campaign_description = data['campaign_description']
+    store_ids = data['store_ids'] # list of store ids
+
+    if start_date:
+        start_date = datetime.datetime.strptime(start_date+'_00:00:00', '%Y-%m-%d_%H:%M:%S')
+    if end_date:
+        end_date = datetime.datetime.strptime(end_date+'_23:59:59', '%Y-%m-%d_%H:%M:%S')
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_ids[0])
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            for store_id in store_ids:
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+                elif not user_store_permission[store_id]['write']:
+                    return jsonify({'type':0, 'msg':'User doesnot have write Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    campaign_id = db.add_campaign(credentials['user_id'], store_ids, campaign_name, campaign_type, campaign_budget, start_date, end_date, campaign_description)
+    
+    if campaign_id:
+        return jsonify({"type":1, "msg":"Campaign Successfully Created"})
+    else:
+        return jsonify({"type":0, "msg":"Campaign not created"})
+
+@app.route('/get_campaign', methods=['GET'])
+@token_required
+def get_campaign(credentials):
+    store_id = int(request.args.get('store_id'))
+    status = int(request.args.get('status', 0))#1=ongoing, 2=upcomming, 3=completed, 0=all
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    data = db.get_campaign(store_id, status)
+    return jsonify({'type':1, 'data':data})
+
+@app.route('/edit_campaign', methods=['POST'])
+@token_required
+def edit_campaign(credentials):
+    data = request.get_json()
+    campaign_id = data['campaign_id']
+    campaign_name = data['campaign_name']
+    campaign_type = data['campaign_type']
+    campaign_budget = data['campaign_budget']
+    start_date = data['start_date']
+    end_date = data['end_date']
+    campaign_description = data['campaign_description']
+    store_ids = data['store_ids'] # list of store ids
+
+    if start_date:
+        start_date = datetime.datetime.strptime(start_date, '%Y-%m-%d')
+    if end_date:
+        end_date = datetime.datetime.strptime(end_date, '%Y-%m-%d')
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_ids[0])
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            for store_id in store_ids:
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+                elif not user_store_permission[store_id]['write']:
+                    return jsonify({'type':0, 'msg':'User doesnot have write Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        campaign_data = db.get_campaign_by_id(campaign_id)
+        print('user_id', credentials['user_id'])
+        print('campaign_data', campaign_data)
+        print('user_store_permission', user_store_permission)
+        if campaign_data and user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            for store_id in campaign_data['store_ids']:
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to all the Stores'})
+                elif not user_store_permission[store_id]['write']:
+                    return jsonify({'type':0, 'msg':'User doesnot have write Permission to update campaign from all the Stores'})
+
+    flag = db.edit_campaign(credentials['user_id'], campaign_id, store_ids, campaign_name, campaign_type, campaign_budget, start_date, end_date, campaign_description)
+    if flag:
+        return jsonify({"type":1, "msg":"Campaign Successfully Updated"})
+    else:
+        return jsonify({"type":0, "msg":"Campaign not updated"})
+
+@app.route('/delete_campaign', methods=['DELETE'])
+@token_required
+def delete_campaign(credentials):
+    campaign_id = int(request.args.get('campaign_id'))
+    input_store_id = int(request.args.get('store_id'))
+    delete_all = int(request.args.get('delete_all')) # 0 - to delete campaign for given store only
+                                                   # 1 - to delete campaign for all the stores where campaign is created
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], input_store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if input_store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            elif not user_store_permission[input_store_id]['delete']:
+                return jsonify({'type':0, 'msg':'User doesnot have delete Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        campaign_data = db.get_campaign_by_id(campaign_id)
+
+        if delete_all:
+            print('campaign_data', campaign_data)
+            if campaign_data and user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                for store_id in campaign_data['store_ids']:
+                    if store_id not in user_stores:
+                        return jsonify({'type':0, 'msg':'User doesnot have Permission to all the Stores'})
+                    elif not user_store_permission[store_id]['delete']:
+                        return jsonify({'type':0, 'msg':'User doesnot have delete Permission to delete campaign from all the Stores'})
+
+        else:
+            if input_store_id not in campaign_data['store_ids']:
+                return jsonify({'type':0, 'msg':'The Campaign is not belongs to this store'})
+
+    else:
+        campaign_data = db.get_campaign_by_id(campaign_id)
+        if input_store_id not in campaign_data['store_ids']:
+            return jsonify({'type':0, 'msg':'The Campaign is not belongs to this store'})
+
+    flag = db.delete_campaign(credentials['user_id'], campaign_id, input_store_id, delete_all)
+    print('flag', flag)
+    if flag and delete_all:
+        return jsonify({"type":1, "msg":"Campaign Successfully Deleted from all stores"})
+    elif flag and not delete_all:
+        return jsonify({"type":1, "msg":"Campaign Successfully Deleted for the given store"})
+    else:
+        return jsonify({"type":0, "msg":"Campaign not deleted"})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)

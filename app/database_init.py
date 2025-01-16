@@ -4,7 +4,7 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time
 from sqlalchemy import create_engine
 from sqlalchemy.dialects.postgresql import ARRAY
-
+import datetime
 
 Base = declarative_base()
 
@@ -204,6 +204,24 @@ class MTMC(Base):
     end_time = Column(DateTime)
     cordinates = Column(ARRAY(Float))
     image = Column(String)
+
+
+class CampaignManagement(Base):
+    __tablename__ = 'campaign_management'
+    __table_args__ = {'extend_existing': True}
+    campaign_id = Column(Integer, primary_key=True)
+    campaign_name = Column(String)
+    campaign_type = Column(String)
+    campaign_budget = Column(String)
+    start_date = Column(DateTime)
+    end_date = Column(DateTime)
+    campaign_description = Column(String)
+    store_ids = Column(ARRAY(Integer))
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    updated_by = Column(Integer, ForeignKey('user.user_id'))
+    created_datetime = Column(DateTime, default=datetime.datetime.now())
+    update_datetime = Column(DateTime)
+    delete_status = Column(Boolean, default=False)
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     

@@ -2092,6 +2092,158 @@ class Database:
         finally:
             return flag
 
-if __name__ == "__main__":
-    db = Database()
-    print(db.footfall_hourly_count("2023-06-01",1))
+    def add_campaign(self, user_id, store_ids, campaign_name, campaign_type, campaign_budget, start_date, end_date, campaign_description):
+        try:
+            session = self.Session()
+            campaign_id = None
+
+            campign_data = CampaignManagement(created_by=user_id, campaign_name=campaign_name, campaign_type=campaign_type,
+                campaign_budget=campaign_budget, start_date=start_date, end_date=end_date,
+                campaign_description=campaign_description, store_ids=store_ids
+                )
+
+            session.add(campign_data)
+            session.commit()
+            campaign_id = campign_data.campaign_id
+
+        except Exception as e:
+            logger.exception(f'error in add_campaign - {e}')
+
+        finally:
+            session.close()
+            return campaign_id
+
+    def get_campaign(self, store_id, status):
+        try:
+            session = self.Session()
+            data = []
+
+            campign_data = session.query(CampaignManagement)\
+                    .filter(CampaignManagement.store_ids.contains([store_id]))\
+                    .filter(CampaignManagement.delete_status==False)
+
+            #1=ongoing, 2=upcomming, 3=completed, 0=all
+            now = datetime.datetime.now()
+            if status == 0:
+                campign_data = campign_data.all()
+            elif status == 1:
+                campign_data = campign_data.filter(CampaignManagement.start_date<=now)\
+                                    .filter(CampaignManagement.end_date>=now)\
+                                    .all()
+            elif status == 2:
+                campign_data = campign_data.filter(CampaignManagement.start_date>=now)\
+                                    .filter(CampaignManagement.end_date>=now)\
+                                    .all()
+
+            elif status == 3:
+                campign_data = campign_data.filter(CampaignManagement.start_date<now)\
+                                    .filter(CampaignManagement.end_date<now)\
+                                    .all()
+
+            for campign_datum in campign_data:
+                data.append({
+                    "campaign_id": campign_datum.campaign_id,
+                    "campaign_name": campign_datum.campaign_name,
+                    "campaign_type": campign_datum.campaign_type,
+                    "campaign_budget": campign_datum.campaign_budget,
+                    "start_date": campign_datum.start_date,
+                    "end_date": campign_datum.end_date,
+                    "campaign_description": campign_datum.campaign_description,
+                    "store_ids": campign_datum.store_ids,
+                    })
+
+        except Exception as e:
+            logger.exception(f'error in get_campaign - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def edit_campaign(self, user_id, campaign_id, store_ids, campaign_name, campaign_type, campaign_budget, start_date, end_date, campaign_description):
+        try:
+            session = self.Session()
+            flag = False
+
+            campign_data = session.query(CampaignManagement).filter(CampaignManagement.campaign_id==campaign_id)\
+                    .filter(CampaignManagement.delete_status==False)\
+                    .first()
+            if campign_data:
+                campign_data.store_ids = store_ids
+                campign_data.campaign_name = campaign_name
+                campign_data.campaign_type = campaign_type
+                campign_data.campaign_budget = campaign_budget
+                campign_data.start_date = start_date
+                campign_data.end_date = end_date
+                campign_data.campaign_description = campaign_description
+                campign_data.updated_by = user_id
+                campign_data.update_datetime = datetime.datetime.now()
+
+                session.commit()
+                flag = True
+
+        except Exception as e:
+            logger.exception(f'error in edit_campaign - {e}')
+
+        finally:
+            session.close()
+            return flag
+
+    def get_campaign_by_id(self, campaign_id):
+        try:
+            session = self.Session()
+            data = {}
+
+            campign_datum = session.query(CampaignManagement).get(campaign_id)
+            if campign_datum:
+                data = {
+                    "campaign_id": campign_datum.campaign_id,
+                    "campaign_name": campign_datum.campaign_name,
+                    "campaign_type": campign_datum.campaign_type,
+                    "campaign_budget": campign_datum.campaign_budget,
+                    "start_date": campign_datum.start_date,
+                    "end_date": campign_datum.end_date,
+                    "campaign_description": campign_datum.campaign_description,
+                    "store_ids": campign_datum.store_ids,
+                }
+
+        except Exception as e:
+            logger.exception(f'error in get_campaign_by_id - {e}')
+
+        finally:
+            session.close()
+            return data
+
+
+    def delete_campaign(self, user_id, campaign_id, input_store_id, delete_all):
+        try:
+            session = self.Session()
+            flag = False
+            campign_data = session.query(CampaignManagement).get(campaign_id)
+            if campign_data and delete_all:
+                campign_data.delete_status = True
+                campign_data.updated_by = user_id
+                campign_data.update_datetime = datetime.datetime.now()
+                session.commit()
+                flag = True
+
+            elif campign_data and not delete_all:
+                if len(campign_data.store_ids)>1:
+                    campign_data.store_ids = [x for x in campign_data.store_ids if x!=input_store_id]
+                    campign_data.updated_by = user_id
+                    campign_data.update_datetime = datetime.datetime.now()
+                    session.commit()
+                    flag = True
+                else:
+                    campign_data.delete_status = True
+                    campign_data.updated_by = user_id
+                    campign_data.update_datetime = datetime.datetime.now()
+                    session.commit()
+                    flag = True
+
+        except Exception as e:
+            logger.exception(f'error in delete_campaign - {e}')
+
+        finally:
+            session.close()
+            return flag
+

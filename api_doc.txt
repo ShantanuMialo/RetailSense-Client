@@ -1,0 +1,1453 @@
+http://127.0.0.1:9990/loginCheck
+    POST method
+    input - json format
+        {"password":"admin@123",
+        "username":"u1"
+        }
+    output - json format
+        {
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyLCJleHAiOjE3MzM4OTczMDl9.wcBK1zh4UPMvbY_8cvWoxMGpzP9A8v04zSC7lJbwljw",
+            "type": 1
+        }
+
+
+
+http://127.0.0.1:9990/addUser
+    POST method
+    header - x-access-token
+    input metadata - for role_id get values from /getRoleslist
+    input - json format
+        {"username":"u6",
+        "password":"admin@123",
+        "name":"u2",
+        "role_id":7, 
+        "designation":"",
+        "session_time":10
+        }
+
+    output -
+    if success - 
+    {
+        "data": {
+            "msg": "User is created",
+            "type": 1,
+            "user_id": 7
+        }
+    }
+
+    otherwise - 
+    {
+        "data": {
+            "msg": "",
+            "type": 0,
+        }
+    }
+
+
+http://127.0.0.1:9990/addRole
+    POST method
+    header - x-access-token
+    input metadata - permission - 0-all, 1-read, 2-write, 3-delete
+                     organization_id and access_levels_ids - get from the /getAccessLevels - "organization_data" dict and "access_levels_data" dict
+    input - json format
+
+        {
+            "role_name": "role19",
+            "organization_id": 1,
+            "access_data": {
+                "store_id": {
+                    "permission": [
+                        1,3
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        4
+                    ]
+                },
+                "2": {
+                    "permission": [
+                        1,
+                        2
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        4
+                    ]
+                }
+            }
+        }
+
+    output - 
+    if success - 
+    {
+        "data": {
+            "msg": "Role and Permission Created",
+            "type": 1
+        }
+    }
+    otherwiese
+    {
+        "data": {
+            "msg": "",
+            "type": 0
+        }
+    }
+
+
+
+http://127.0.0.1:9990/getRoleslist
+    GET method
+    #to get the list of roles and permission in the user's organization only
+    header - x-access-token
+    input - no input
+    output - json fomat
+        {
+            "data": {
+                "role10": {
+                    "organization_id": 1,
+                    "role_id": 20,
+                    "store_1": {
+                        "access_level_ids": [
+                            1,
+                            3,
+                            4
+                        ],
+                        "permission": {
+                            "delete": false,
+                            "read": true,
+                            "write": true
+                        },
+                        "store_id": 1
+                    },
+                    "store_2": {
+                        "access_level_ids": [
+                            1,
+                            3,
+                            4
+                        ],
+                        "permission": {
+                            "delete": false,
+                            "read": true,
+                            "write": true
+                        },
+                        "store_id": 2
+                    }
+                },
+                "role11": {
+                    "organization_id": 1,
+                    "role_id": 21,
+                    "store_1": {
+                        "access_level_ids": [
+                            1,
+                            3,
+                            4
+                        ],
+                        "permission": {
+                            "delete": false,
+                            "read": true,
+                            "write": true
+                        },
+                        "store_id": 1
+                    },
+                    "store_2": {
+                        "access_level_ids": [
+                            1,
+                            3,
+                            4
+                        ],
+                        "permission": {
+                            "delete": false,
+                            "read": true,
+                            "write": true
+                        },
+                        "store_id": 2
+                    }
+                }
+            }
+        }
+
+
+
+http://127.0.0.1:9990/updateRole
+    POST method
+    header - x-access-token
+    input - json format
+        {
+            "role_id": 6,
+            "role_name": "role1_6",
+            "organization_id": 1,
+            "access_data": {
+                "10": {
+                    "permission": [
+                        0,
+                        1,
+                        2
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        5
+                    ]
+                },
+                "5": {
+                    "permission": [
+                        0,
+                        1,
+                        2
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        8,
+                        2
+                    ]
+                }
+            }
+        }
+
+    output - 
+    if success - 
+    {
+        "data": {
+            "msg": "Role and Permission Updated",
+            "type": 1
+        }
+    }
+
+    otherwise
+    {
+        "data": {
+            "msg": "",
+            "type": 0
+        }
+    }
+
+
+http://127.0.0.1:9990/deleteRole
+    POST method
+    header - x-access-token
+    input - json format
+        {
+            "role_id": 6,
+            "role_name": "role1_6",
+            "organization_id": 1,
+            "access_data": {
+                "10": {
+                    "permission": [
+                        0,
+                        1,
+                        2
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        5
+                    ]
+                },
+                "5": {
+                    "permission": [
+                        0,
+                        1,
+                        2
+                    ],
+                    "access_levels_ids": [
+                        1,
+                        3,
+                        8,
+                        2
+                    ]
+                }
+            }
+        }
+
+    output - 
+    if success - 
+    {
+        "data": {
+            "msg": "Role is deleted",
+            "type": 1
+        }
+    }
+
+    otherwise
+    {
+        "data": {
+            "msg": "",
+            "type": 0
+        }
+    }
+
+
+http://127.0.0.1:9990/getAccessLevels?store_id=11
+    GET method
+    header - x-access-token
+    output - 
+    {
+        "data": {
+            "10" -> store_id: {
+                "access_id": 56,
+                "access_levels_ids": [
+                    1,
+                    3,
+                    5
+                ],
+                "access_levels_names": [
+                    "Zone Management",
+                    "Footfall Zone",
+                    "Heat Maps"
+                ],
+                "organization_id": 1,
+                "role_id": 6
+            },
+            "access_levels_data": {
+                "Configuration": 8,
+                "Dwell Zone": 2,
+                "Footfall Zone": 3,
+                "Heat Maps": 5,
+                "Manned Zone": 4,
+                "Reports": 6,
+                "User Management": 7,
+                "Zone Management": 1
+            },
+            "organization_data": {
+                "1": "mialo"
+            }
+        }
+    }
+
+    "access_levels_data" dict has all the access_level names and ids
+    "organization_data" - has organization name and id
+    "store_id" has the access_levels for the login user
+
+
+/getStore
+    GET method
+    header - x-access-token
+    input-no input
+    output - 
+    if success
+        {
+            "Data": [
+                {
+                    "organization_label": "mialo",
+                    "organization_value": 1,
+                    "store_label": "store_1",
+                    "store_value": 1
+                },
+                {
+                    "organization_label": "mialo",
+                    "organization_value": 1,
+                    "store_label": "store_10",
+                    "store_value": 10
+                }
+            ],
+            "status": 1
+        }
+
+    otherwise
+        {"status":0}
+
+
+http://127.0.0.1:9990/get_cameras?store_id=2
+    GET method
+    header - x-access-token
+    output - 
+    if success
+    {
+        "data": [
+            {
+                "camera_id": 2,
+                "camera_name": "c2",
+                "device_id": 2,
+                "rtsp_link": "rtsp://192.168.218.220:8080/h264.sdp",
+                "store_id": 2
+            }
+        ]
+    }
+
+    otherwise
+    {'data': []}
+
+
+http://127.0.0.1:9990/get_live_snapshot?store_id=1&camera_id=2
+    GET method
+    header - x-access-token
+    output - 
+    if success
+        image will be shared
+
+    othewise
+        {'type':0, 'image_path':None, 'msg':'Error'}
+
+http://127.0.0.1:9990/get_zone_category
+    GET method
+    header - x-access-token
+    #to get the all the zone_Category lists
+    output -
+    if success
+        {
+            "data": [
+                {
+                    "zone_category_id": 1,
+                    "zone_name": "foot_zone"
+                },
+                {
+                    "zone_category_id": 2,
+                    "zone_name": "dwell_zone"
+                }
+            ]
+        }
+
+    otherwise 
+        {'data': []}
+
+http://127.0.0.1:9990/get_zone_details?camera_id=1&store_id=10
+    GET method
+    header - x-access-token
+    output -
+    if success
+    {
+        "data": [
+            {
+                "camera_id": 1,
+                "roi": "[100, 100, 500, 500]",
+                "zone_category_id": 1,
+                "zone_category_name": "foot_zone",
+                "zone_id": 3,
+                "zone_name": "zone_3"
+            }
+        ]
+    }
+
+    otherwise
+        {'data': []}
+
+http://127.0.0.1:9990/create_zone
+    POST method
+    header - x-access-token
+    input - json format
+    {
+        "zone_name":"zone_3",
+        "zone_category_id":1,
+        "x1": 100,
+        "y1": 100,
+        "x2": 500,
+        "y2": 500,
+        "camera_id": 1,
+        "store_id": 10
+    }
+
+    output -
+    if success
+    {
+        "msg": "Zone Created Successfully",
+        "type": 1,
+        "zone_id": 4
+    }
+
+    otherwise
+    {'type':0, 'zone_id': zone_id, 'msg': 'Zone is not Created'}
+
+http://127.0.0.1:9990/update_zone_details
+    POST method
+    header - x-access-token
+    input - json format
+    {
+        "zone_id":3,
+        "zone_name":"zone_3_1",
+        "x1": 50,
+        "y1": 100,
+        "x2": 500,
+        "y2": 500,
+        "store_id": 10
+    }
+
+    output -
+    if success
+
+    {
+        "msg": "Updated Successfully",
+        "type": 1
+    }
+
+    otherwise
+    {'type': 0, 'msg': 'Not Updated'}
+
+
+http://127.0.0.1:9990/delete_zone?zone_id=3&store_id=10
+    DELETE method
+    header - x-access-token
+
+    output -
+    if success
+    {
+        "msg": "Zone is deleted Successfully",
+        "type": 1
+    }
+
+    otherwise
+    {'type':0, 'msg':'Zone is not deleted'}
+
+
+http://127.0.0.1:9990/getEntryExitCount?store_id=1
+    GET method
+    header - x-access-token
+    
+    output -
+    if success
+		{
+		  "exit_count": 30, 
+		  "msg": "", 
+		  "total_visit": {
+			"count": 46, 
+			"growth_percentage": "-24.59"
+		  }, 
+		  "total_visit_peak_hour": {
+			"time_range": "11 AM TO 12 PM", 
+			"visitor_count": 10
+		  }, 
+		  "type": 1
+		}
+
+    otherwise - 
+        {
+        		"type": 0
+                "total_visit": {"count": None,"growth_percentage": None},
+                "exit_count": None,
+                "total_visit_peak_hour": {"time_range": None, "visitor_count": None}
+        }
+
+
+http://127.0.0.1:9990/getHourlyFootfall?date=2024-12-17&store_id=1
+    GET method
+    header - x-access-token
+    
+    output -
+    if success
+		{
+		  "Data": {
+			"0": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"1": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"2": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"3": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"4": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"5": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"6": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"7": {
+			  "female": 1, 
+			  "male": 0, 
+			  "total": 1
+			}, 
+			"8": {
+			  "female": 5, 
+			  "male": 1, 
+			  "total": 6
+			}, 
+			"9": {
+			  "female": 8, 
+			  "male": 1, 
+			  "total": 9
+			}, 
+			"10": {
+			  "female": 5, 
+			  "male": 0, 
+			  "total": 5
+			}, 
+			"11": {
+			  "female": 10, 
+			  "male": 0, 
+			  "total": 10
+			}, 
+			"12": {
+			  "female": 8, 
+			  "male": 0, 
+			  "total": 8
+			}, 
+			"13": {
+			  "female": 7, 
+			  "male": 0, 
+			  "total": 7
+			}, 
+			"14": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"15": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"16": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"17": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"18": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"19": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"20": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"21": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"22": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}, 
+			"23": {
+			  "female": 0, 
+			  "male": 0, 
+			  "total": 0
+			}
+		  }, 
+		  "first_entry_time": "07:39:51.455956", 
+		  "last_exit_time": "13:43:46.709173", 
+		  "type": 1
+		}
+
+    otherwise
+    {
+        "type": 0
+    }
+
+
+http://127.0.0.1:9990/getDemographics?from_date=2024-12-17&to_date=2024-12-17&store_id=1
+    GET method
+    header - x-access-token
+    
+    output -
+    if success with no data found
+        {
+          "Data": {
+            "age": {},
+            "gender": {}
+          },
+          "type": 1
+        }
+
+    if success with data
+		{
+		  "Data": {
+			"age": {
+			  "25-34": {
+				"female": 10, 
+				"male": 1, 
+				"total": 11
+			  }, 
+			  "35-44": {
+				"female": 34, 
+				"male": 1, 
+				"total": 35
+			  }
+			}, 
+			"gender": {
+			  "female": 44, 
+			  "male": 2
+			}
+		  }, 
+		  "type": 1
+		}
+
+    otherwise - 
+
+    {
+        "type": 0, "msg":""
+    }
+
+
+http://127.0.0.1:9990/getOrganization
+    GET method
+    header - x-access-token
+    
+    output -
+    if success 
+
+    {
+        "data": [
+            {
+                "label": "mialo",
+                "value": 1
+            },
+            {
+                "label": "mialo_1",
+                "value": 2
+            }
+        ]
+    }
+
+    otherwise
+    {'data':[]}
+
+http://127.0.0.1:9990/getUsers
+    GET method
+    header - x-access-token
+    
+    output -
+    if success 
+    {
+        "data": [
+            {
+                "designation": "",
+                "name": "u1",
+                "role_id": 2,
+                "role_name": "client_admin1",
+                "session_time": 10,
+                "user_id": 2,
+                "username": "u1"
+            },
+            {
+                "designation": "",
+                "name": "u2",
+                "role_id": 3,
+                "role_name": "client_admin2",
+                "session_time": 10,
+                "user_id": 3,
+                "username": "u2"
+            }
+        ]
+    }
+
+    otherwise
+    {'data':[]}
+
+
+http://106.51.37.159:9990/add_widget
+	POST method
+    header - x-access-token
+    
+    input - JSON format 
+    sample input - [1,2]
+    
+    output -
+    if success 
+		{
+			"message": "successful",
+			"status": 1,
+			"user_id": 2
+		}
+	
+	otherwise
+		{
+			"message": "Unsuccessful",
+			"status": 0,
+		}	
+		
+		
+http://106.51.37.159:9990/user_widget
+	GET method
+    header - x-access-token
+    
+    output -
+    if success 
+		{
+			"data": [
+				1,
+				2
+			],
+			"message": "successful",
+			"status": 1
+		}
+
+	otherwise
+		{
+			"message": "Unsuccessful",
+			"status": 0,
+		}	
+		
+http://106.51.37.159:9990/remove_widget
+	POST method
+    input - JSON format 
+    sample input - {"id":1}
+    
+    output -
+    if success 
+		{
+			"message": "Successful",
+			"status": 1
+		}
+		
+	otherwise
+		{
+			"message": "Unsuccessful",
+			"status": 0,
+		}	
+		
+http://106.51.37.159:9990/footfall_weekly_analysis?store_id=1
+	GET method
+	input - store_id
+	
+	output - 
+	if success
+		{
+		  "data": {
+			"count": [
+			  31, 
+			  13, 
+			  1, 
+			  24, 
+			  17, 
+			  61, 
+			  46
+			], 
+			"day": [
+			  "Fri", 
+			  "Sat", 
+			  "Sun", 
+			  "Mon", 
+			  "Tue", 
+			  "Wed", 
+			  "Thu"
+			]
+		  }, 
+		  "max_count_date": "Wed", 
+		  "msg": "", 
+		  "type": 1
+		}
+    
+    otherwise
+	    {'data':{'day':[], 'count':[]}, 'max_count_date':None,"msg": "", 
+		  "type": 0}
+		 or
+		{"type":0, "msg":""}
+	    
+http://106.51.37.159:9990/footfall_monthly_analysis?store_id=1
+	GET method
+	input - store_id
+	
+	output - 
+	if success
+		{
+		  "data": {
+			"2024-12-18": 444, 
+			"2024-12-19": 546, 
+			"2024-12-20": 318, 
+			"2024-12-21": 0, 
+			"2024-12-22": 0, 
+			"2024-12-23": 0, 
+			"2024-12-24": 0, 
+			"2024-12-25": 0, 
+			"2024-12-26": 0, 
+			"2024-12-27": 0, 
+			"2024-12-28": 0, 
+			"2024-12-29": 0, 
+			"2024-12-30": 0, 
+			"2024-12-31": 152, 
+			"2025-01-01": 8, 
+			"2025-01-02": 126, 
+			"2025-01-03": 148, 
+			"2025-01-04": 540, 
+			"2025-01-05": 19, 
+			"2025-01-06": 75, 
+			"2025-01-07": 66, 
+			"2025-01-08": 36, 
+			"2025-01-09": 33, 
+			"2025-01-10": 31, 
+			"2025-01-11": 13, 
+			"2025-01-12": 1, 
+			"2025-01-13": 24, 
+			"2025-01-14": 17, 
+			"2025-01-15": 61, 
+			"2025-01-16": 46
+		  }, 
+		  "msg": "", 
+		  "type": 1
+		}
+    
+    otherwise
+	    {
+		  "msg": "", 
+		  "type": 0
+		}
+	    
+http://106.51.37.159:9990/footfall_zone_wise_analysis?store_id=1&from_date=2024-12-10&to_date=2025-01-04
+	GET method
+	input - store_id
+	
+	output - 
+	if success
+		{
+			"zone_1": 1176,
+			"zone_2": 1182
+		}
+
+	otherwise
+		{}
+		
+http://106.51.37.159:9990/footfall_zone_wise_analysis1?store_id=1&from_date=2024-12-10&to_date=2025-01-04
+	GET method
+	input - store_id
+	
+	output - 
+	if success
+		{
+		  "data": {
+			"Zone 2": {
+			  "entry_count": 42, 
+			  "exit_count": 30
+			}, 
+			"Zone 4": {
+			  "entry_count": 4, 
+			  "exit_count": 0
+			}
+		  }, 
+		  "msg": "", 
+		  "type": 1
+		}
+
+	otherwise
+		{"type":0, 'msg':''}
+		
+http://106.51.37.159:9990/dwell_zone_cards?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+	GET method
+	input - store_id
+	from_date and to_date is optional
+	
+	output - 
+	if success
+		{
+		  "average_dwell_time_data": "11mins", 
+		  "average_dwell_time_data_zone": {
+			"Zone 1": {
+			  "2025-01-16": 82.62
+			}, 
+			"Zone 3": {
+			  "2025-01-16": 5.14
+			}, 
+			"unit": "mins"
+		  }, 
+		  "growth_percentage": "-33.76", 
+		  "peak_hour_data": {
+			"peak_hour": "12 PM TO 1 PM", 
+			"total_visitors_at_peak_hour": 35
+		  }, 
+		  "total_dwell_time": "30hr 59mins", 
+		  "total_visitors": 166, 
+		  "type": 1
+		}
+
+	otherwise
+		{'average_dwell_time_data':'', 
+		'average_dwell_time_data_zone':{}
+		'total_dwell_time':'',
+        'total_visitors':0, 
+        'peak_hour_data':{'peak_hour':'', 'total_visitors_at_peak_hour':0},
+        'type':0, "msg":""
+        }
+        
+http://106.51.37.159:9990/dwell_zone_tables?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+	GET method
+	input - store_id
+	from_date and to_date is optional
+	
+	output - 
+	if success
+		{
+		  "data": {
+			"Zone 1": {
+			  "average_dwell_time": "1hr 22mins", 
+			  "total_count": 13, 
+			  "total_dwell_time": "17hr 54mins"
+			}, 
+			"Zone 3": {
+			  "average_dwell_time": "5mins", 
+			  "total_count": 153, 
+			  "total_dwell_time": "13hr 5mins"
+			}
+		  }, 
+		  "type": 1
+		}
+
+	otherwise
+		{'type':0, 'msg':''}
+		
+http://106.51.37.159:9990/average_dwellzone_chart?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+	GET method
+	input - store_id
+	from_date and to_date is optional
+	
+	output - 
+	if success
+		the average_dwell_time and average_dwell_time_str parameter are the same value but in different format, as like total_dwell_time and total_dwell_time_str
+		{
+		  "data": {
+			"Zone 1": {
+			  "average_dwell_time": 1.38, 
+			  "average_dwell_time_in_hr": 1.38, 
+			  "average_dwell_time_in_mins": 82.62, 
+			  "average_dwell_time_str": "1hr 22mins", 
+			  "average_dwell_time_unit": "hr", 
+			  "total_dwell_time": 17.9, 
+			  "total_dwell_time_in_hr": 17.9, 
+			  "total_dwell_time_in_mins": 1074.03, 
+			  "total_dwell_time_str": "17hr 54mins", 
+			  "total_dwell_time_unit": "hr", 
+			  "total_visitor": 13
+			}, 
+			"Zone 3": {
+			  "average_dwell_time": 5.14, 
+			  "average_dwell_time_in_hr": 0.09, 
+			  "average_dwell_time_in_mins": 5.14, 
+			  "average_dwell_time_str": "5mins", 
+			  "average_dwell_time_unit": "mins", 
+			  "total_dwell_time": 13.09, 
+			  "total_dwell_time_in_hr": 13.09, 
+			  "total_dwell_time_in_mins": 785.66, 
+			  "total_dwell_time_str": "13hr 5mins", 
+			  "total_dwell_time_unit": "hr", 
+			  "total_visitor": 153
+			}
+		  }, 
+		  "msg": "", 
+		  "type": 1
+		}
+
+	otherwise
+		{"type":0, "msg":""}
+
+http://106.51.37.159:9990/dwellzone_customer_hr_count_graph?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+	GET method
+	input - store_id
+	from_date and to_date is optional
+	
+	output - 
+	if success
+	format - {zone_name:{total_dwell_time: , total_dwell_time_str: , total_visitor,}}
+	the total_dwell_time and total_dwell_time_str parameter are the same value but in different format
+	total_dwell_time is in minutes
+	output - 
+		{
+		  "data": {
+			"Zone 1": {
+			  "0": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "1": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "2": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "3": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "4": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "5": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "6": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "7": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "8": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "9": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "10": {
+				"total_dwell_time": 26.18, 
+				"total_dwell_time_str": "26mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 1
+			  }, 
+			  "11": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "12": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "13": {
+				"total_dwell_time": 1047.85, 
+				"total_dwell_time_str": "17hr 27mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 12
+			  }, 
+			  "14": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "15": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "16": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "17": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "18": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "19": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "20": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "21": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "22": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "23": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }
+			}, 
+			"Zone 3": {
+			  "0": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "1": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "2": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "3": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "4": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "5": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "6": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "7": {
+				"total_dwell_time": 0.56, 
+				"total_dwell_time_str": "0mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 2
+			  }, 
+			  "8": {
+				"total_dwell_time": 68.11, 
+				"total_dwell_time_str": "1hr 8mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 17
+			  }, 
+			  "9": {
+				"total_dwell_time": 90.25, 
+				"total_dwell_time_str": "1hr 30mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 24
+			  }, 
+			  "10": {
+				"total_dwell_time": 129.17, 
+				"total_dwell_time_str": "2hr 9mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 28
+			  }, 
+			  "11": {
+				"total_dwell_time": 185.46, 
+				"total_dwell_time_str": "3hr 5mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 25
+			  }, 
+			  "12": {
+				"total_dwell_time": 86.29, 
+				"total_dwell_time_str": "1hr 26mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 35
+			  }, 
+			  "13": {
+				"total_dwell_time": 204.94, 
+				"total_dwell_time_str": "3hr 24mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 21
+			  }, 
+			  "14": {
+				"total_dwell_time": 20.87, 
+				"total_dwell_time_str": "20mins", 
+				"total_dwell_time_unit": "mins", 
+				"total_visitor": 1
+			  }, 
+			  "15": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "16": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "17": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "18": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "19": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "20": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "21": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "22": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }, 
+			  "23": {
+				"total_dwell_time": 0, 
+				"total_dwell_time_str": "", 
+				"total_visitor": 0
+			  }
+			}
+		  }, 
+		  "type": 1
+		}
+
+	otherwise
+		{'type':0, 'msg':''}
+
+
+http://106.51.37.159:9990/add_campaign - POST method
+
+input - 
+	header - x-access-token
+	json format -
+		{
+		"campaign_name": "",
+		"campaign_type": "",
+		"campaign_budget": "",
+		"start_date": "",
+		"end_date": "",
+		"campaign_description": ""
+		"store_ids": [1,2,3]
+		}
+
+
+output -
+	if success
+		{
+			"type": 1,
+			"msg": "added ..."
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+/get_campaign?store_id=1&status-0 - GET method
+input - 
+	header - x-access-token
+	query_parameter - store_id - integer
+					- status - integer - one of the value in [0, 1, 2, 3]
+										1=ongoing, 2=upcomming, 3=completed, 0=all
+
+output - 
+	if success
+		{
+			"type": 1,
+			"data": [
+				{
+					"campaign_id": 1,
+					"campaign_name": "",
+					"campaign_type": "",
+					"campaign_budget": "",
+					"start_date": "",
+					"end_date": "",
+					"campaign_description": "",
+					"store_ids":[],				
+				},
+				{
+					"campaign_id": 2,
+					"campaign_name": "",
+					"campaign_type": "",
+					"campaign_budget": "",
+					"start_date": "",
+					"end_date": "",
+					"campaign_description": ""					
+					"store_ids":[],
+				}
+			]
+		}
+
+	otherwise:
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+/edit_campaign - POST method
+
+input - 
+	header - x-access-token
+	json format -
+		{
+		"campaign_id": 3,
+		"campaign_name": "",
+		"campaign_type": "",
+		"campaign_budget": "",
+		"start_date": "",
+		"end_date": "",
+		"campaign_description": "",
+		"store_ids":[],
+		}
+
+output -
+	if success
+		{
+			"type": 1,
+			"msg": "updated ..."
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+
+http://106.51.37.159:9990/delete_campaign?campaign_id=9&store_id=1&delete_all=1 - DELETE method
+
+input - 
+	header - x-access-token
+	query_parameter - campaign_id=1
+					  store_id=1
+					  delete_all - either 0 or 1
+						  # 0 - to delete campaign for given store only
+						  # 1 - to delete campaign for all the stores where campaign is created
+
+output - 
+	if success
+		{
+			"type": 1,
+			"msg": "deleted ..."
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
