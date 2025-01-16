@@ -2123,6 +2123,7 @@ class Database:
                     .filter(CampaignManagement.delete_status==False)
 
             #1=ongoing, 2=upcomming, 3=completed, 0=all
+            status_names = {1:'Ongogin', 2:'Upcomming', 3:'Completed'}
             now = datetime.datetime.now()
             if status == 0:
                 campign_data = campign_data.all()
@@ -2141,6 +2142,20 @@ class Database:
                                     .all()
 
             for campign_datum in campign_data:
+                if status == 0:
+                    if campign_datum.start_date<=now and campign_datum.end_date>=now:
+                        status_name = status_names[1]
+                        status_code = 1
+                    elif campign_datum.start_date>=now and campign_datum.end_date>=now:
+                        status_name = status_names[2]
+                        status_code = 2
+                    elif campign_datum.start_date<now and campign_datum.end_date<now:
+                        status_name = status_names[3]
+                        status_code = 3
+                else:
+                    status_name = status_names[status]
+                    status_code = status
+
                 data.append({
                     "campaign_id": campign_datum.campaign_id,
                     "campaign_name": campign_datum.campaign_name,
@@ -2153,7 +2168,9 @@ class Database:
                     "created_by": campign_datum.created_by,
                     "updated_by": campign_datum.updated_by,
                     "created_datetime": campign_datum.created_datetime,
-                    "update_datetime": campign_datum.update_datetime
+                    "update_datetime": campign_datum.update_datetime,
+                    "status_name": status_name,
+                    "status_code": status_code,
                     })
 
         except Exception as e:
