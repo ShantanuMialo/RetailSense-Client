@@ -1362,7 +1362,7 @@ input -
 	header - x-access-token
 	query_parameter - store_id - integer
 					- status - integer - one of the value in [0, 1, 2, 3]
-										1=ongoing, 2=upcomming, 3=completed, 0=all
+										1=Ongoing, 2=Upcomming, 3=Completed, 0=all
 
 output - 
 	if success
@@ -1382,6 +1382,8 @@ output -
 				        1,
 				        2
 				    ],
+				    "status_name": "Ongogin",
+				    "status_code": 1,
 				    "update_datetime": null,
 				    "updated_by": null
 				}
