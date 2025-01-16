@@ -1431,9 +1431,6 @@ def edit_campaign(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         campaign_data = db.get_campaign_by_id(campaign_id)
-        print('user_id', credentials['user_id'])
-        print('campaign_data', campaign_data)
-        print('user_store_permission', user_store_permission)
         if campaign_data and user_store_permission:
             user_stores = list(user_store_permission.keys())
             for store_id in campaign_data['store_ids']:
@@ -1474,7 +1471,6 @@ def delete_campaign(credentials):
         campaign_data = db.get_campaign_by_id(campaign_id)
 
         if delete_all:
-            print('campaign_data', campaign_data)
             if campaign_data and user_store_permission:
                 user_stores = list(user_store_permission.keys())
                 for store_id in campaign_data['store_ids']:
@@ -1493,7 +1489,6 @@ def delete_campaign(credentials):
             return jsonify({'type':0, 'msg':'The Campaign is not belongs to this store'})
 
     flag = db.delete_campaign(credentials['user_id'], campaign_id, input_store_id, delete_all)
-    print('flag', flag)
     if flag and delete_all:
         return jsonify({"type":1, "msg":"Campaign Successfully Deleted from all stores"})
     elif flag and not delete_all:

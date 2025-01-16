@@ -2150,6 +2150,10 @@ class Database:
                     "end_date": campign_datum.end_date,
                     "campaign_description": campign_datum.campaign_description,
                     "store_ids": campign_datum.store_ids,
+                    "created_by": campign_datum.created_by,
+                    "updated_by": campign_datum.updated_by,
+                    "created_datetime": campign_datum.created_datetime,
+                    "update_datetime": campign_datum.update_datetime
                     })
 
         except Exception as e:
@@ -2204,6 +2208,10 @@ class Database:
                     "end_date": campign_datum.end_date,
                     "campaign_description": campign_datum.campaign_description,
                     "store_ids": campign_datum.store_ids,
+                    "created_by": campign_datum.created_by,
+                    "updated_by": campign_datum.updated_by,
+                    "created_datetime": campign_datum.created_datetime,
+                    "update_datetime": campign_datum.update_datetime
                 }
 
         except Exception as e:

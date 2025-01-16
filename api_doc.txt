@@ -1367,29 +1367,26 @@ input -
 output - 
 	if success
 		{
-			"type": 1,
 			"data": [
 				{
-					"campaign_id": 1,
-					"campaign_name": "",
-					"campaign_type": "",
-					"campaign_budget": "",
-					"start_date": "",
-					"end_date": "",
-					"campaign_description": "",
-					"store_ids":[],				
-				},
-				{
-					"campaign_id": 2,
-					"campaign_name": "",
-					"campaign_type": "",
-					"campaign_budget": "",
-					"start_date": "",
-					"end_date": "",
-					"campaign_description": ""					
-					"store_ids":[],
+				    "campaign_budget": "5 billion",
+				    "campaign_description": "Explain the Alpha Rays causes the green skin",
+				    "campaign_id": 11,
+				    "campaign_name": "to_delete2",
+				    "campaign_type": "Super Heros",
+				    "created_by": 1,
+				    "created_datetime": "Thu, 16 Jan 2025 13:43:13 GMT",
+				    "end_date": "Sun, 12 Jan 2025 23:59:59 GMT",
+				    "start_date": "Sat, 11 Jan 2025 00:00:00 GMT",
+				    "store_ids": [
+				        1,
+				        2
+				    ],
+				    "update_datetime": null,
+				    "updated_by": null
 				}
-			]
+			],
+			"type": 1
 		}
 
 	otherwise:
