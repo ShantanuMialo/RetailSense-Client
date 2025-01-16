@@ -371,7 +371,7 @@ def get_demographics(credentials):
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if from_date:
-            from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+            from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
         else:
             from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0)
         
@@ -1013,7 +1013,7 @@ def footfall_zone_wise_analysis(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
@@ -1046,7 +1046,7 @@ def footfall_zone_wise_analysis1(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
@@ -1078,7 +1078,7 @@ def dwell_zone_cards(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
@@ -1145,7 +1145,7 @@ def dwell_zone_tables(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
@@ -1178,7 +1178,7 @@ def average_dwellzone_chart(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
@@ -1211,7 +1211,7 @@ def dwellzone_customer_hr_count_graph(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
@@ -1245,7 +1245,7 @@ def get_entry_exit_count(credentials):
 
     #from_date and to_date has to be the same date
     if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-01-01', '%Y-%m-%d_%H-%M-%S')
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
     else:
         from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     if to_date:
