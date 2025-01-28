@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/dashboard/static/css/main.cb05bf73.css",
-    "main.js": "/dashboard/static/js/main.c05ae444.js",
+    "main.css": "/dashboard/static/css/main.e270cca9.css",
+    "main.js": "/dashboard/static/js/main.6c417fda.js",
     "static/media/curved10.jpg": "/dashboard/static/media/curved10.fea9af7a14f5c725be3e.jpg",
     "static/media/crm.png": "/dashboard/static/media/crm.d3c6743821691bf15fc7.png",
     "static/media/automotive.png": "/dashboard/static/media/automotive.17d1d188fb8ebd2a07d9.png",
@@ -70,10 +70,12 @@
     "static/media/logo-atlassian.svg": "/dashboard/static/media/logo-atlassian.f2b0e8570a4b4ce768854ff3dad1a6e1.svg",
     "static/media/logo-asana.svg": "/dashboard/static/media/logo-asana.d758f410d82760a61d1eabcb03409de6.svg",
     "static/media/logo-webdev.svg": "/dashboard/static/media/logo-webdev.25d88bfc768c8439fdb33efc0d8e6015.svg",
-    "index.html": "/dashboard/index.html"
+    "index.html": "/dashboard/index.html",
+    "main.e270cca9.css.map": "/dashboard/static/css/main.e270cca9.css.map",
+    "main.6c417fda.js.map": "/dashboard/static/js/main.6c417fda.js.map"
   },
   "entrypoints": [
-    "static/css/main.cb05bf73.css",
-    "static/js/main.c05ae444.js"
+    "static/css/main.e270cca9.css",
+    "static/js/main.6c417fda.js"
   ]
 }

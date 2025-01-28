@@ -2123,7 +2123,7 @@ class Database:
                     .filter(CampaignManagement.delete_status==False)
 
             #1=ongoing, 2=upcomming, 3=completed, 0=all
-            status_names = {1:'Ongogin', 2:'Upcomming', 3:'Completed'}
+            status_names = {1:'Ongoing', 2:'Upcomming', 3:'Completed'}
             now = datetime.datetime.now()
             if status == 0:
                 campign_data = campign_data.all()
