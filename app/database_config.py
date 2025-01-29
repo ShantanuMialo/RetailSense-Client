@@ -9,6 +9,11 @@ from passlib.hash import sha256_crypt
 import datetime
 import traceback
 from PIL import Image, ImageDraw
+import pandas as pd
+from storage import Storage
+storage = Storage()
+
+image_util = storage.storage_class()
 
 os.makedirs('data', exist_ok=True)
 os.makedirs('data/logs/', exist_ok=True)
@@ -2271,4 +2276,150 @@ class Database:
         finally:
             session.close()
             return flag
+
+    def get_report(self, zone_category_id, from_date, to_date, store_ids):
+        try:
+            file_path = ''
+            print(zone_category_id, from_date, to_date, store_ids)
+
+            session = self.Session()
+            zone_category_datum = session.query(ZoneCategory).get(zone_category_id)
+
+            if zone_category_datum.zone_name == 'footfall_zone':
+                report_data = session.query(FootfallZoneLogs, Zone, Stores)\
+                    .join(Zone, Zone.zone_id==FootfallZoneLogs.zone_id)\
+                    .join(Stores, Zone.store_id==Stores.id)\
+                    .filter(FootfallZoneLogs.timestamp>=from_date)\
+                    .filter(FootfallZoneLogs.timestamp<=to_date)\
+                    .filter(Zone.store_id.in_(store_ids))\
+                    .all()
+
+                data = []
+                for report_datum in report_data:
+                    data.append({
+                        'store_name': report_datum.Stores.name,
+                        'zone_name': report_datum.Zone.zone_name,
+                        'timestamp': report_datum.FootfallZoneLogs.timestamp,
+                        'age': report_datum.FootfallZoneLogs.age,
+                        'gender': report_datum.FootfallZoneLogs.gender,
+                        'direction': report_datum.FootfallZoneLogs.direction,
+                        })
+
+                df = pd.DataFrame(data)
+                file_path = str(datetime.datetime.now()).replace(' ','_')+'.xlsx'
+                df.to_excel(os.path.join('data', 'reports', file_path), index=False)
+            
+            elif zone_category_datum.zone_name == 'dwell_zone':
+                report_data = session.query(DwellZoneLogs, Zone, Stores)\
+                    .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                    .join(Stores, Zone.store_id==Stores.id)\
+                    .filter(DwellZoneLogs.timestamp>=from_date)\
+                    .filter(DwellZoneLogs.timestamp<=to_date)\
+                    .filter(Zone.store_id.in_(store_ids))\
+                    .all()
+                
+                data = []
+                for report_datum in report_data:
+                    data.append({
+                        'store_name': report_datum.Stores.name,
+                        'zone_name': report_datum.Zone.zone_name,
+                        'timestamp': report_datum.DwellZoneLogs.timestamp,
+                        'start_times': report_datum.DwellZoneLogs.start_times,
+                        'end_times': report_datum.DwellZoneLogs.end_times,
+                        'duration': report_datum.DwellZoneLogs.duration,
+                        'person_type': report_datum.DwellZoneLogs.person_type,
+                        })
+
+                df = pd.DataFrame(data)
+                file_path = str(datetime.datetime.now()).replace(' ','_')+'.xlsx'
+                df.to_excel(os.path.join('data', 'reports', file_path), index=False)
+
+        except Exception as e:
+            logger.exception(f'error in get_report - {e}')
+
+        finally:
+            session.close()
+            return file_path
+
+    def raw_logs_footfall_zone(self, page_no, page_limit, store_id, from_date, to_date):
+        session = self.Session()
+        try:
+            data = []
+            count = 0
+
+            if page_no<0:
+                page_no = 0
+
+            starting = int(page_no) * int(page_limit)
+
+            results = session.query(FootfallZoneLogs, Zone, Stores)\
+                .join(Zone, Zone.zone_id==FootfallZoneLogs.zone_id)\
+                .join(Stores, Zone.store_id==Stores.id)\
+                .filter(FootfallZoneLogs.timestamp>=from_date)\
+                .filter(FootfallZoneLogs.timestamp<=to_date)\
+                .filter(Zone.store_id==store_id)
+
+            count = results.count()
+
+            results = results.limit(page_limit).offset(starting)
+            
+            for result in results:
+                data.append({
+                    'date': result.FootfallZoneLogs.timestamp.date().isoformat(),
+                    'time': result.FootfallZoneLogs.timestamp.time().isoformat(),
+                    'direction': result.FootfallZoneLogs.direction,
+                    'zone_name': result.Zone.zone_name,
+                    'age': result.FootfallZoneLogs.age,
+                    'gender': result.FootfallZoneLogs.gender,
+                    'image': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=False),
+                    'image_thumbnail': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=True),
+                    })
+
+        except Exception as e:
+            logger.exception(f'error in raw_logs_footfall_zone - {e}')
+
+        finally:
+            session.close()
+            return count, data
+
+    def raw_logs_dwell_zone(self, page_no, page_limit, store_id, from_date, to_date):
+        session = self.Session()
+        try :
+            data = []
+            count = 0
+
+            if page_no<0:
+                page_no = 0
+
+            starting = int(page_no) * int(page_limit)
+
+            results = session.query(DwellZoneLogs, Zone, Stores)\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .join(Stores, Zone.store_id==Stores.id)\
+                .filter(DwellZoneLogs.timestamp>=from_date)\
+                .filter(DwellZoneLogs.timestamp<=to_date)\
+                .filter(Zone.store_id==store_id)
+
+            count = results.count()
+            results = results.limit(page_limit).offset(starting)
+            
+            for result in results:
+                data.append({
+                    'start_date': result.DwellZoneLogs.start_times.split(' ')[0],
+                    'start_time': result.DwellZoneLogs.start_times.split(' ')[1],
+                    'end_date': result.DwellZoneLogs.end_times.split(' ')[0],
+                    'end_time': result.DwellZoneLogs.end_times.split(' ')[1],
+                    'duration': result.DwellZoneLogs.duration,
+                    'zone_name': result.Zone.zone_name,
+                    'image': image_util.get_image_url(result.DwellZoneLogs.image, thumbnail=False),
+                    'image_thumbnail': image_util.get_image_url(result.DwellZoneLogs.image, thumbnail=True),
+                    })
+
+        except Exception as e:
+            print('e',e)
+            logger.exception(f'error in raw_logs_dwell_zone - {e}')
+
+        finally:
+            session.close()
+            return count, data
 

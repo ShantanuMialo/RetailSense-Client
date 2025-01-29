@@ -23,6 +23,7 @@ db = Database()
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
 os.makedirs('data/live_snapshot', exist_ok=True)
+os.makedirs('data/reports', exist_ok=True)
 
 @app.route('/dashboard/')
 def send_dash_home():
@@ -1495,6 +1496,134 @@ def delete_campaign(credentials):
         return jsonify({"type":1, "msg":"Campaign Successfully Deleted for the given store"})
     else:
         return jsonify({"type":0, "msg":"Campaign not deleted"})
+
+@app.route('/get_report', methods=['GET'])
+@token_required
+def get_report(credentials):
+    store_ids = str(request.args.get('store_ids', ''))
+    if store_ids:
+        store_ids = store_ids.split(',')
+        store_ids = [int(i) for i in store_ids]
+    else:
+        store_ids = []
+
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    zone_category_id = request.args.get('zone_category_id', None)
+
+    if not zone_category_id:
+        return jsonify({'type':0, 'msg':'Seletet Zone Category'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], 0)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            for store_id in store_ids:
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Report'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+
+    if store_ids:
+        file_path = db.get_report(zone_category_id, from_date, to_date, store_ids)
+    elif list(user_store_permission.keys()):
+        file_path = db.get_report(zone_category_id, from_date, to_date, list(user_store_permission.keys()))
+
+    return jsonify({'type':1, 'file_path':file_path})
+
+@app.route('/download_report', methods=['GET'])
+@token_required
+def download_report(credentials):
+    file_path = str(request.args.get('file_path'))
+    return send_from_directory(os.path.join('data', 'reports'), file_path)
+
+@app.route('/raw_logs_footfall_zone', methods=['GET'])
+@token_required
+def raw_logs_footfall_zone(credentials):
+    store_id = int(request.args.get('store_id', 0))
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    page_no = int(request.args.get('page_no', 0))
+    page_limit = int(request.args.get('page_limit', 10))
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+
+    count, data = db.raw_logs_footfall_zone(page_no-1, page_limit, store_id, from_date, to_date)
+    return jsonify({'type':1, 'data':data, 'count':count})
+
+@app.route('/raw_logs_dwell_zone', methods=['GET'])
+@token_required
+def raw_logs_dwell_zone(credentials):
+    store_id = int(request.args.get('store_id', 0))
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    page_no = int(request.args.get('page_no', 0))
+    page_limit = int(request.args.get('page_limit', 10))
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+
+    count, data = db.raw_logs_dwell_zone(page_no-1, page_limit, store_id, from_date, to_date)
+    return jsonify({'type':1, 'data':data, 'count':count})
+
+@app.route('/img/<path:path>')
+def send_img(path):
+    return send_from_directory('./', path)
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
