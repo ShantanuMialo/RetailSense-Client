@@ -314,6 +314,7 @@ def get_hourly_footfall(credentials):
     try:
         date = request.args.get('date', None)
         store_id = int(request.args.get('store_id'))
+        zone_id = int(request.args.get('zone_id', 0))
         up_result = {"type":1}
 
         user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -336,7 +337,7 @@ def get_hourly_footfall(credentials):
             up_result["type"] = 0
             return jsonify(up_result)
         
-        data,first_entry_time,last_exit_time = db.footfall_hourly_count(date,store_id)
+        data,first_entry_time,last_exit_time = db.footfall_hourly_count(date,store_id,zone_id)
 
         up_result["Data"] = data
         up_result["first_entry_time"] = first_entry_time
@@ -356,6 +357,8 @@ def get_demographics(credentials):
         to_date = request.args.get('to_date', None)
 
         store_id = int(request.args.get('store_id'))
+        zone_id = int(request.args.get('zone_id', 0))
+
         up_result = {"type":1}
 
         user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -381,8 +384,8 @@ def get_demographics(credentials):
         else:
             to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
        
-        data_gender = db.get_demographics_gender_data(from_date,to_date,store_id)
-        data_age = db.get_demographics_age_data(from_date,to_date,store_id)
+        data_gender = db.get_demographics_gender_data(from_date,to_date,store_id,zone_id)
+        data_age = db.get_demographics_age_data(from_date,to_date,store_id,zone_id)
         
         up_result["Data"] = {"gender":data_gender,"age":data_age}
         return jsonify(up_result)
@@ -710,6 +713,120 @@ def get_roles_list(credentials):
     output = db.get_roles_list(user_id, user_organization_id, user_stores)
     return jsonify({'data': output})
 
+@app.route('/add_camera', methods=['POST'])
+@token_required
+def add_camera(credentials):
+    try:
+        store_id = int(request.args.get('store_id', 0))
+        camera_name = request.args.get('camera_name')
+        camera_ip_address = request.args.get('camera_ip_address')
+        username = request.args.get('username')
+        password = request.args.get('password')
+        rtsp_link = request.args.get('rtsp_link')
+
+        if not store_id or not camera_name or not camera_ip_address or not username or not password or not rtsp_link:
+            return jsonify({'type':0, 'msg':'Need all inputs'})
+        
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+    
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        camera_id = db.add_camera(store_id, camera_name, camera_ip_address, username, password, rtsp_link)
+        if camera_id:
+            return jsonify({'type': 1, 'msg':'Camera Added'})
+        else:
+            return jsonify({'type': 0, 'msg':'Camera not Added'})
+
+    except Exception as e:
+        logger.exception('add_camera api error - {e}')
+        return jsonify({'type': 0, 'msg':'Camera not Added'})
+
+
+@app.route('/update_camera', methods=['POST'])
+@token_required
+def update_camera(credentials):
+    try:
+        store_id = int(request.args.get('store_id', 0))
+        camera_id = int(request.args.get('camera_id', 0))
+        camera_name = request.args.get('camera_name')
+        camera_ip_address = request.args.get('camera_ip_address')
+        username = request.args.get('username')
+        password = request.args.get('password')
+        rtsp_link = request.args.get('rtsp_link')
+
+        if not store_id or not camera_id or not camera_name or not camera_ip_address or not username or not password or not rtsp_link:
+            return jsonify({'type':0, 'msg':'Need all inputs'})
+        
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+    
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        if not db.check_camera_with_store(store_id, camera_id):
+            return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
+
+        flag = db.update_camera(camera_id, camera_name, camera_ip_address, username, password, rtsp_link)
+        if flag:
+            return jsonify({'type': 1, 'msg':'Camera Updated'})
+        else:
+            return jsonify({'type': 0, 'msg':'Camera not Updated'})
+
+    except Exception as e:
+        logger.exception('update_camera api error - {e}')
+        return jsonify({'type': 0, 'msg':'Camera not Updated'})
+
+@app.route('/delete_camera', methods=['DELETE'])
+@token_required
+def delete_camera(credentials):
+    try:
+        store_id = int(request.args.get('store_id', 0))
+        camera_id = int(request.args.get('camera_id', 0))
+
+        if not store_id or not camera_id:
+            return jsonify({'type':0, 'msg':'Need all inputs'})
+        
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+    
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        if not db.check_camera_with_store(store_id, camera_id):
+            return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
+
+        flag = db.delete_camera(camera_id)
+        if flag:
+            return jsonify({'type': 1, 'msg':'Camera Deleted'})
+        else:
+            return jsonify({'type': 0, 'msg':'Camera not Deleted'})
+
+    except Exception as e:
+        logger.exception('delete_camera api error - {e}')
+        return jsonify({'type': 0, 'msg':'Camera not Deleted'})
 
 @app.route('/get_cameras', methods=['GET'])
 @token_required
@@ -941,6 +1058,7 @@ def footfall_weekly_analysis(credentials):
 
     store_id = int(request.args.get('store_id'))
     date = request.args.get('date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -960,7 +1078,7 @@ def footfall_weekly_analysis(credentials):
     else:
         date = datetime.datetime.now().date()
 
-    data = db.footfall_weekly_analysis(store_id, date)
+    data = db.footfall_weekly_analysis(store_id, date, zone_id)
 
     return jsonify(data)
 
@@ -970,6 +1088,7 @@ def footfall_monthly_analysis(credentials):
 
     store_id = int(request.args.get('store_id'))
     date = request.args.get('date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -989,7 +1108,7 @@ def footfall_monthly_analysis(credentials):
     else:
         date = datetime.datetime.now().date()
 
-    data = db.footfall_monthly_analysis(store_id, date)
+    data = db.footfall_monthly_analysis(store_id, date, zone_id)
     return jsonify(data)
 
 @app.route('/footfall_zone_wise_analysis', methods=['GET'])
@@ -1032,6 +1151,7 @@ def footfall_zone_wise_analysis1(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1055,7 +1175,7 @@ def footfall_zone_wise_analysis1(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    data = db.footfall_zone_wise_analysis1(store_id, from_date, to_date)
+    data = db.footfall_zone_wise_analysis1(store_id, from_date, to_date, zone_id)
     return jsonify(data)
 
 @app.route('/dwell_zone_cards', methods=['GET'])
@@ -1064,6 +1184,7 @@ def dwell_zone_cards(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1088,7 +1209,7 @@ def dwell_zone_cards(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     flag, zone_details = db.dwell_zone_details(store_id)
-    average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage = db.dwell_zone_cards(store_id, from_date, to_date, zone_details)
+    average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage = db.dwell_zone_cards(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify({'average_dwell_time_data':average_dwell_time_data, 'total_dwell_time':total_dwell_time,
         'total_visitors':total_visitors, 'peak_hour_data':peak_hour_data,
         'average_dwell_time_data_zone':average_dwell_time_data_zone,
@@ -1131,6 +1252,7 @@ def dwell_zone_tables(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1155,7 +1277,7 @@ def dwell_zone_tables(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     flag, zone_details = db.dwell_zone_details(store_id)
-    data = db.dwell_zone_tables(store_id, from_date, to_date, zone_details)
+    data = db.dwell_zone_tables(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify({'type':1, 'data':data})
 
 @app.route('/average_dwellzone_chart', methods=['GET'])
@@ -1164,6 +1286,7 @@ def average_dwellzone_chart(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1188,7 +1311,7 @@ def average_dwellzone_chart(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     flag, zone_details = db.dwell_zone_details(store_id)
-    data = db.average_dwellzone_chart(store_id, from_date, to_date, zone_details)
+    data = db.average_dwellzone_chart(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify(data)
 
 @app.route('/dwellzone_customer_hr_count_graph', methods=['GET'])
@@ -1197,6 +1320,7 @@ def dwellzone_customer_hr_count_graph(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1221,7 +1345,7 @@ def dwellzone_customer_hr_count_graph(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     flag, zone_details = db.dwell_zone_details(store_id)
-    data = db.dwellzone_customer_hr_count_graph(store_id, from_date, to_date, zone_details)
+    data = db.dwellzone_customer_hr_count_graph(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify({'type':1, 'data':data})
 
 @app.route('/getEntryExitCount',methods = ['GET'])
@@ -1230,6 +1354,7 @@ def get_entry_exit_count(credentials):
     store_id = int(request.args.get('store_id'))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1254,7 +1379,7 @@ def get_entry_exit_count(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
     
-    data = db.get_entry_occupancy_count(store_id, from_date, to_date)
+    data = db.get_entry_occupancy_count(store_id, from_date, to_date, zone_id)
     return jsonify(data)
 
 @app.route('/add_widget', methods=['POST'])

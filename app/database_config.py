@@ -360,22 +360,31 @@ class Database:
 
         return Entry_count,Occupied_count
     
-    def footfall_hourly_count(self,date,store_id):
+    def footfall_hourly_count(self,date,store_id,zone_id):
         session = self.Session()
         date = datetime.datetime.strptime(date,"%Y-%m-%d").date()
         data = {}
         try:
             result = session.query(func.extract('hour',FootfallZoneLogs.timestamp).label('h'),FootfallZoneLogs.gender,func.count(FootfallZoneLogs.log_id).label('count')) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id,FootfallZoneLogs.direction == 0) \
-                            .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
-                            .group_by(FootfallZoneLogs.gender) \
-                            .order_by('h').all()
+                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id,FootfallZoneLogs.direction == 0) 
+            
+            if zone_id:
+                result = result.filter(FootfallZoneLogs.zone_id==zone_id)
+            
+            result = result\
+                        .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
+                        .group_by(FootfallZoneLogs.gender) \
+                        .order_by('h').all()
             
             result_0 = session.query(func.cast(FootfallZoneLogs.timestamp,Time).label('Time'),FootfallZoneLogs.direction) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id) \
-                            .order_by('Time').all()
+                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id)
+        
+            if zone_id:
+                result_0 = result_0.filter(FootfallZoneLogs.zone_id==zone_id)
+        
+            result_0 = result_0.order_by('Time').all()
             
             first_entry_record = None
             last_exit_record = None
@@ -415,7 +424,7 @@ class Database:
             #return sorted_data,first_entry_record[0],last_exit_record[0]
             return output1, output2, output3
 
-    def get_demographics_gender_data(self,from_date,to_date,store_id):
+    def get_demographics_gender_data(self,from_date,to_date,store_id,zone_id):
         session = self.Session()
         #from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
         #to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
@@ -425,8 +434,12 @@ class Database:
         try:
             result = session.query(FootfallZoneLogs.gender,func.count(FootfallZoneLogs.log_id).label('Count')) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) \
-                            .group_by(FootfallZoneLogs.gender).all()
+                            .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) 
+            
+            if zone_id:
+                result = result.filter(FootfallZoneLogs.zone_id==zone_id)
+
+            result = result.group_by(FootfallZoneLogs.gender).all()
             
             for gender,count in result:
                 if gender == 0:
@@ -442,7 +455,7 @@ class Database:
             session.close()
             return data
 
-    def get_demographics_age_data(self,from_date,to_date,store_id):
+    def get_demographics_age_data(self,from_date,to_date,store_id,zone_id):
         session = self.Session()
         #from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
         #to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
@@ -458,8 +471,12 @@ class Database:
             
                 result = session.query(FootfallZoneLogs.gender,FootfallZoneLogs.age,func.count(FootfallZoneLogs.log_id).label('Count')) \
                                 .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                                .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),FootfallZoneLogs.age.between(from_age,to_age),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) \
-                                .group_by(FootfallZoneLogs.gender) \
+                                .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),FootfallZoneLogs.age.between(from_age,to_age),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) 
+                
+                if zone_id:
+                    result = result.filter(FootfallZoneLogs.zone_id==zone_id)
+    
+                result = result.group_by(FootfallZoneLogs.gender) \
                                 .group_by(FootfallZoneLogs.age) \
                                 .all()
                 
@@ -568,7 +585,8 @@ class Database:
         try:
             results = session.query(Camera, Devices, Stores)\
                 .join(Devices, Devices.id==Camera.device_id)\
-                .join(Stores, Stores.id==Devices.store_id)
+                .join(Stores, Stores.id==Devices.store_id)\
+                .filter(Camera.delete_status==False)
 
             if store_id:
                 results = results.filter(Stores.id==store_id)
@@ -597,7 +615,8 @@ class Database:
         try:
             result = session.query(Camera).get(camera_id)
             if result:
-                camera_data = result.__dict__
+                if result.delete_status == False:
+                    camera_data = result.__dict__
 
         except Exception as e:
             logger.exception(f'Get_camera_by_id error - {e}')
@@ -1382,7 +1401,7 @@ class Database:
         # Return the time in 12-hour format as a string
         return f"{hour_12} {period}"
 
-    def get_entry_occupancy_count(self,store_id, from_date, to_date):
+    def get_entry_occupancy_count(self,store_id, from_date, to_date, zone_id):
         ''' sample output - 
         {
             "total_visit": {"count": 1000,"growth_percentage": "+20"},
@@ -1407,6 +1426,9 @@ class Database:
             result = session.query(FootfallZoneLogs) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
                             .filter(Zone.store_id == store_id)
+
+            if zone_id:
+                result = result.filter(FootfallZoneLogs.zone_id==zone_id)
 
             current_day_result = result\
                             .filter(FootfallZoneLogs.timestamp >= from_date)\
@@ -1440,7 +1462,12 @@ class Database:
                             .filter(Zone.store_id == store_id)\
                             .filter(FootfallZoneLogs.timestamp >= from_date)\
                             .filter(FootfallZoneLogs.timestamp <= to_date)\
-                            .filter(FootfallZoneLogs.direction == 0)\
+                            .filter(FootfallZoneLogs.direction == 0)
+            
+            if zone_id:
+                hour_result = hour_result.filter(FootfallZoneLogs.zone_id==zone_id)
+                
+            hour_result = hour_result\
                             .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
                             .order_by(func.count(FootfallZoneLogs.log_id).desc()) \
                             .limit(1) \
@@ -1487,7 +1514,7 @@ class Database:
             session.close()
             return flag
 
-    def footfall_weekly_analysis(self, store_id, input_date):
+    def footfall_weekly_analysis(self, store_id, input_date, zone_id):
         try:
             session = self.Session()
             data = {'data':{'day':[], 'count':[]}, 'max_count_date':None, 'type':0, 'msg':''}
@@ -1497,6 +1524,9 @@ class Database:
                     .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
                     .filter(Zone.store_id == store_id)\
                     .filter(FootfallZoneLogs.direction==0)
+            
+            if zone_id:
+                result = result.filter(FootfallZoneLogs.zone_id==zone_id)
 
             for i in range(7):
                 date_ = input_date - datetime.timedelta(days=6-i)
@@ -1522,7 +1552,7 @@ class Database:
             session.close()
             return data
 
-    def footfall_monthly_analysis(self, store_id, input_date):
+    def footfall_monthly_analysis(self, store_id, input_date, zone_id):
         try:
             session = self.Session()
             data = {'data':{}, 'type':0, 'msg':''}
@@ -1530,6 +1560,9 @@ class Database:
                     .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
                     .filter(Zone.store_id == store_id)\
                     .filter(FootfallZoneLogs.direction==0)
+            
+            if zone_id:
+                result = result.filter(FootfallZoneLogs.zone_id==zone_id)
 
             for i in range(30):
                 date_ = input_date - datetime.timedelta(days=i)
@@ -1573,14 +1606,19 @@ class Database:
             return data
 
 
-    def footfall_zone_wise_analysis1(self, store_id, from_date, to_date):
+    def footfall_zone_wise_analysis1(self, store_id, from_date, to_date, zone_id):
         try:
             session = self.Session()
             data = {'data':{}, 'type':0, 'msg':''}
             
             results = session.query(Zone.zone_name, FootfallZoneLogs.direction, func.count(FootfallZoneLogs.log_id).label('footfall_count'))\
                 .join(FootfallZoneLogs, FootfallZoneLogs.zone_id == Zone.zone_id)\
-                .filter(Zone.store_id==store_id)\
+                .filter(Zone.store_id==store_id)
+            
+            if zone_id:
+                results = results.filter(FootfallZoneLogs.zone_id==zone_id)
+            
+            results = results\
                 .group_by(Zone.zone_name)\
                 .filter(FootfallZoneLogs.timestamp>=from_date)\
                 .filter(FootfallZoneLogs.timestamp<=to_date)\
@@ -1627,10 +1665,10 @@ class Database:
             session.close()
             return flag, data
 
-    def dwell_zone_cards(self, store_id, from_date, to_date, zone_details):
+    def dwell_zone_cards(self, store_id, from_date, to_date, zone_details, zone_id):
         try:
             session = self.Session()
-            zone_ids = [zone["zone_id"] for zone in zone_details]
+            zone_ids = [zone["zone_id"] for zone in zone_details if zone["zone_id"]==zone_id]
 
             average_dwell_time_data_zone = {}
             average_dwell_time_data = ''
@@ -1822,11 +1860,11 @@ class Database:
             session.close()
             return average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone
 
-    def dwell_zone_tables(self, store_id, from_date, to_date, zone_details):
+    def dwell_zone_tables(self, store_id, from_date, to_date, zone_details, zone_id):
         try:
             session = self.Session()
             data = {}
-            zone_ids = [zone["zone_id"] for zone in zone_details]
+            zone_ids = [zone["zone_id"] for zone in zone_details if zone_id==zone["zone_id"]]
             
             results = session.query(
                         Zone.zone_name,
@@ -1872,11 +1910,11 @@ class Database:
             session.close()
             return data
 
-    def average_dwellzone_chart(self, store_id, from_date, to_date, zone_details):
+    def average_dwellzone_chart(self, store_id, from_date, to_date, zone_details, zone_id):
         session = self.Session()
         data = {'data':{}, 'type':0, 'msg':''}
         try:
-            zone_ids = [zone["zone_id"] for zone in zone_details]
+            zone_ids = [zone["zone_id"] for zone in zone_details if zone_id==zone["zone_id"]]
 
             results = session.query(
                         Zone.zone_name,
@@ -1949,11 +1987,11 @@ class Database:
             session.close()
             return data
 
-    def dwellzone_customer_hr_count_graph(self, store_id, from_date, to_date, zone_details):
+    def dwellzone_customer_hr_count_graph(self, store_id, from_date, to_date, zone_details, zone_id):
         session = self.Session()
         try:
             data = {}
-            zone_ids = [zone["zone_id"] for zone in zone_details]
+            zone_ids = [zone["zone_id"] for zone in zone_details if zone["zone_id"]==zone_id]
 
             results = session.query(Zone.zone_name,
                                     func.extract("hour", DwellZoneLogs.timestamp),
@@ -2363,14 +2401,16 @@ class Database:
 
             results = results.limit(page_limit).offset(starting)
             
+            direction_label = {0:'Entry', 1:'Exit'}
+            gender_label = {0:'Male', 1:'Female'}
             for result in results:
                 data.append({
                     'date': result.FootfallZoneLogs.timestamp.date().isoformat(),
                     'time': result.FootfallZoneLogs.timestamp.time().isoformat(),
-                    'direction': result.FootfallZoneLogs.direction,
+                    'direction': direction_label[result.FootfallZoneLogs.direction],
                     'zone_name': result.Zone.zone_name,
                     'age': result.FootfallZoneLogs.age,
-                    'gender': result.FootfallZoneLogs.gender,
+                    'gender': gender_label[result.FootfallZoneLogs.gender],
                     'image': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=False),
                     'image_thumbnail': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=True),
                     })
@@ -2422,4 +2462,71 @@ class Database:
         finally:
             session.close()
             return count, data
+
+    def add_camera(self, store_id, camera_name, camera_ip_address, username, password, rtsp_link):
+        try:
+            session = self.Session()
+            camera_id = None
+
+            camera = Camera(
+                store_id=store_id,camera_name=camera_name,
+                camera_ip_address=camera_ip_address, username=username, password=password,
+                rtsp_link=rtsp_link, 
+                            )
+            
+            session.add(camera)
+            session.commit()
+
+            camera_id = camera.camera_id
+        
+        except Exception as e:
+            logger.exception(f'error in add_camera - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return camera_id
+        
+    def update_camera(self, camera_id, camera_name, camera_ip_address, username, password, rtsp_link):
+        try:
+            session = self.Session()
+            flag = False
+
+            camera = session.query(Camera).get(camera_id)
+            if camera:
+                camera.camera_name = camera_name
+                camera.camera_ip_address = camera_ip_address
+                camera.username = username
+                camera.password = password
+                camera.rtsp_link = rtsp_link
+                camera.last_updated_datetime = datetime.datetime.now()
+                session.commit()
+                flag = True
+
+        except Exception as e:
+            logger.exception(f'error in update_camera - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return flag
+
+    def delete_camera(self, camera_id):
+        try:
+            flag = False
+            session = self.Session()
+            camera = session.query(Camera).get(camera_id)
+            if camera:
+                camera.delete_status = True
+                camera.last_updated_datetime = datetime.datetime.now()
+                session.commit()
+                flag = True
+
+        except Exception as e:
+            logger.exception(f'error in delete_camera - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return flag
 

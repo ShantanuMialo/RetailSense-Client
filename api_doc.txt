@@ -1450,3 +1450,7 @@ output -
 			"msg": ""
 		}
 
+
+
+1. where the /get_cameras api is used previously, - check the user permission for system_configuration
+2. /get_live_snapshot needs user permission for system_configuration

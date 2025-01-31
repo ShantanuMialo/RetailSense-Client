@@ -40,8 +40,14 @@ class Camera(Base):
     __table_args__ = {'extend_existing': True}
     camera_id = Column(Integer, primary_key=True)
     camera_name = Column(String)
-    device_id = Column(Integer, ForeignKey('devices.id'))
+    device_id = Column(Integer, ForeignKey('devices.id')) #for syncing the camera details to the device
+    #need to check how to map the camera and device
     rtsp_link = Column(String)
+    location = Column(String) #entry/exit/cash-counter
+    delete_status = Column(Boolean, default=False)
+    create_datetime = Column(DateTime, default=datetime.datetime.now())
+    last_updated_datetime = Column(DateTime)
+    store_id = Column(Integer, ForeignKey='stores.id')
 
 class ZoneCategory(Base):
     __tablename__ = 'zone_category'
