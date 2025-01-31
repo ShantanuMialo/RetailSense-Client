@@ -579,7 +579,7 @@ class Database:
             session.close()
         return response
 
-    def get_cameras(self, store_id:int):
+    def get_cameras_old(self, store_id:int):
         session = self.Session()
         data = []
         try:
@@ -600,6 +600,41 @@ class Database:
                         'camera_name': result.Camera.camera_name,
                         'rtsp_link': result.Camera.rtsp_link,
                         'store_id': result.Stores.id,
+                        'store_name': result.Stores.name,
+                        'location': result.Camera.location,
+                        'create_datetime': result.Camera.create_datetime,
+                    })
+
+        except Exception as e:
+            logger.exception(f'Error in get_cameras - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def get_cameras(self, store_id:int):
+        session = self.Session()
+        data = []
+        try:
+            results = session.query(Camera, Stores)\
+                .join(Stores, Stores.id==Camera.store_id)\
+                .filter(Camera.delete_status==False)
+
+            if store_id:
+                results = results.filter(Stores.id==store_id)
+
+            results = results.all()
+
+            for result in results:
+                data.append({
+                        'camera_id': result.Camera.camera_id,
+                        'device_id': result.Camera.device_id,
+                        'camera_name': result.Camera.camera_name,
+                        'rtsp_link': result.Camera.rtsp_link,
+                        'store_id': result.Stores.id,
+                        'store_name': result.Stores.name,
+                        'location': result.Camera.location,
+                        'create_datetime': result.Camera.create_datetime,
                     })
 
         except Exception as e:
@@ -1668,7 +1703,12 @@ class Database:
     def dwell_zone_cards(self, store_id, from_date, to_date, zone_details, zone_id):
         try:
             session = self.Session()
-            zone_ids = [zone["zone_id"] for zone in zone_details if zone["zone_id"]==zone_id]
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
 
             average_dwell_time_data_zone = {}
             average_dwell_time_data = ''
@@ -1864,8 +1904,14 @@ class Database:
         try:
             session = self.Session()
             data = {}
-            zone_ids = [zone["zone_id"] for zone in zone_details if zone_id==zone["zone_id"]]
-            
+
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
+
             results = session.query(
                         Zone.zone_name,
                         func.count(DwellZoneLogs.log_id).label('total_customers'),
@@ -1914,7 +1960,12 @@ class Database:
         session = self.Session()
         data = {'data':{}, 'type':0, 'msg':''}
         try:
-            zone_ids = [zone["zone_id"] for zone in zone_details if zone_id==zone["zone_id"]]
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
 
             results = session.query(
                         Zone.zone_name,
@@ -1991,7 +2042,12 @@ class Database:
         session = self.Session()
         try:
             data = {}
-            zone_ids = [zone["zone_id"] for zone in zone_details if zone["zone_id"]==zone_id]
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
 
             results = session.query(Zone.zone_name,
                                     func.extract("hour", DwellZoneLogs.timestamp),
@@ -2114,7 +2170,7 @@ class Database:
             session.close()
             return flag
 
-    def check_camera_with_store(self, store_id, camera_id):
+    def check_camera_with_store_old(self, store_id, camera_id):
         try:
             session = self.Session()
             flag = False
@@ -2128,6 +2184,23 @@ class Database:
 
             if result:
                 flag = True
+
+        except Exception as e:
+            logger.exception(f'error in check_camera_with_store - {e}')
+
+        finally:
+            return flag
+
+    def check_camera_with_store(self, store_id, camera_id):
+        try:
+            session = self.Session()
+            flag = False
+
+            result = session.query(Camera).get(camera_id)
+
+            if result:
+                if result.store_id==store_id:
+                    flag = True
 
         except Exception as e:
             logger.exception(f'error in check_camera_with_store - {e}')
@@ -2529,4 +2602,118 @@ class Database:
         finally:
             session.close()
             return flag
+
+    def add_feature(self, user_id, store_id, feature_name, feature_category_id, description, use_case):
+        try:
+            session = self.Session()
+            feature_id = None
+
+            feature = Features(feature_name=feature_name,
+                               feature_category_id=feature_category_id,
+                               store_id=store_id, description=description,
+                               use_case=use_case, created_by=user_id,
+
+                               )
+
+            session.add(feature)
+            session.commit()
+            feature_id = feature.feature_id
+
+        except Exception as e:
+            logger.exception(f'error in add_feature - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return feature_id
+
+    def update_feature(self, user_id, store_id, feature_id, feature_name, feature_category_id, description, use_case):
+        try:
+            session = self.Session()
+            flag = False
+            msg = ''
+
+            feature = session.query(Features).get(feature_id)
+            if feature:
+                if feature.store_id != store_id:
+                    msg = 'Feature is not belongs to the Store'
+
+                else:
+                    feature.feature_name = feature_name
+                    feature.feature_category_id = feature_category_id
+                    feature.description = description
+                    feature.use_case = use_case
+                    feature.updated_by = user_id
+                    feature.update_datetime = datetime.datetime.now()
+
+                    session.commit()
+                    flag = True
+
+        except Exception as e:
+            logger.exception(f'error in update_feature - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return flag, msg
+
+    def delete_feature(self, user_id, store_id, feature_id):
+        try:
+            session = self.Session()
+            flag = False
+            msg = ''
+
+            feature = session.query(Features).get(feature_id)
+            if feature:
+                print('?', type(feature.store_id), type(store_id))
+                if feature.store_id != store_id:
+                    print('??', 'a')
+                    msg = 'Feature is not belongs to the Store'
+
+                else:
+                    feature.delete_status = True
+                    feature.updated_by = user_id
+                    feature.update_datetime = datetime.datetime.now()
+                    session.commit()
+                    flag = True
+
+        except Exception as e:
+            logger.exception(f'error in delete_feature - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return flag, msg
+
+    def get_feature(self, user_id, store_id):
+        try:
+            session = self.Session()
+            data = []
+            features = session.query(Features, FeaturesCategory)\
+                    .join(FeaturesCategory, FeaturesCategory.id==Features.feature_category_id)\
+                    .filter(Features.store_id==store_id)\
+                    .filter(Features.delete_status==False)\
+                    .all()
+
+            for feature in features:
+                data.append({
+                    'feature_name': feature.Features.feature_name,
+                    'feature_category_id': feature.Features.feature_category_id,
+                    'feature_category_name': feature.FeaturesCategory.name,
+                    'store_id': feature.Features.store_id,
+                    'description': feature.Features.description,
+                    'use_case': feature.Features.use_case,
+                    'created_by': feature.Features.created_by,
+                    'updated_by': feature.Features.updated_by,
+                    'created_datetime': feature.Features.created_datetime,
+                    'update_datetime': feature.Features.update_datetime,
+                })
+
+        except Exception as e:
+            logger.exception(f'error in get_feature - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
 

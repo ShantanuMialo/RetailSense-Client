@@ -40,14 +40,17 @@ class Camera(Base):
     __table_args__ = {'extend_existing': True}
     camera_id = Column(Integer, primary_key=True)
     camera_name = Column(String)
+    camera_ip_address = Column(String)
     device_id = Column(Integer, ForeignKey('devices.id')) #for syncing the camera details to the device
     #need to check how to map the camera and device
+    username = Column(String)
+    password = Column(String)
     rtsp_link = Column(String)
     location = Column(String) #entry/exit/cash-counter
     delete_status = Column(Boolean, default=False)
     create_datetime = Column(DateTime, default=datetime.datetime.now())
     last_updated_datetime = Column(DateTime)
-    store_id = Column(Integer, ForeignKey='stores.id')
+    store_id = Column(Integer, ForeignKey('stores.id'))
 
 class ZoneCategory(Base):
     __tablename__ = 'zone_category'
@@ -223,6 +226,27 @@ class CampaignManagement(Base):
     end_date = Column(DateTime)
     campaign_description = Column(String)
     store_ids = Column(ARRAY(Integer))
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    updated_by = Column(Integer, ForeignKey('user.user_id'))
+    created_datetime = Column(DateTime, default=datetime.datetime.now())
+    update_datetime = Column(DateTime)
+    delete_status = Column(Boolean, default=False)
+
+class FeaturesCategory(Base):
+    __tablename__ = 'features_category'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+
+class Features(Base):
+    __tablename__ = 'features'
+    __table_args__ = {'extend_existing': True}
+    feature_id = Column(Integer, primary_key=True)
+    feature_name = Column(String)
+    feature_category_id = Column(Integer, ForeignKey('features_category.id'))
+    store_id = Column(Integer, ForeignKey('stores.id'))
+    description = Column(String)
+    use_case = Column(String)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
     created_datetime = Column(DateTime, default=datetime.datetime.now())

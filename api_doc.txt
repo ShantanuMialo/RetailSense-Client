@@ -491,9 +491,11 @@ http://127.0.0.1:9990/delete_zone?zone_id=3&store_id=10
     {'type':0, 'msg':'Zone is not deleted'}
 
 
-http://127.0.0.1:9990/getEntryExitCount?store_id=1
+http://127.0.0.1:9990/getEntryExitCount?store_id=1&zone_id=0
     GET method
     header - x-access-token
+	input - query_parameter - store_id required
+							- from_date and to_date and zone_id are optional
     
     output -
     if success
@@ -520,9 +522,12 @@ http://127.0.0.1:9990/getEntryExitCount?store_id=1
         }
 
 
-http://127.0.0.1:9990/getHourlyFootfall?date=2024-12-17&store_id=1
+http://127.0.0.1:9990/getHourlyFootfall?date=2024-12-17&store_id=1&zone_id=0
     GET method
     header - x-access-token
+	input - query_parameter
+		store_id - required
+		date and zone_id are optional
     
     output -
     if success
@@ -660,9 +665,12 @@ http://127.0.0.1:9990/getHourlyFootfall?date=2024-12-17&store_id=1
     }
 
 
-http://127.0.0.1:9990/getDemographics?from_date=2024-12-17&to_date=2024-12-17&store_id=1
+http://127.0.0.1:9990/getDemographics?from_date=2024-12-17&to_date=2024-12-17&store_id=1&zone_id=0
     GET method
     header - x-access-token
+	input - query_parameter
+		store_id required
+		from_date and to_date and zone_id are optional
     
     output -
     if success with no data found
@@ -821,9 +829,11 @@ http://106.51.37.159:9990/remove_widget
 			"status": 0,
 		}	
 		
-http://106.51.37.159:9990/footfall_weekly_analysis?store_id=1
+http://106.51.37.159:9990/footfall_weekly_analysis?store_id=1&zone_id=0
 	GET method
-	input - store_id
+	input - query_parameter -
+			store_id required
+			date and zone_id are optional
 	
 	output - 
 	if success
@@ -859,9 +869,11 @@ http://106.51.37.159:9990/footfall_weekly_analysis?store_id=1
 		 or
 		{"type":0, "msg":""}
 	    
-http://106.51.37.159:9990/footfall_monthly_analysis?store_id=1
+http://106.51.37.159:9990/footfall_monthly_analysis?store_id=1&zone_id=0
 	GET method
-	input - store_id
+	input - query_parameter -
+			store_id required
+			date and zone_id are optional
 	
 	output - 
 	if success
@@ -922,9 +934,10 @@ http://106.51.37.159:9990/footfall_zone_wise_analysis?store_id=1&from_date=2024-
 	otherwise
 		{}
 		
-http://106.51.37.159:9990/footfall_zone_wise_analysis1?store_id=1&from_date=2024-12-10&to_date=2025-01-04
+http://106.51.37.159:9990/footfall_zone_wise_analysis1?store_id=1&from_date=2024-12-10&to_date=2025-01-04&zone_id=0
 	GET method
-	input - store_id
+	input - query_parameter - store_id required
+							- from_date and to_date and zone_id are optional
 	
 	output - 
 	if success
@@ -946,10 +959,11 @@ http://106.51.37.159:9990/footfall_zone_wise_analysis1?store_id=1&from_date=2024
 	otherwise
 		{"type":0, 'msg':''}
 		
-http://106.51.37.159:9990/dwell_zone_cards?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+http://106.51.37.159:9990/dwell_zone_cards?store_id=1&from_date=2024-12-10&to_date=2025-01-05&zone_id=0
 	GET method
-	input - store_id
-	from_date and to_date is optional
+	input - query_parameter -
+		store_id - required
+		from_date and to_date and zone_id is optional
 	
 	output - 
 	if success
@@ -983,10 +997,11 @@ http://106.51.37.159:9990/dwell_zone_cards?store_id=1&from_date=2024-12-10&to_da
         'type':0, "msg":""
         }
         
-http://106.51.37.159:9990/dwell_zone_tables?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+http://106.51.37.159:9990/dwell_zone_tables?store_id=1&from_date=2024-12-10&to_date=2025-01-05&zone_id=0
 	GET method
-	input - store_id
-	from_date and to_date is optional
+	input - query_parameter -
+		store_id - required
+		from_date and to_date and zone_id is optional
 	
 	output - 
 	if success
@@ -1009,10 +1024,11 @@ http://106.51.37.159:9990/dwell_zone_tables?store_id=1&from_date=2024-12-10&to_d
 	otherwise
 		{'type':0, 'msg':''}
 		
-http://106.51.37.159:9990/average_dwellzone_chart?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+http://106.51.37.159:9990/average_dwellzone_chart?store_id=1&from_date=2024-12-10&to_date=2025-01-05&zone_id=0
 	GET method
-	input - store_id
-	from_date and to_date is optional
+	input - query_parameter -
+		store_id - required
+		from_date and to_date and zone_id is optional
 	
 	output - 
 	if success
@@ -1053,10 +1069,11 @@ http://106.51.37.159:9990/average_dwellzone_chart?store_id=1&from_date=2024-12-1
 	otherwise
 		{"type":0, "msg":""}
 
-http://106.51.37.159:9990/dwellzone_customer_hr_count_graph?store_id=1&from_date=2024-12-10&to_date=2025-01-05
+http://106.51.37.159:9990/dwellzone_customer_hr_count_graph?store_id=1&from_date=2024-12-10&to_date=2025-01-05&zone_id=0
 	GET method
-	input - store_id
-	from_date and to_date is optional
+	input - query_parameter -
+		store_id - required
+		from_date and to_date and zone_id is optional
 	
 	output - 
 	if success
@@ -1450,7 +1467,285 @@ output -
 			"msg": ""
 		}
 
+http://106.51.37.159:9990/add_camera - POST method
 
+input -
+	header - x-access-token
+	json format -
+	{
+		"store_id":2,
+		"camera_name":"camera_2_@",
+		"camera_ip_address":"192.168.20.89",
+		"username":"admin",
+		"password":"admin123_",
+		"rtsp_link":"rtsp://admin:admin123_@192.168.20.89:554"
+	}
 
-1. where the /get_cameras api is used previously, - check the user permission for system_configuration
-2. /get_live_snapshot needs user permission for system_configuration
+output - 
+	if success
+		{
+			"type": 1,
+			"msg": "Camera Added"
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/update_camera - POST method
+
+input -
+	header - x-access-token
+	json format -
+		{
+			"store_id":2,
+			"camera_id":4,
+			"camera_name":"camera_2_##",
+			"camera_ip_address":"192.168.20.89",
+			"username":"admin",
+			"password":"admin123_",
+			"rtsp_link":"rtsp://admin:admin123_@192.168.20.89:554"
+		}
+
+output - 
+	if success
+		{
+			"type": 1,
+			"msg": "Camera Updated"
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/delete_camera?store_id=2&camera_id=4 - DELETE method
+
+input -
+	header - x-access-token
+	query_parameter - store_id=2
+					  camera_id=4
+
+output -
+	if success
+		{
+			"type": 1,
+			"msg": "Camera Deleted"
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+/get_report - GET method
+
+input -
+	header - x-access-token
+	query_parameter - store_ids -comma separated values
+					- from_date
+					- to_date
+					- zone_category_id
+
+output -
+	if success -
+		{'type':1,'file':'zzz.csv'}
+	
+	otherwiese
+		{'type':0,'msg':''}
+
+/download_report - GET method
+
+input -
+	header - x-access-token
+	query_parameter - file_path
+
+output -
+	file will download
+
+http://106.51.37.159:9990/raw_logs_footfall_zone?store_id=1&from_date=2025-01-29&to_date=2025-01-29&page_no=1&page_limit=2
+GET method
+input -
+	header - x-access-token
+	query_parameter - store_id - integer
+					- from_date
+					- to_date
+					- page_no - integer starts from 1
+					- page_limit - integer - no. of logs to get
+
+output -
+	if success
+		{
+			"data": [
+				{
+					"age": 37,
+					"direction": 0,
+					"gender": 1,
+					"image": "1_151_173739047.0.jpg",
+					"timestamp": "Wed, 29 Jan 2025 21:57:07 GMT",
+					"zone_name": "Zone 4"
+				},
+				{
+					"age": 31,
+					"direction": 1,
+					"gender": 0,
+					"image": "2_2_173735342.0.jpg",
+					"timestamp": "Wed, 29 Jan 2025 11:36:03 GMT",
+					"zone_name": "Zone 2"
+				}
+			],
+			"type": 1
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/raw_logs_dwell_zone?store_id=1&from_date=2025-01-20&to_date=2025-01-20&page_no=1&page_limit=
+GET method
+
+input -
+	header - x-access-token
+	query_parameter - store_id - integer
+					- from_date
+					- to_date
+					- page_no - integer starts from 1
+					- page_limit - integer - no. of logs to get
+	
+output -
+	if success
+		{
+			"data": [
+				{
+					"duration": 28.316267,
+					"end_times": "2025-01-20 11:37:22.903925",
+					"image": null,
+					"start_times": "2025-01-20 11:36:54.587658",
+					"zone_name": "Zone 1"
+				},
+				{
+					"duration": 255.738413,
+					"end_times": "2025-01-20 11:39:41.159308",
+					"image": null,
+					"start_times": "2025-01-20 11:35:25.420895",
+					"zone_name": "Zone 1"
+				}
+			],
+			"type": 1
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/get_feature?store_id=1 - GET method
+
+input -
+	header - x-access-token
+	query_parameter - store_id - integer - required
+	
+output -
+	if success
+		{
+			"data": [
+				{
+					"created_by": 1,
+					"created_datetime": "Fri, 31 Jan 2025 20:42:22 GMT",
+					"description": "Detect Fire",
+					"feature_category_id": 1,
+					"feature_category_name": "Fire and Smoke Detector",
+					"feature_name": "fire_smoke_det_1",
+					"store_id": 1,
+					"update_datetime": null,
+					"updated_by": null,
+					"use_case": "Detect Fire"
+				}
+			],
+			"type": 1
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/add_feature - POST method
+
+input -
+	header - x-access-token
+	input - json format
+		{
+			"feautre_name": "fire_smoke_det_1",
+			"feature_category_id": 1,
+			"description": "Detect Fire",
+			"use_case": "Detect Fire",
+			"store_id": 1
+		}
+
+output -
+	if success
+		{
+			"msg": "Feature is Added",
+			"type": 1
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/update_feature - POST method
+input -
+	header - x-access-token
+	input - json format
+		{
+			"feature_id": 1,
+			"feautre_name": "fire_smoke_det_0",
+			"feature_category_id": 1,
+			"description": "Detect Fire",
+			"use_case": "Detect Fire",
+			"store_id": 1
+		}
+
+output -
+	if success
+		{
+			"msg": "Feature is Updated",
+			"type": 1
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/delete_feature?store_id=1&feature_id=1 - DELETE method
+	header - x-access-token
+	input - query_parameter
+				feature_id - integer - required
+				store_id - integer - required
+	
+output -
+	if success
+		{
+			"msg": "Feature is Deleted",
+			"type": 1
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
