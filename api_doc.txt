@@ -1699,6 +1699,7 @@ input -
 		"use_case_ids": "2,3",
 		"store_id": 1
 	}
+	use_case_ids - are the comma seperated values of usecase ids
 
 output -
 	if success
@@ -1832,7 +1833,7 @@ http://106.51.37.159:9990/add_zone - POST method
 			"features_ids":"3",
 			"camera_id":1
 		}
-
+		features_ids - are the comma seperated values of feature ids
 
 	output -
 		if success
