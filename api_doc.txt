@@ -1758,3 +1758,118 @@ output -
 			"msg": ""
 		}
 
+http://106.51.37.159:9990/get_zones?camera_id=1&store_id=1 - GET method
+	header - x-access-token
+	input - query_parameter
+				camera_id - integer - required
+				store_id - integer - required
+
+output -
+	if success
+		{
+			"data": [
+				{
+					"camera_id": 1,
+					"camera_name": "mialo",
+					"features_ids": [
+						"3"
+					],
+					"features_names": [
+						"foot_fall_age_gender"
+					],
+					"roi": "[0,0,700, 1080]",
+					"zone_category_id": 1,
+					"zone_category_name": "footfall_zone",
+					"zone_id": 4,
+					"zone_name": "Zone 4"
+				},
+				{
+					"camera_id": 1,
+					"camera_name": "mialo",
+					"features_ids": [
+						"4"
+					],
+					"features_names": [
+						"count_feature"
+					],
+					"roi": "[0,0,1080,1920]",
+					"zone_category_id": 2,
+					"zone_category_name": "dwell_zone",
+					"zone_id": 1,
+					"zone_name": "Zone 1"
+				},
+				{
+					"camera_id": 1,
+					"camera_name": "mialo",
+					"features_ids": [
+						"3"
+					],
+					"features_names": [
+						"foot_fall_age_gender"
+					],
+					"roi": null,
+					"zone_category_id": 1,
+					"zone_category_name": "footfall_zone",
+					"zone_id": 5,
+					"zone_name": "zone_test1"
+				}
+			]
+		}
+
+	otherwise
+		{
+			"type": 0,
+			"msg": ""
+		}
+
+http://106.51.37.159:9990/add_zone - POST method
+	header - x-access-token
+	input - json format
+		{
+			"name": "zone_test",
+			"store_id":1,
+			"zone_category_id":1,
+			"features_ids":"3",
+			"camera_id":1
+		}
+
+
+	output -
+		if success
+			{
+				"msg": "Zone is Added",
+				"type": 1
+			}
+
+		otherwise
+			{
+				"type": 0,
+				"msg": ""
+			}
+
+http://106.51.37.159:9990/update_zone
+	header - x-access-token
+	input - json format
+		{
+			"zone_id": 6,
+			"name": "zone_test2",
+			"store_id":1,
+			"zone_category_id":1,
+			"features_ids":"3",
+			"camera_id":1
+		}
+
+
+	output -
+		if success
+			{
+				"msg": "Zone is Updated",
+				"type": 1
+			}
+
+		otherwise
+			{
+				"type": 0,
+				"msg": ""
+			}
+

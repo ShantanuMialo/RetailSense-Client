@@ -68,14 +68,19 @@ class Zone(Base):
     zone_name = Column(VARCHAR(50))
     
     zone_category_id = Column(Integer, ForeignKey('zone_category.zone_category_id'))
-    
+    features_ids = Column(String)
+
     roi = Column(VARCHAR(50))
     store_id = Column(Integer, ForeignKey('stores.id'))
 
     camera_id = Column(Integer, ForeignKey('camera.camera_id'))
     delete_status = Column(Boolean, default=False)
     is_updated = Column(Boolean, default=False)#if True, then it needs to update
-    
+    create_datetime = Column(DateTime, default=datetime.datetime.now())
+    last_updated_datetime = Column(DateTime)
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    updated_by = Column(Integer, ForeignKey('user.user_id'))
+
     
 class DwellZoneLogs(Base):
     __tablename__ = 'dwell_zone_logs'

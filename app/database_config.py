@@ -765,24 +765,30 @@ class Database:
             session.close()
             return zone_id
 
-    def delete_zone(self, zone_id):
+    def delete_zone(self, store_id, zone_id):
         session = self.Session()
         flag = False
+        msg = ''
         try:
             zone_data = session.query(Zone).get(zone_id)
             if zone_data:
-                zone_data.delete_status = True
-                zone_data.is_updated = True
-                session.commit()
-                flag = True
+                if store_id != zone_data.store_id:
+                    msg = 'Zone is not belongs to the Store'
+                else:
+                    zone_data.delete_status = True
+                    zone_data.is_updated = True
+                    session.commit()
+                    flag = True
+                    msg = 'Zone is Deleted'
 
         except Exception as e:
             logger.exception(f'error in delete_zone - {e}')
             session.rollback()
+            msg = 'Zone is not Deleted'
 
         finally:
             session.close()
-            return flag
+            return flag, msg
 
     def get_access_levels_org(self, user_id, organization_id, store_id):
         session = self.Session()
@@ -2732,4 +2738,104 @@ class Database:
         finally:
             session.close()
             return data
+
+    def add_zone(self, user_id, zone_name, zone_category_id, features_ids, camera_id, store_id):
+        session = self.Session()
+        zone_id = None
+        try:
+            zone = Zone(zone_name=zone_name,
+                        zone_category_id=zone_category_id,
+                        features_ids=features_ids,
+                        store_id=store_id,
+                        camera_id=camera_id,
+                        is_updated=True,
+                        created_by=user_id,
+                )
+            session.add(zone)
+            session.commit()
+
+            zone_id = zone.zone_id
+
+        except Exception as e:
+            logger.exception(f'error in add_zone - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return zone_id
+
+    def update_zone(self, user_id, zone_id, zone_name, zone_category_id, features_ids, camera_id, store_id):
+        session = self.Session()
+        flag = False
+        try:
+            zone = session.query(Zone).get(zone_id)
+            if zone:
+                zone.zone_name = zone_name
+                zone.zone_category_id = zone_category_id
+                zone.features_ids = features_ids
+                zone.camera_id = camera_id
+                zone.is_updated = True
+                zone.last_updated_datetime = datetime.datetime.now()
+                zone.updated_by = user_id
+
+                session.commit()
+                flag = True
+
+        except Exception as e:
+            logger.exception(f'error in update_zone - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return flag
+
+    def get_zones(self, store_id, camera_id):
+        session = self.Session()
+        data=[]
+        try:
+            results = session.query(Zone, ZoneCategory, Camera)\
+                    .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                    .join(Camera, Camera.camera_id==Zone.camera_id)\
+                    .filter(Zone.camera_id==camera_id)\
+                    .filter(Zone.store_id==store_id)\
+                    .filter(Zone.delete_status==False)\
+                    .all()
+
+            for result in results:
+                features_ids = result.Zone.features_ids
+                features_names = []
+
+                if features_ids:
+                    features_ids = features_ids.split(',')
+
+                    for features_id in features_ids:
+                        feature = session.query(Features).get(int(features_id))
+                        if feature:
+                            features_names.append(feature.feature_name)
+                        else:
+                            features_names.append('')
+                else:
+                    features_ids = []
+
+                data.append(
+                        {
+                            'zone_id': result.Zone.zone_id,
+                            'zone_name': result.Zone.zone_name,
+                            'zone_category_id': result.Zone.zone_category_id,
+                            'roi': result.Zone.roi,
+                            'camera_id': result.Zone.camera_id,
+                            'camera_name': result.Camera.camera_name,
+                            'zone_category_name': result.ZoneCategory.zone_name,
+                            'features_names': features_names,
+                            'features_ids': features_ids
+                        }
+                    )
+
+        except Exception as e:
+            logger.exception(f'get_zones error - {e}')
+
+        finally:
+            session.close()
+            return data
+
 

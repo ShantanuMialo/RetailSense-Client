@@ -989,10 +989,11 @@ def delete_zone(credentials):
     if not user_store_permission[store_id]['delete']:
         return jsonify({'type':0, 'msg':'User doesnot have Delete Permission'})
 
-    if db.delete_zone(zone_id):
-        return jsonify({'type':1, 'msg':'Zone is deleted Successfully'})
+    flag, msg = db.delete_zone(store_id, zone_id)
+    if flag:
+        return jsonify({'type':1, 'msg':msg})
     else:
-        return jsonify({'type':0, 'msg':'Zone is not deleted'})
+        return jsonify({'type':0, 'msg':msg})
 
 @app.route('/getOrganization', methods=['GET'])
 @token_required
@@ -1882,6 +1883,78 @@ def get_feature(credentials):
     data = db.get_feature(credentials['user_id'], store_id)
     return jsonify({'type':1, 'data':data})
 
+@app.route('/add_zone', methods=['POST'])
+@token_required
+def add_zone(credentials):
+    data = request.get_json()
+    name = data['name']
+    zone_category_id = data['zone_category_id']
+    features_ids = data['features_ids']
+    camera_id = data['camera_id']
+    store_id = data['store_id']
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            elif not user_store_permission[store_id]['write']:
+                return jsonify({'type':0, 'msg':'User doesnot have write Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    zone_id = db.add_zone(credentials['user_id'], name, zone_category_id, features_ids, camera_id, store_id)
+    if zone_id:
+        return jsonify({'type':1, 'msg':'Zone is Added'})
+    else:
+        return jsonify({'type':1, 'msg':'Zone not Added'})
+    
+@app.route('/update_zone', methods=['POST'])
+@token_required
+def update_zone(credentials):
+    data = request.get_json()
+    zone_id = data['zone_id']
+    name = data['name']
+    zone_category_id = data['zone_category_id']
+    features_ids = data['features_ids']
+    camera_id = data['camera_id']
+    store_id = data['store_id']
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            elif not user_store_permission[store_id]['write']:
+                return jsonify({'type':0, 'msg':'User doesnot have write Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    flag = db.update_zone(credentials['user_id'], zone_id, name, zone_category_id, features_ids, camera_id, store_id)
+    if flag:
+        return jsonify({'type':1, 'msg':'Zone is Updated'})
+    else:
+        return jsonify({'type':1, 'msg':'Zone not Updated'})
+
+@app.route('/get_zones', methods=['GET'])
+@token_required
+def get_zones(credentials):
+    camera_id = int(request.args.get('camera_id'))
+    store_id = int(request.args.get('store_id'))
+    data = db.get_zones(store_id, camera_id)
+    return jsonify({'data': data})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
