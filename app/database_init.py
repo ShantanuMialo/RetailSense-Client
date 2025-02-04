@@ -238,6 +238,13 @@ class FeaturesCategory(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String)
 
+class UseCase(Base):
+    __tablename__ = 'usecase'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    #feature_category_id = Column(Integer, ForeignKey('features_category.id'))
+    name = Column(String)
+
 class Features(Base):
     __tablename__ = 'features'
     __table_args__ = {'extend_existing': True}
@@ -246,7 +253,7 @@ class Features(Base):
     feature_category_id = Column(Integer, ForeignKey('features_category.id'))
     store_id = Column(Integer, ForeignKey('stores.id'))
     description = Column(String)
-    use_case = Column(String)
+    use_case_ids = Column(String)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
     created_datetime = Column(DateTime, default=datetime.datetime.now())

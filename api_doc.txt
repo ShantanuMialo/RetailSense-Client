@@ -355,18 +355,20 @@ http://127.0.0.1:9990/get_cameras?store_id=2
     header - x-access-token
     output - 
     if success
-    {
-        "data": [
-            {
-                "camera_id": 2,
-                "camera_name": "c2",
-                "device_id": 2,
-                "rtsp_link": "rtsp://192.168.218.220:8080/h264.sdp",
-                "store_id": 2
-            }
-        ]
-    }
-
+	{
+		"data": [
+			{
+				"camera_id": 7,
+				"camera_name": "New Camera ",
+				"create_datetime": "Fri, 31 Jan 2025 20:49:37 GMT",
+				"device_id": null,
+				"location": null,
+				"rtsp_link": "rtsp://admin:admin123_@192.168.20.89:554",
+				"store_id": 1,
+				"store_name": "store_1"
+			}
+		]
+	}
     otherwise
     {'data': []}
 
@@ -1478,7 +1480,8 @@ input -
 		"camera_ip_address":"192.168.20.89",
 		"username":"admin",
 		"password":"admin123_",
-		"rtsp_link":"rtsp://admin:admin123_@192.168.20.89:554"
+		"rtsp_link":"rtsp://admin:admin123_@192.168.20.89:554",
+        "location": "entry"
 	}
 
 output - 
@@ -1654,24 +1657,30 @@ input -
 	
 output -
 	if success
-		{
-			"data": [
-				{
-					"created_by": 1,
-					"created_datetime": "Fri, 31 Jan 2025 20:42:22 GMT",
-					"description": "Detect Fire",
-					"feature_category_id": 1,
-					"feature_category_name": "Fire and Smoke Detector",
-					"feature_name": "fire_smoke_det_1",
-					"store_id": 1,
-					"update_datetime": null,
-					"updated_by": null,
-					"use_case": "Detect Fire"
-				}
-			],
-			"type": 1
-		}
-
+	{
+		"data": [
+			{
+				"created_by": 1,
+				"created_datetime": "Tue, 04 Feb 2025 12:05:18 GMT",
+				"description": "Detect Fire",
+				"feature_category_id": 1,
+				"feature_category_name": "Default",
+				"feature_name": "foot_fall_age_gender",
+				"store_id": 1,
+				"update_datetime": "Tue, 04 Feb 2025 12:07:57 GMT",
+				"updated_by": 1,
+				"usecase_ids": [
+					"2",
+					"3"
+				],
+				"usecase_names": [
+					"age",
+					"gender"
+				]
+			}
+		],
+		"type": 1
+	}
 	otherwise
 		{
 			"type": 0,
@@ -1683,13 +1692,13 @@ http://106.51.37.159:9990/add_feature - POST method
 input -
 	header - x-access-token
 	input - json format
-		{
-			"feautre_name": "fire_smoke_det_1",
-			"feature_category_id": 1,
-			"description": "Detect Fire",
-			"use_case": "Detect Fire",
-			"store_id": 1
-		}
+	{
+		"feautre_name": "fire_smoke_det_1",
+		"feature_category_id": 1,
+		"description": "Detect Fire",
+		"use_case_ids": "2,3",
+		"store_id": 1
+	}
 
 output -
 	if success
@@ -1709,11 +1718,11 @@ input -
 	header - x-access-token
 	input - json format
 		{
-			"feature_id": 1,
-			"feautre_name": "fire_smoke_det_0",
+			"feature_id": 3,
+			"feautre_name": "foot_fall_age_gender",
 			"feature_category_id": 1,
 			"description": "Detect Fire",
-			"use_case": "Detect Fire",
+			"use_case_ids": "2,3",
 			"store_id": 1
 		}
 

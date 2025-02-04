@@ -722,6 +722,7 @@ def add_camera(credentials):
         store_id = data['store_id']
         camera_name = data['camera_name']
         camera_ip_address = data['camera_ip_address']
+        location = data['location']
         username = data['username']
         password = data['password']
         rtsp_link = data['rtsp_link']
@@ -745,7 +746,7 @@ def add_camera(credentials):
             if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
-        camera_id = db.add_camera(store_id, camera_name, camera_ip_address, username, password, rtsp_link)
+        camera_id = db.add_camera(store_id, camera_name, camera_ip_address, username, password, rtsp_link, location)
         if camera_id:
             return jsonify({'type': 1, 'msg':'Camera Added'})
         else:
@@ -1773,7 +1774,7 @@ def add_feature(credentials):
     feature_name = data['feautre_name']
     feature_category_id = data['feature_category_id']
     description = data['description']
-    use_case = data['use_case']
+    use_case_ids = data['use_case_ids']
     store_id = data['store_id']
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -1792,7 +1793,7 @@ def add_feature(credentials):
         if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
-    feature_id = db.add_feature(credentials['user_id'], store_id, feature_name, feature_category_id, description, use_case)
+    feature_id = db.add_feature(credentials['user_id'], store_id, feature_name, feature_category_id, description, use_case_ids)
     if feature_id:
         return jsonify({'type':1, 'msg':'Feature is Added'})
     else:
@@ -1806,7 +1807,7 @@ def update_feature(credentials):
     feature_name = data['feautre_name']
     feature_category_id = data['feature_category_id']
     description = data['description']
-    use_case = data['use_case']
+    use_case_ids = data['use_case_ids']
     store_id = data['store_id']
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -1825,7 +1826,7 @@ def update_feature(credentials):
         if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
-    flag, msg = db.update_feature(credentials['user_id'], store_id, feature_id, feature_name, feature_category_id, description, use_case)
+    flag, msg = db.update_feature(credentials['user_id'], store_id, feature_id, feature_name, feature_category_id, description, use_case_ids)
     if flag:
         return jsonify({'type':1, 'msg':'Feature is Updated'})
     else:

@@ -2536,7 +2536,7 @@ class Database:
             session.close()
             return count, data
 
-    def add_camera(self, store_id, camera_name, camera_ip_address, username, password, rtsp_link):
+    def add_camera(self, store_id, camera_name, camera_ip_address, username, password, rtsp_link, location):
         try:
             session = self.Session()
             camera_id = None
@@ -2544,7 +2544,7 @@ class Database:
             camera = Camera(
                 store_id=store_id,camera_name=camera_name,
                 camera_ip_address=camera_ip_address, username=username, password=password,
-                rtsp_link=rtsp_link, 
+                rtsp_link=rtsp_link, location=location
                             )
             
             session.add(camera)
@@ -2603,7 +2603,7 @@ class Database:
             session.close()
             return flag
 
-    def add_feature(self, user_id, store_id, feature_name, feature_category_id, description, use_case):
+    def add_feature(self, user_id, store_id, feature_name, feature_category_id, description, use_case_ids):
         try:
             session = self.Session()
             feature_id = None
@@ -2611,7 +2611,7 @@ class Database:
             feature = Features(feature_name=feature_name,
                                feature_category_id=feature_category_id,
                                store_id=store_id, description=description,
-                               use_case=use_case, created_by=user_id,
+                               use_case_ids=use_case_ids, created_by=user_id,
 
                                )
 
@@ -2627,7 +2627,7 @@ class Database:
             session.close()
             return feature_id
 
-    def update_feature(self, user_id, store_id, feature_id, feature_name, feature_category_id, description, use_case):
+    def update_feature(self, user_id, store_id, feature_id, feature_name, feature_category_id, description, use_case_ids):
         try:
             session = self.Session()
             flag = False
@@ -2642,7 +2642,7 @@ class Database:
                     feature.feature_name = feature_name
                     feature.feature_category_id = feature_category_id
                     feature.description = description
-                    feature.use_case = use_case
+                    feature.use_case_ids = use_case_ids
                     feature.updated_by = user_id
                     feature.update_datetime = datetime.datetime.now()
 
@@ -2694,19 +2694,35 @@ class Database:
                     .filter(Features.store_id==store_id)\
                     .filter(Features.delete_status==False)\
                     .all()
-
+      
             for feature in features:
+                usecase_names = []
+                
+                if feature.Features.use_case_ids:
+                    usecase_ids = feature.Features.use_case_ids.split(',')
+                
+                    for usecase_id in usecase_ids:
+                        usecase_datum = session.query(UseCase).get(int(usecase_id))
+                        if usecase_datum:
+                            usecase_names.append(usecase_datum.name)
+                        else:
+                            usecase_names.append('')
+                
+                else:
+                    usecase_ids = []
+
                 data.append({
                     'feature_name': feature.Features.feature_name,
                     'feature_category_id': feature.Features.feature_category_id,
                     'feature_category_name': feature.FeaturesCategory.name,
                     'store_id': feature.Features.store_id,
                     'description': feature.Features.description,
-                    'use_case': feature.Features.use_case,
                     'created_by': feature.Features.created_by,
                     'updated_by': feature.Features.updated_by,
                     'created_datetime': feature.Features.created_datetime,
                     'update_datetime': feature.Features.update_datetime,
+                    'usecase_ids': usecase_ids,
+                    'usecase_names': usecase_names
                 })
 
         except Exception as e:
