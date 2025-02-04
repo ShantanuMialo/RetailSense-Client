@@ -1951,14 +1951,61 @@ def update_zone(credentials):
 @app.route('/get_zones', methods=['GET'])
 @token_required
 def get_zones(credentials):
-    camera_id = int(request.args.get('camera_id'))
+    camera_id = request.args.get('camera_id')
     store_id = int(request.args.get('store_id'))
+    if camera_id:
+        camera_id = int(camera_id)
+    else:
+        camera_id = 0
     data = db.get_zones(store_id, camera_id)
+    return jsonify({'data': data})
+
+@app.route('/get_footfall_zones', methods=['GET'])
+@token_required
+def get_footfall_zones(credentials):
+    camera_id = request.args.get('camera_id')
+    store_id = int(request.args.get('store_id'))
+
+    if camera_id:
+        camera_id = int(camera_id)
+    else:
+        camera_id = 0
+
+    zone_category = db.get_zone_category()
+    zone_category_id = None
+    for zone in zone_category:
+        if zone['zone_name'] == 'footfall_zone':
+            zone_category_id = zone['zone_category_id']
+    data = db.get_zones(store_id, camera_id, zone_category_id)
+    return jsonify({'data': data})
+
+@app.route('/get_dwell_zones', methods=['GET'])
+@token_required
+def get_dwell_zones(credentials):
+    camera_id = request.args.get('camera_id')
+    store_id = int(request.args.get('store_id'))
+
+    if camera_id:
+        camera_id = int(camera_id)
+    else:
+        camera_id = 0
+
+    zone_category = db.get_zone_category()
+    zone_category_id = None
+    for zone in zone_category:
+        if zone['zone_name'] == 'dwell_zone':
+            zone_category_id = zone['zone_category_id']
+
+    data = db.get_zones(store_id, camera_id, zone_category_id)
     return jsonify({'data': data})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
 
+@app.route('/alerts')
+def alerts():
+    data = db.alerts()
+    return jsonify({'data': data})
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);

@@ -2789,17 +2789,23 @@ class Database:
             session.close()
             return flag
 
-    def get_zones(self, store_id, camera_id):
+    def get_zones(self, store_id, camera_id, zone_category_id=None):
         session = self.Session()
         data=[]
         try:
             results = session.query(Zone, ZoneCategory, Camera)\
                     .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
                     .join(Camera, Camera.camera_id==Zone.camera_id)\
-                    .filter(Zone.camera_id==camera_id)\
                     .filter(Zone.store_id==store_id)\
-                    .filter(Zone.delete_status==False)\
-                    .all()
+                    .filter(Zone.delete_status==False)
+
+            if camera_id:
+                results = results.filter(Zone.camera_id==camera_id)
+
+            if zone_category_id:
+                results = results.filter(ZoneCategory.zone_category_id==zone_category_id)
+
+            results = results.all()
 
             for result in results:
                 features_ids = result.Zone.features_ids
@@ -2838,4 +2844,29 @@ class Database:
             session.close()
             return data
 
+    def alerts(self):
+        try:
+            session = self.Session()
+            #dwell logs
+            dwell_logs = []
+            resuts = session.query(DwellZoneLogs, Zone, ZoneCategory)\
+                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                .order_by(DwellZoneLogs.log_id.desc()).limit(10)
+            
+            for result in resuts:
+                dwell_logs.append(
+                    {
+                        'log_id': result.DwellZoneLogs.log_id,
+                        'title' : f'The Wait time of Queue has exceeded more than {result.DwellZoneLogs.duration} minutes',
+                        'data': f'The Queue started from {result.DwellZoneLogs.start_times} to {result.DwellZoneLogs.end_times}'
+                     }
+                )
+
+        except Exception as e:
+            logger.exception(f'alerts error - {e}')
+
+        finally:
+            session.close()
+            return dwell_logs
 
