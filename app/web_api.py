@@ -2017,6 +2017,16 @@ def get_usecase(credentials):
     else:
         return jsonify({'type':0, 'data': data})
 
+@app.route('/get_usecase_1', methods=['GET'])
+@token_required
+def get_usecase_1(credentials):
+    data = db.get_usecase_1()
+    if data:
+        return jsonify({'type':1, 'data': data})
+    else:
+        return jsonify({'type':0, 'data': data})
+
+
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
 insert into role(role_name) values('mialo_admin');
