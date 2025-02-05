@@ -2020,3 +2020,30 @@ output -
                                 "msg": ""
                         }
 
+http://106.51.37.159:9990/get_feature_category - GET method
+input -
+        header - x-access-token
+
+output -
+        if success
+        {
+            "data": [
+                {
+                    "id": 1,
+                    "name": "Default"
+                },
+                {
+                    "id": 2,
+                    "name": "fire_and_smoke detection"
+                }
+            ],
+            "type": 1
+        }
+
+         otherwise
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
+
+

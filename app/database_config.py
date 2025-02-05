@@ -2908,3 +2908,18 @@ class Database:
             session.close()
             return data
 
+    def get_feature_category(self):
+        data =[]
+        try:
+            session = self.Session()
+            results = session.query(FeaturesCategory).all()
+            for result in results:
+                data.append({'id': result.id, 'name': result.name})
+
+        except Exception as e:
+            logger.exception(f'get_feature_category - {e}')
+
+        finally:
+            session.close()
+            return data
+

@@ -2026,6 +2026,15 @@ def get_usecase_1(credentials):
     else:
         return jsonify({'type':0, 'data': data})
 
+@app.route('/get_feature_category', methods=['GET'])
+@token_required
+def get_feature_category(credentials):
+    data = db.get_feature_category()
+    if data:
+        return jsonify({'type':1, 'data': data})
+    else:
+        return jsonify({'type':0, 'data': data})
+
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
