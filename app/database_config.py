@@ -635,6 +635,12 @@ class Database:
                         'store_name': result.Stores.name,
                         'location': result.Camera.location,
                         'create_datetime': result.Camera.create_datetime,
+                        'camera_ip': result.Camera.camera_ip_address,
+                        'username': result.Camera.username,
+                        'password': result.Camera.password,
+                        'is_offline': result.Camera.is_offline,
+                        'offline_from': result.Camera.offline_from,
+                        'last_updated_datetime': result.Camera.last_updated_datetime,
                     })
 
         except Exception as e:
