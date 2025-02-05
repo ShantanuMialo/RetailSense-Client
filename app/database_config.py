@@ -2877,3 +2877,18 @@ class Database:
             session.close()
             return dwell_logs
 
+    def get_usecase(self):
+        data = {}
+        try:
+            session = self.Session()
+            results = session.query(UseCase).all()
+            for result in results:
+                data[result.id] = result.name
+
+        except Exception as e:
+            logger.exception(f'get_usecase - {e}')
+
+        finally:
+            session.close()
+            return data
+

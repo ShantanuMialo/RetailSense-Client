@@ -1957,3 +1957,26 @@ output -
                                 "msg": ""
                         }
 
+http://106.51.37.159:9990/get_usecase - GET method
+input -
+        header - x-access-token
+
+output -
+	if success
+        {
+            "data": {
+                "1": "count",
+                "2": "age",
+                "3": "gender",
+                "4": "fire detection",
+                "5": "smoke detection"
+            },
+            "type": 1
+        }
+
+         otherwise
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
+
