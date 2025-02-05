@@ -51,6 +51,8 @@ class Camera(Base):
     create_datetime = Column(DateTime, default=datetime.datetime.now())
     last_updated_datetime = Column(DateTime)
     store_id = Column(Integer, ForeignKey('stores.id'))
+    is_offline = Column(Boolean) #for alerts
+    offline_from = Column(DateTime) #for alerts
 
 class ZoneCategory(Base):
     __tablename__ = 'zone_category'
