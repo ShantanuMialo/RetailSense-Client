@@ -2572,7 +2572,7 @@ class Database:
             session.close()
             return camera_id
         
-    def update_camera(self, camera_id, camera_name, camera_ip_address, username, password, rtsp_link):
+    def update_camera(self, camera_id, camera_name, camera_ip_address, username, password, rtsp_link, location):
         try:
             session = self.Session()
             flag = False
@@ -2585,6 +2585,7 @@ class Database:
                 camera.password = password
                 camera.rtsp_link = rtsp_link
                 camera.last_updated_datetime = datetime.datetime.now()
+                camera.location = location
                 session.commit()
                 flag = True
 

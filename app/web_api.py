@@ -768,8 +768,9 @@ def update_camera(credentials):
         username = data['username']
         password = data['password']
         rtsp_link = data['rtsp_link']
+        location = data['location']
         
-        if not store_id or not camera_id or not camera_name or not camera_ip_address or not username or not password or not rtsp_link:
+        if not store_id or not camera_id or not camera_name or not camera_ip_address or not username or not password or not rtsp_link or not location:
             return jsonify({'type':0, 'msg':'Need all inputs'})
         
         user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -791,7 +792,7 @@ def update_camera(credentials):
         if not db.check_camera_with_store(store_id, camera_id):
             return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
 
-        flag = db.update_camera(camera_id, camera_name, camera_ip_address, username, password, rtsp_link)
+        flag = db.update_camera(camera_id, camera_name, camera_ip_address, username, password, rtsp_link, location)
         if flag:
             return jsonify({'type': 1, 'msg':'Camera Updated'})
         else:
