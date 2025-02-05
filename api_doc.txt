@@ -1666,6 +1666,7 @@ output -
 				"feature_category_id": 1,
 				"feature_category_name": "Default",
 				"feature_name": "foot_fall_age_gender",
+				"feature_id": 1,
 				"store_id": 1,
 				"update_datetime": "Tue, 04 Feb 2025 12:07:57 GMT",
 				"updated_by": 1,

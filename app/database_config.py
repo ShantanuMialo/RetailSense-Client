@@ -2725,6 +2725,7 @@ class Database:
                     usecase_ids = []
 
                 data.append({
+                    'feature_id': feature.Features.feature_id,
                     'feature_name': feature.Features.feature_name,
                     'feature_category_id': feature.Features.feature_category_id,
                     'feature_category_name': feature.FeaturesCategory.name,
