@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/dashboard/static/css/main.e270cca9.css",
-    "main.js": "/dashboard/static/js/main.6c417fda.js",
+    "main.css": "/dashboard/static/css/main.e1d755b5.css",
+    "main.js": "/dashboard/static/js/main.7aa8783c.js",
     "static/media/curved10.jpg": "/dashboard/static/media/curved10.fea9af7a14f5c725be3e.jpg",
     "static/media/crm.png": "/dashboard/static/media/crm.d3c6743821691bf15fc7.png",
     "static/media/automotive.png": "/dashboard/static/media/automotive.17d1d188fb8ebd2a07d9.png",
@@ -54,6 +54,7 @@
     "static/media/nucleo-icons.eot": "/dashboard/static/media/nucleo-icons.19abb5402a664606b14c.eot",
     "static/media/nucleo-icons.ttf": "/dashboard/static/media/nucleo-icons.d6a66724e7a7bf1bba65.ttf",
     "static/media/team-2.jpg": "/dashboard/static/media/team-2.e725aef8c892cb21f262.jpg",
+    "static/media/cctv-camera-icon-free-vector.jpg": "/dashboard/static/media/cctv-camera-icon-free-vector.463d959dafb63ec07731.jpg",
     "static/media/logo-pinterest.svg": "/dashboard/static/media/logo-pinterest.844709031a3c1266979e933c371e043a.svg",
     "static/media/logo-vodafone.svg": "/dashboard/static/media/logo-vodafone.b3e8486c0cac220bc3a31c9eab049b21.svg",
     "static/media/nucleo-icons.woff": "/dashboard/static/media/nucleo-icons.c82c9b7c40130b7116d3.woff",
@@ -71,11 +72,11 @@
     "static/media/logo-asana.svg": "/dashboard/static/media/logo-asana.d758f410d82760a61d1eabcb03409de6.svg",
     "static/media/logo-webdev.svg": "/dashboard/static/media/logo-webdev.25d88bfc768c8439fdb33efc0d8e6015.svg",
     "index.html": "/dashboard/index.html",
-    "main.e270cca9.css.map": "/dashboard/static/css/main.e270cca9.css.map",
-    "main.6c417fda.js.map": "/dashboard/static/js/main.6c417fda.js.map"
+    "main.e1d755b5.css.map": "/dashboard/static/css/main.e1d755b5.css.map",
+    "main.7aa8783c.js.map": "/dashboard/static/js/main.7aa8783c.js.map"
   },
   "entrypoints": [
-    "static/css/main.e270cca9.css",
-    "static/js/main.6c417fda.js"
+    "static/css/main.e1d755b5.css",
+    "static/js/main.7aa8783c.js"
   ]
 }

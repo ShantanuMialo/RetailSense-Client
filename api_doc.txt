@@ -1762,7 +1762,7 @@ output -
 http://106.51.37.159:9990/get_zones?camera_id=1&store_id=1 - GET method
 	header - x-access-token
 	input - query_parameter
-				camera_id - integer - required
+				camera_id - integer - optional - if value is 0, then all the zones are listed for the given store_id
 				store_id - integer - required
 
 output -
@@ -1848,7 +1848,7 @@ http://106.51.37.159:9990/add_zone - POST method
 				"msg": ""
 			}
 
-http://106.51.37.159:9990/update_zone
+http://106.51.37.159:9990/update_zone - POST method
 	header - x-access-token
 	input - json format
 		{
@@ -1873,4 +1873,87 @@ http://106.51.37.159:9990/update_zone
 				"type": 0,
 				"msg": ""
 			}
+
+http://106.51.37.159:9990/get_footfall_zones?camera_id=1&store_id=1 - GET method
+	header - x-access-token
+	input - query_parameter
+				camera_id - integer - optional
+				store_id - integer - required
+
+output -
+	if success
+			{
+				"data": [
+					{
+						"camera_id": 1,
+						"camera_name": "mialo",
+						"features_ids": [
+							"3"
+						],
+						"features_names": [
+							"foot_fall_age_gender"
+						],
+						"roi": "[0,0,700, 1080]",
+						"zone_category_id": 1,
+						"zone_category_name": "footfall_zone",
+						"zone_id": 4,
+						"zone_name": "Zone 4"
+					},
+					{
+						"camera_id": 1,
+						"camera_name": "mialo",
+						"features_ids": [
+							"3"
+						],
+						"features_names": [
+							"foot_fall_age_gender"
+						],
+						"roi": null,
+						"zone_category_id": 1,
+						"zone_category_name": "footfall_zone",
+						"zone_id": 5,
+						"zone_name": "zone_test1"
+					}
+				]
+			}
+
+		otherwise
+			{
+				"type": 0,
+				"msg": ""
+			}
+
+http://106.51.37.159:9990/get_dwell_zones?camera_id=2&store_id=1 - GET method
+        header - x-access-token
+        input - query_parameter
+                                camera_id - integer - optional
+                                store_id - integer - required
+
+output -
+        if success
+		{
+			"data": [
+				{
+					"camera_id": 2,
+					"camera_name": "reception",
+					"features_ids": [
+						"4"
+					],
+					"features_names": [
+						"count_feature"
+					],
+					"roi": "[0,0,1080,1920]",
+					"zone_category_id": 2,
+					"zone_category_name": "dwell_zone",
+					"zone_id": 3,
+					"zone_name": "Zone 3"
+				}
+			]
+		}
+
+         otherwise
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
 
