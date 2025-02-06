@@ -1697,7 +1697,7 @@ input -
 		"feautre_name": "fire_smoke_det_1",
 		"feature_category_id": 1,
 		"description": "Detect Fire",
-		"use_case_ids": ["2,3"],
+		"use_case_ids": ["2","3"],
 		"store_id": 1
 	}
 	use_case_ids - are the list of comma seperated values of usecase ids
@@ -1724,7 +1724,7 @@ input -
 			"feautre_name": "foot_fall_age_gender",
 			"feature_category_id": 1,
 			"description": "Detect Fire",
-			"use_case_ids": ["2,3"],
+			"use_case_ids": ["2","3"],
 			"store_id": 1
 		}
         use_case_ids - are the list of comma seperated values of usecase ids
