@@ -1778,6 +1778,8 @@ def add_feature(credentials):
     description = data['description']
     use_case_ids = data['use_case_ids']
     store_id = data['store_id']
+    
+    use_case_ids = " ".join(map(str, use_case_ids))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1811,6 +1813,8 @@ def update_feature(credentials):
     description = data['description']
     use_case_ids = data['use_case_ids']
     store_id = data['store_id']
+
+    use_case_ids = " ".join(map(str, use_case_ids))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
