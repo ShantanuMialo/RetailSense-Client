@@ -398,7 +398,8 @@ class Database:
             
             for hour, gender, count in result:
                 hour = int(hour)
-                gender_label = "female" if gender == 0 else "male"
+                # {0:"Male", 1:"Female"}
+                gender_label = "male" if gender == 0 else "female"
     
                 if hour not in data:
                     data[hour] = {"female": 0, "male": 0,"total":0}
@@ -442,10 +443,11 @@ class Database:
             result = result.group_by(FootfallZoneLogs.gender).all()
             
             for gender,count in result:
+                # {0:"Male", 1:"Female"}
                 if gender == 0:
-                    data["female"] = count
-                if gender == 1:
                     data["male"] = count
+                if gender == 1:
+                    data["female"] = count
 
         except Exception as e:
             logger.exception(f"Failed to get gender demographics data, {e}")
@@ -2487,7 +2489,7 @@ class Database:
             results = results.limit(page_limit).offset(starting)
             
             direction_label = {0:'Entry', 1:'Exit'}
-            gender_label = {0:'Male', 1:'Female'}
+            gender_label = {0:'Male', 1:'Female'}#{0:"Male", 1:"Female"}
             for result in results:
                 data.append({
                     'date': result.FootfallZoneLogs.timestamp.date().isoformat(),
@@ -2922,4 +2924,36 @@ class Database:
         finally:
             session.close()
             return data
+
+    def get_feedback_questions(self):
+        try:
+            data = []
+            session = self.Session()
+            questions = session.query(FeedbackQuestions).all()
+            for question in questions:
+                data.append({'id': question.id, 'question': question.question})
+
+        except Exception as e:
+            logger.exception(f'get_feedback_questions - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def add_feedback(self, username, question_ids, ratings, feedbacks):
+        try:
+            feedback_id = None
+            session = self.Session()
+            feedback = Feedbacks(username=username, question_ids=question_ids, ratings=ratings, feedbacks=feedbacks)
+            session.add(feedback)
+            session.commit()
+            feedback_id = feedback.id
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'add_feedback - {e}')
+
+        finally:
+            session.close()
+            return feedback_id
 

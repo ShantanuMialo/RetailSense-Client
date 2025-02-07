@@ -2047,4 +2047,52 @@ output -
                                 "msg": ""
                         }
 
+http://106.51.37.159:9990/get_feedback_qestions - GET method
+input - no input
+
+output -
+        if success
+        {
+            "data": [
+                {
+                    "id": 1,
+                    "question": "Share your experience about Footfall"
+                },
+                {
+                    "id": 2,
+                    "question": "Share your experience about Dwell Zone"
+                }
+            ],
+            "type": 1
+        }
+
+         otherwise
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
+
+http://106.51.37.159:9990/add_feedback - POST method
+input - json format
+        {   "username": "test",
+            "feedback_data":[
+                    {"id": 1, "rating": 3, "feedback": "the footfall is very usefull"},
+                    {"id": 2, "rating": 5, "feedback": "dwell zone is good, need to view images"},
+                    {"id": , "rating": , "feedback": ""}
+            ]
+        }
+
+output -
+        if success
+        {
+            "msg": "Feedback is Submitted",
+            "type": 1
+        }
+
+         otherwise 
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
+
 

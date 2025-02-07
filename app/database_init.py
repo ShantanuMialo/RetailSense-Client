@@ -147,7 +147,7 @@ class FootfallZoneLogs(Base):
     image_path = Column(String)
     
     age = Column(Integer)
-    gender = Column(Integer)                                # 0=Female, 1=Male
+    gender = Column(Integer)                                # {0:"Male", 1:"Female"}
     direction = Column(Integer)                             # 0=Entry, 1=Exit, -1=Unknown
     
     person_type = Column(String)                            # employee or customer
@@ -266,6 +266,21 @@ class Features(Base):
     created_datetime = Column(DateTime, default=datetime.datetime.now())
     update_datetime = Column(DateTime)
     delete_status = Column(Boolean, default=False)
+
+class FeedbackQuestions(Base):
+    __tablename__ = 'feedback_quesetions'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    question = Column(String)
+
+class Feedbacks(Base):
+    __tablename__ = 'feedbacks'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    username = Column(String)
+    question_ids = Column(ARRAY(Integer))
+    ratings = Column(ARRAY(Integer))
+    feedbacks = Column(ARRAY(String))
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     

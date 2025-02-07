@@ -11,6 +11,7 @@ import traceback
 import base64
 import datetime
 import cv2
+from flask_sock import Sock
 
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -18,6 +19,8 @@ ssl._create_default_https_context = ssl._create_unverified_context
 logger = logging.getLogger(__name__)
 app = Flask(__name__)
 CORS(app)
+sock = Sock(app)
+app.config['SOCK_SERVER_OPTIONS'] = {'ping_interval': 25}
 
 db = Database()
 
@@ -1779,7 +1782,7 @@ def add_feature(credentials):
     use_case_ids = data['use_case_ids']
     store_id = data['store_id']
     
-    use_case_ids = " ".join(map(str, use_case_ids))
+    use_case_ids = ",".join(map(str, use_case_ids))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1814,7 +1817,7 @@ def update_feature(credentials):
     use_case_ids = data['use_case_ids']
     store_id = data['store_id']
 
-    use_case_ids = " ".join(map(str, use_case_ids))
+    use_case_ids = ",".join(map(str, use_case_ids))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -2039,6 +2042,51 @@ def get_feature_category(credentials):
     else:
         return jsonify({'type':0, 'data': data})
 
+@sock.route('/alerts_ws')
+def alerts_ws(ws):
+    while True:
+        data = db.alerts()
+        if data:
+            ws.send(jsonify({'data': data, 'type':1}))
+        else:
+            ws.send(jsonify({'data': data, 'type':0, 'msg':'No Alert is found'}))
+
+@app.route('/get_feedback_qestions', methods=['GET'])
+def get_feedback_qestions():
+    data = db.get_feedback_questions()
+    if data:
+        return jsonify({'type':1, 'data': data})
+    else:
+        return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
+
+@app.route('/add_feedback', methods=['POST'])
+def add_feedback():
+    '''
+    {   "username": "",
+        "feedback_data":[
+                {"id": 1, "rating": 3, "feedback": "the footfall is very usefull"},
+                {"id": 2, "rating": , "feedback": ""},
+                {"id":  , "rating": , "feedback": ""},
+        ]
+    }
+    '''
+
+    data = request.get_json()
+    username = data['username']
+    feedback_data = data['feedback_data']
+    question_ids = []
+    ratings = []
+    feedbacks = []
+    for feedback_datum in feedback_data:
+        question_ids.append(feedback_datum['id'])
+        ratings.append(feedback_datum['rating'])
+        feedbacks.append(feedback_datum['feedback'])
+
+    feedback_id = db.add_feedback(username, question_ids, ratings, feedbacks)
+    if feedback_id:
+        return jsonify({'type':1, 'msg': 'Feedback is Submitted'})
+    else:
+        return jsonify({'type':0, 'msg': 'Feedback is not Submitted'})
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
