@@ -2082,6 +2082,9 @@ input - json format
             ]
         }
 
+	rating and feedback is optional
+	length of feedback_data is optional
+
 output -
         if success
         {

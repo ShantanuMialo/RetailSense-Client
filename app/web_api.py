@@ -2078,9 +2078,20 @@ def add_feedback():
     ratings = []
     feedbacks = []
     for feedback_datum in feedback_data:
-        question_ids.append(feedback_datum['id'])
-        ratings.append(feedback_datum['rating'])
-        feedbacks.append(feedback_datum['feedback'])
+        if 'id' not in feedback_datum:
+            continue
+        elif not feedback_datum['id']:
+            continue
+        else:
+            question_ids.append(feedback_datum['id'])
+            if 'rating' in feedback_datum:
+                ratings.append(feedback_datum['rating'])
+            else:
+                ratings.append(None)
+            if 'feedback' in feedback_datum:
+                feedbacks.append(feedback_datum['feedback'])
+            else:
+                feedbacks.append(None)
 
     feedback_id = db.add_feedback(username, question_ids, ratings, feedbacks)
     if feedback_id:
