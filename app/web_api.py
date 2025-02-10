@@ -2099,6 +2099,74 @@ def add_feedback():
     else:
         return jsonify({'type':0, 'msg': 'Feedback is not Submitted'})
 
+@app.route('/get_feedback_cards', methods=['GET'])
+def get_feedback_cards():
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_cards(from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_feedback_charts', methods=['GET'])
+def get_feedback_charts():
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_charts(from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_feedback_graphs', methods=['GET'])
+def get_feedback_graphs():
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date, '%Y-%m-%d')
+    else:
+        from_date = datetime.datetime.now().date()-datetime.timedelta(days=6)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date, '%Y-%m-%d')
+    else:
+        to_date = datetime.datetime.now().date()
+
+    data = db.get_feedback_graphs(from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_all_feedbacks', methods=['GET'])
+def get_all_feedbacks():
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_all_feedbacks(from_date, to_date)
+    return jsonify(data)
+
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
 insert into role(role_name) values('mialo_admin');

@@ -2099,3 +2099,230 @@ output -
                         }
 
 
+
+http://106.51.37.159:9990/get_feedback_cards?from_date=2025-02-07&to_date=2025-02-08 - GET method
+	input - query_parameter - from_date and to_date and zone_id are optional
+							- default - current date is choosen
+    output -
+    if success
+		{
+			"average_feecback_ratings": 1.7272727272727273,
+			"total_feedback_count": 22,
+			"total_negative_feedback_count": 5,
+			"total_postive_feedback_count": 7,
+			"type": 1
+		}
+
+		otherwise
+			{
+                'type': 0,
+                'total_feedback_count': 0,
+                'total_postive_feedback_count': 0,
+                'total_negative_feedback_count': 0,
+                'average_feecback_ratings': 0
+            }
+
+http://106.51.37.159:9990/get_feedback_charts?from_date=2025-02-07&to_date=2025-02-08 - GET method
+	input - query_parameter - from_date and to_date and zone_id are optional
+							- default - current date is choosen
+    output -
+    if success
+		{
+		"all_ratings": {
+			"0": 2,
+			"1": 1,
+			"2": 0,
+			"3": 0,
+			"4": 0,
+			"5": 3
+		},
+		"question_data": {
+			"1": "How helpful is the Age and Gender detection from the Footfall zone with detecting number of Customers?",
+			"2": "How helpful is the queue detection feature in managing customer flow and reducing wait times in your store at Dwell Zone?",
+			"3": "How easy is it to create and manage marketing campaigns within the software?",
+			"4": "How would you rate the user management features in terms of ease of assigning roles, permissions, and managing access to sensitive information?",
+			"5": "Do the reports provided by the software offer meaningful insights that help improve your retail operations?"
+		},
+		"question_wise_ratings": {
+			"1": {
+				"0": {
+					"average": 0.0,
+					"count": 2
+				},
+				"1": {
+					"average": 1.0,
+					"count": 1
+				},
+				"2": {
+					"average": 0,
+					"count": 0
+				},
+				"3": {
+					"average": 0,
+					"count": 0
+				},
+				"4": {
+					"average": 0,
+					"count": 0
+				},
+				"5": {
+					"average": 0,
+					"count": 0
+				}
+			},
+			"2": {
+				"0": {
+					"average": 0,
+					"count": 0
+				},
+				"1": {
+					"average": 0,
+					"count": 0
+				},
+				"2": {
+					"average": 0,
+					"count": 0
+				},
+				"3": {
+					"average": 0,
+					"count": 0
+				},
+				"4": {
+					"average": 0,
+					"count": 0
+				},
+				"5": {
+					"average": 5.0,
+					"count": 3
+				}
+			}
+		},
+		"type": 1
+	}
+
+	othewise
+		{
+			'type': 0,
+			'all_ratings':{0:0, 1:0, 2:0, 3:0, 4:0, 5:0},#0 is if the user only shared the feedback without rating
+			'question_wise_ratings':{},
+			'question_data': {}
+		}
+
+http://106.51.37.159:9990/get_feedback_graphs?from_date=2025-02-07&to_date=2025-02-08 - GET method
+	input - query_parameter - from_date and to_date and zone_id are optional
+							- default - current date is choosen
+    output -
+    if success
+		{
+			"data": {
+				"2025-02-04": {
+					"average_ratings": 4.0,
+					"total_count_ratings": 8,
+					"total_feedback": 2
+				},
+				"2025-02-05": {
+					"average_ratings": 5.0,
+					"total_count_ratings": 5,
+					"total_feedback": 1
+				},
+				"2025-02-06": {
+					"average_ratings": 5.0,
+					"total_count_ratings": 5,
+					"total_feedback": 1
+				},
+				"2025-02-07": {
+					"average_ratings": 2.5,
+					"total_count_ratings": 5,
+					"total_feedback": 2
+				},
+				"2025-02-08": {
+					"average_ratings": 2.0,
+					"total_count_ratings": 10,
+					"total_feedback": 5
+				},
+				"2025-02-09": {
+					"average_ratings": 1.4,
+					"total_count_ratings": 7,
+					"total_feedback": 5
+				},
+				"2025-02-10": {
+					"average_ratings": 3.0,
+					"total_count_ratings": 6,
+					"total_feedback": 2
+				}
+			},
+			"type": 1
+		}
+
+	othewise
+		{'type':0, 'data':{}}
+
+http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02-08
+	input - query_parameter - from_date and to_date and zone_id are optional
+							- default - current date is choosen
+    output -
+    if success
+		{
+			"data": {
+				"15": {
+					"feedbacks": [
+						{
+							"feedbacks": "age and gender is very usefull and helpful",
+							"quesiton_id": 1,
+							"rating": null
+						},
+						{
+							"feedbacks": null,
+							"quesiton_id": 2,
+							"rating": 5
+						}
+					],
+					"timestamp": "Mon, 10 Feb 2025 17:32:19 GMT",
+					"username": "test"
+				},
+				"16": {
+					"feedbacks": [
+						{
+							"feedbacks": "age and gender is not usefull and helpful",
+							"quesiton_id": 1,
+							"rating": null
+						},
+						{
+							"feedbacks": null,
+							"quesiton_id": 2,
+							"rating": 5
+						}
+					],
+					"timestamp": "Mon, 10 Feb 2025 17:37:46 GMT",
+					"username": "test"
+				},
+				"17": {
+					"feedbacks": [
+						{
+							"feedbacks": "age and gender is not usefull and helpful",
+							"quesiton_id": 1,
+							"rating": 1
+						},
+						{
+							"feedbacks": null,
+							"quesiton_id": 2,
+							"rating": 5
+						}
+					],
+					"timestamp": "Mon, 10 Feb 2025 17:37:46 GMT",
+					"username": "test"
+				}
+			},
+			"question_data": {
+				"1": "How helpful is the Age and Gender detection from the Footfall zone with detecting number of Customers?",
+				"2": "How helpful is the queue detection feature in managing customer flow and reducing wait times in your store at Dwell Zone?",
+				"3": "How easy is it to create and manage marketing campaigns within the software?",
+				"4": "How would you rate the user management features in terms of ease of assigning roles, permissions, and managing access to sensitive information?",
+				"5": "Do the reports provided by the software offer meaningful insights that help improve your retail operations?"
+			},
+			"type": 1
+		}
+		
+	othewise
+		{'type':0, 'data':{}, 'question_data':{}}
+

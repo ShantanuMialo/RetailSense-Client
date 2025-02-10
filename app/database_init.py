@@ -281,6 +281,7 @@ class Feedbacks(Base):
     question_ids = Column(ARRAY(Integer))
     ratings = Column(ARRAY(Integer))
     feedbacks = Column(ARRAY(String))
+    timestamp = Column(DateTime, default=datetime.datetime.now())
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     
