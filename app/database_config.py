@@ -2925,11 +2925,11 @@ class Database:
             session.close()
             return data
 
-    def get_feedback_questions(self):
+    def get_feedback_questions(self, store_id):
         try:
             data = []
             session = self.Session()
-            questions = session.query(FeedbackQuestions).all()
+            questions = session.query(FeedbackQuestions).filter(FeedbackQuestions.store_id==store_id).all()
             for question in questions:
                 data.append({'id': question.id, 'question': question.question})
 
@@ -2940,11 +2940,11 @@ class Database:
             session.close()
             return data
 
-    def add_feedback(self, username, question_ids, ratings, feedbacks):
+    def add_feedback(self, store_id, user_id, username, question_ids, ratings, feedbacks):
         try:
             feedback_id = None
             session = self.Session()
-            feedback = Feedbacks(username=username, question_ids=question_ids, ratings=ratings, feedbacks=feedbacks)
+            feedback = Feedbacks(username=username, question_ids=question_ids, ratings=ratings, feedbacks=feedbacks, store_id=store_id, user_id=user_id)
             session.add(feedback)
             session.commit()
             feedback_id = feedback.id
@@ -2957,7 +2957,7 @@ class Database:
             session.close()
             return feedback_id
 
-    def get_feedback_cards(self, from_date, to_date):
+    def get_feedback_cards(self, store_id, from_date, to_date):
         print(from_date, to_date)
         try:
             data = {
@@ -2970,6 +2970,7 @@ class Database:
             session = self.Session()
 
             results = session.query(Feedbacks)\
+                    .filter(Feedbacks.store_id==store_id)\
                     .filter(Feedbacks.timestamp>=from_date)\
                     .filter(Feedbacks.timestamp<=to_date)\
                     .all()
@@ -2996,7 +2997,7 @@ class Database:
             session.close()
             return data
 
-    def get_feedback_charts(self, from_date, to_date):
+    def get_feedback_charts(self, store_id,from_date, to_date):
         try:
             data = {
                 'type': 0,
@@ -3006,11 +3007,12 @@ class Database:
             }
             session = self.Session()
 
-            questions = session.query(FeedbackQuestions).all()
+            questions = session.query(FeedbackQuestions).filter(FeedbackQuestions.store_id==store_id).all()
             for question in questions:
                 data['question_data'][question.id] = question.question
 
             results = session.query(Feedbacks)\
+                    .filter(Feedbacks.store_id==store_id)\
                     .filter(Feedbacks.timestamp>=from_date)\
                     .filter(Feedbacks.timestamp<=to_date)\
                     .all()
@@ -3051,13 +3053,14 @@ class Database:
             session.close()
             return data
 
-    def get_feedback_graphs(self, from_date, to_date):
+    def get_feedback_graphs(self, store_id, from_date, to_date):
         try:
             session = self.Session()
 
             data = {'type':0, 'data':{}}
 
             results = session.query(Feedbacks)\
+                    .filter(Feedbacks.store_id==store_id)\
                     .filter(func.date(Feedbacks.timestamp)>=from_date)\
                     .filter(func.date(Feedbacks.timestamp)<=to_date)\
                     .all()
@@ -3085,24 +3088,25 @@ class Database:
             session.close()
             return data
 
-    def get_all_feedbacks(self, from_date, to_date):
+    def get_all_feedbacks(self, store_id, from_date, to_date):
         try:
             session = self.Session()
 
             data = {'type':0, 'data':{}, 'question_data':{}}
 
             data['question_data'] = {}
-            questions = session.query(FeedbackQuestions).all()
+            questions = session.query(FeedbackQuestions).filter(FeedbackQuestions.store_id==store_id).all()
             for question in questions:
                 data['question_data'][question.id] = question.question
 
             results = session.query(Feedbacks)\
+                    .filter(Feedbacks.store_id==store_id)\
                     .filter(func.date(Feedbacks.timestamp)>=from_date)\
                     .filter(func.date(Feedbacks.timestamp)<=to_date)\
                     .all()
 
             for result in results:
-                data['data'][result.id] = {'timestamp':result.timestamp, 'feedbacks':[], 'username':result.username}
+                data['data'][result.id] = {'timestamp':result.timestamp, 'feedbacks':[], 'username':result.username, 'user_id':result.user_id}
 
                 for question_id, rating, feedbacks in zip(result.question_ids, result.ratings, result.feedbacks):
                     data['data'][result.id]['feedbacks'].append(

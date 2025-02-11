@@ -2047,8 +2047,8 @@ output -
                                 "msg": ""
                         }
 
-http://106.51.37.159:9990/get_feedback_qestions - GET method
-input - no input
+http://106.51.37.159:9990/get_feedback_qestions&store_id=1 - GET method
+input - query parameter - store_id - required
 
 output -
         if success
@@ -2074,7 +2074,9 @@ output -
 
 http://106.51.37.159:9990/add_feedback - POST method
 input - json format
-        {   "username": "test",
+        {
+	    "store_id": 1,   
+	    "username": "test",
             "feedback_data":[
                     {"id": 1, "rating": 3, "feedback": "the footfall is very usefull"},
                     {"id": 2, "rating": 5, "feedback": "dwell zone is good, need to view images"},
@@ -2100,9 +2102,10 @@ output -
 
 
 
-http://106.51.37.159:9990/get_feedback_cards?from_date=2025-02-07&to_date=2025-02-08 - GET method
+http://106.51.37.159:9990/get_feedback_cards?from_date=2025-02-07&to_date=2025-02-08&store_id=1 - GET method
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
+				- store_id required
     output -
     if success
 		{
@@ -2122,9 +2125,10 @@ http://106.51.37.159:9990/get_feedback_cards?from_date=2025-02-07&to_date=2025-0
                 'average_feecback_ratings': 0
             }
 
-http://106.51.37.159:9990/get_feedback_charts?from_date=2025-02-07&to_date=2025-02-08 - GET method
+http://106.51.37.159:9990/get_feedback_charts?from_date=2025-02-07&to_date=2025-02-08&store_id=1 - GET method
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
+				- store_id required
     output -
     if success
 		{
@@ -2208,9 +2212,10 @@ http://106.51.37.159:9990/get_feedback_charts?from_date=2025-02-07&to_date=2025-
 			'question_data': {}
 		}
 
-http://106.51.37.159:9990/get_feedback_graphs?from_date=2025-02-07&to_date=2025-02-08 - GET method
+http://106.51.37.159:9990/get_feedback_graphs?from_date=2025-02-07&to_date=2025-02-08&store_id=1 - GET method
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
+				- store_id required
     output -
     if success
 		{
@@ -2257,71 +2262,59 @@ http://106.51.37.159:9990/get_feedback_graphs?from_date=2025-02-07&to_date=2025-
 	othewise
 		{'type':0, 'data':{}}
 
-http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02-08
+http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02-08&store_id=1
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
+				- store_id required
+
     output -
     if success
-		{
-			"data": {
-				"15": {
-					"feedbacks": [
-						{
-							"feedbacks": "age and gender is very usefull and helpful",
-							"quesiton_id": 1,
-							"rating": null
-						},
-						{
-							"feedbacks": null,
-							"quesiton_id": 2,
-							"rating": 5
-						}
-					],
-					"timestamp": "Mon, 10 Feb 2025 17:32:19 GMT",
-					"username": "test"
-				},
-				"16": {
-					"feedbacks": [
-						{
-							"feedbacks": "age and gender is not usefull and helpful",
-							"quesiton_id": 1,
-							"rating": null
-						},
-						{
-							"feedbacks": null,
-							"quesiton_id": 2,
-							"rating": 5
-						}
-					],
-					"timestamp": "Mon, 10 Feb 2025 17:37:46 GMT",
-					"username": "test"
-				},
-				"17": {
-					"feedbacks": [
-						{
-							"feedbacks": "age and gender is not usefull and helpful",
-							"quesiton_id": 1,
-							"rating": 1
-						},
-						{
-							"feedbacks": null,
-							"quesiton_id": 2,
-							"rating": 5
-						}
-					],
-					"timestamp": "Mon, 10 Feb 2025 17:37:46 GMT",
-					"username": "test"
-				}
-			},
-			"question_data": {
-				"1": "How helpful is the Age and Gender detection from the Footfall zone with detecting number of Customers?",
-				"2": "How helpful is the queue detection feature in managing customer flow and reducing wait times in your store at Dwell Zone?",
-				"3": "How easy is it to create and manage marketing campaigns within the software?",
-				"4": "How would you rate the user management features in terms of ease of assigning roles, permissions, and managing access to sensitive information?",
-				"5": "Do the reports provided by the software offer meaningful insights that help improve your retail operations?"
-			},
-			"type": 1
-		}
+        {
+            "data": {
+                "18": {
+                    "feedbacks": [
+                        {
+                            "feedbacks": "age and gender is not usefull and helpful",
+                            "quesiton_id": 1,
+                            "rating": 1
+                        },
+                        {
+                            "feedbacks": null,
+                            "quesiton_id": 2,
+                            "rating": 5
+                        }
+                    ],
+                    "timestamp": "Tue, 11 Feb 2025 12:02:05 GMT",
+                    "user_id": 1,
+                    "username": "Kung Po"
+                },
+                "19": {
+                    "feedbacks": [
+                        {
+                            "feedbacks": "age and gender is not usefull and helpful",
+                            "quesiton_id": 1,
+                            "rating": null
+                        },
+                        {
+                            "feedbacks": null,
+                            "quesiton_id": 2,
+                            "rating": 5
+                        }
+                    ],
+                    "timestamp": "Tue, 11 Feb 2025 12:12:27 GMT",
+                    "user_id": 1,
+                    "username": "Kung Po1"
+                }
+            },
+            "question_data": {
+                "1": "How helpful is the Age and Gender detection from the Footfall zone with detecting number of Customers?",
+                "2": "How helpful is the queue detection feature in managing customer flow and reducing wait times in your store at Dwell Zone?",
+                "3": "How easy is it to create and manage marketing campaigns within the software?",
+                "4": "How would you rate the user management features in terms of ease of assigning roles, permissions, and managing access to sensitive information?",
+                "5": "Do the reports provided by the software offer meaningful insights that help improve your retail operations?"
+            },
+            "type": 1
+        }
 		
 	othewise
 		{'type':0, 'data':{}, 'question_data':{}}

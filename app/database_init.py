@@ -272,12 +272,15 @@ class FeedbackQuestions(Base):
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
     question = Column(String)
+    store_id = Column(Integer, ForeignKey('stores.id'))
 
 class Feedbacks(Base):
     __tablename__ = 'feedbacks'
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
+    store_id = Column(Integer, ForeignKey('stores.id'))
     username = Column(String)
+    user_id = Column(Integer, ForeignKey('user.user_id'))
     question_ids = Column(ARRAY(Integer))
     ratings = Column(ARRAY(Integer))
     feedbacks = Column(ARRAY(String))
