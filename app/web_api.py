@@ -12,6 +12,7 @@ import base64
 import datetime
 import cv2
 from flask_sock import Sock
+import time
 
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -2045,12 +2046,56 @@ def get_feature_category(credentials):
 
 @sock.route('/alerts_ws')
 def alerts_ws(ws):
+    print('alert_ws', ws)
+    store_id = int(request.args.get('store_id'))
+    print('store_id', store_id)
+    last_checked_log_id = 0
     while True:
-        data = db.alerts()
-        if data:
-            ws.send(jsonify({'data': data, 'type':1}))
+        time.sleep(2)
+        try:
+            #data1 = ws.receive()
+            #print('data1', data1, type(data1))# receiving in str format
+            data, last_checked_log_id = db.alerts(last_checked_log_id, store_id)
+            print('data', data, last_checked_log_id)
+            if data:
+                ws.send(data)
+            else:
+                ws.send(data)
+        except Exception as e:
+            print('error ws', e)
+            ws.close()
+
+@sock.route('/alerts_ws1')
+@token_required
+def alerts_ws1(credentials, ws):
+    store_id = int(request.args.get('store_id'))
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
         else:
-            ws.send(jsonify({'data': data, 'type':0, 'msg':'No Alert is found'}))
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Notification'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    #print('store_id', store_id)
+    last_checked_log_id = 0
+    while True:
+        time.sleep(2)
+        try:
+            data, last_checked_log_id = db.alerts(last_checked_log_id, store_id)
+            #print('data', data, last_checked_log_id)
+            ws.send(data)
+            
+        except Exception as e:
+            print('error ws', e)
+            ws.close()
 
 @app.route('/get_feedback_qestions', methods=['GET'])
 @token_required

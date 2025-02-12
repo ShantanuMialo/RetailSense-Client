@@ -2319,3 +2319,16 @@ http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02
 	othewise
 		{'type':0, 'data':{}, 'question_data':{}}
 
+ws://106.51.37.159:9990/alerts_ws1?store_id=1 - WebSockets
+input -
+	header - x-access-token 
+	query parameter - store_id - required
+	
+output -
+	if success
+		json format - list of alerts
+		[{'log_id': 7624, 'title': 'The Wait time of Queue has exceeded more than 806.666082 minutes', 'data': 'The Queue started from 2025-02-12 16:20:26.377108 to 2025-02-12 16:33:53.043190'}]
+
+	otherwise
+		[] #empty list
+

@@ -2854,31 +2854,48 @@ class Database:
             session.close()
             return data
 
-    def alerts(self):
+    def alerts(self, last_checked_log_id, store_id):
         try:
+            print('dbc', last_checked_log_id, store_id)
             session = self.Session()
             #dwell logs
             dwell_logs = []
-            resuts = session.query(DwellZoneLogs, Zone, ZoneCategory)\
-                .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
-                .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
-                .order_by(DwellZoneLogs.log_id.desc()).limit(10)
-            
-            for result in resuts:
-                dwell_logs.append(
-                    {
-                        'log_id': result.DwellZoneLogs.log_id,
-                        'title' : f'The Wait time of Queue has exceeded more than {result.DwellZoneLogs.duration} minutes',
-                        'data': f'The Queue started from {result.DwellZoneLogs.start_times} to {result.DwellZoneLogs.end_times}'
-                     }
-                )
+            timestamp_checked = datetime.datetime.now()
+            if last_checked_log_id:
+                results = session.query(DwellZoneLogs, Zone, ZoneCategory)\
+                    .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                    .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                    .filter(DwellZoneLogs.log_id>last_checked_log_id)\
+                    .filter(Zone.store_id==store_id)\
+                    .order_by(DwellZoneLogs.log_id.desc()).all()
+
+                for result in results:
+                    if result.DwellZoneLogs.log_id > last_checked_log_id:
+                        last_checked_log_id = result.DwellZoneLogs.log_id
+
+                    dwell_logs.append(
+                        {
+                            'log_id': result.DwellZoneLogs.log_id,
+                            'title' : f'The Wait time of Queue has exceeded more than {result.DwellZoneLogs.duration} minutes',
+                            'data': f'The Queue started from {result.DwellZoneLogs.start_times} to {result.DwellZoneLogs.end_times}'
+                         }
+                    )
+
+            else:
+                result = session.query(DwellZoneLogs, Zone, ZoneCategory)\
+                    .join(Zone, Zone.zone_id==DwellZoneLogs.zone_id)\
+                    .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                    .filter(Zone.store_id==store_id)\
+                    .order_by(DwellZoneLogs.log_id.desc()).first()
+
+                last_checked_log_id = result.DwellZoneLogs.log_id
 
         except Exception as e:
             logger.exception(f'alerts error - {e}')
 
         finally:
             session.close()
-            return dwell_logs
+            return dwell_logs, last_checked_log_id
 
     def get_usecase(self):
         data = {}
