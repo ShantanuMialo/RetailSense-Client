@@ -91,7 +91,8 @@ def dwell_zone_log_sync():
                                           value['end_times'],
                                           value['duration'],
                                           value['person_type'],
-                                          value['timestamp'],)
+                                          value['timestamp'],
+                                          value['image'])
 
                 if log_id > 0:
                     added_keys.append(key)
