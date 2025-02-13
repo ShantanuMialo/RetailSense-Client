@@ -2293,6 +2293,54 @@ def get_all_feedbacks(credentials):
     data = db.get_all_feedbacks(store_id, from_date, to_date)
     return jsonify(data)
 
+@app.route('/create_new_zone', methods=['POST'])
+@token_required
+def create_new_zone(credentials):
+    try:
+        data = request.get_json()
+        """ Input structure -
+        {
+            "zone_name": "",
+            "zone_category_id": 1,
+            "store_id": 1,
+            "features_ids": "1,3",
+            "camera_data": [
+                {"camera_id":1, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
+                {"camera_id":2, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
+            ]
+        }
+        features_ids - are the comma seperated values of feature ids
+        """
+        zone_name = data['zone_name']
+        zone_category_id = data['zone_category_id']
+        store_id = data['store_id']
+        features_ids = data['features_ids']
+        camera_data = data['camera_data']
+        
+        camera_ids = []
+        for camera_datum in camera_data:
+            camera_ids.append(camera_datum['camera_id'])
+
+        if not db.check_cameras_with_store(store_id, camera_ids):
+            return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
+
+        user_id = credentials['user_id']
+
+        user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+
+        if not user_store_permission[store_id]['write']:
+            return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
+
+        zone_ids = db.create_new_zone(zone_name, zone_category_id, features_ids, camera_data, store_id, user_id)
+        if len(zone_ids) == len(camera_data):
+            return jsonify({'type':1, 'zone_ids': zone_ids, 'msg': 'Zone Created Successfully'})
+        else:
+            return jsonify({'type':0, 'zone_ids': zone_ids, 'msg': 'Zone is not Created'})
+
+    except Exception as e:
+        logger.exception(f'error in create_new_zone - {e}')
+        return jsonify({'type':0, 'msg': 'Zone is not Created'})
+
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
 insert into role(role_name) values('mialo_admin');

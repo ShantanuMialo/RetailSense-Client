@@ -2222,6 +2222,26 @@ class Database:
         finally:
             return flag
 
+    def check_cameras_with_store(self, store_id:int, camera_ids:list):
+        try:
+            session = self.Session()
+            flag = True
+
+            results = session.query(Camera.camera_id).filter(Camera.store_id==store_id).all()
+            results = [x[0] for x in results]
+
+            for camera_id in camera_ids:
+                if camera_id not in results:
+                    flag = False
+                    break
+
+        except Exception as e:
+            flag = False
+            logger.exception(f'error in check_cameras_with_store - {e}')
+
+        finally:
+            return flag
+
     def add_campaign(self, user_id, store_ids, campaign_name, campaign_type, campaign_budget, start_date, end_date, campaign_description):
         try:
             session = self.Session()
@@ -3140,4 +3160,35 @@ class Database:
             session.close()
             return data
 
+    def create_new_zone(self, zone_name, zone_category_id, features_ids, camera_data, store_id, user_id):
+        zone_ids = []
+        try:
+            session = self.Session()
 
+            for camera_datum in camera_data:
+                roi=str([int(camera_datum['zone_coordinates']['x1']), 
+                         int(camera_datum['zone_coordinates']['y1']),
+                         int(camera_datum['zone_coordinates']['x2']),
+                         int(camera_datum['zone_coordinates']['y2'])
+                         ])
+                
+                zone = Zone(zone_name=zone_name,
+                            zone_category_id=zone_category_id,
+                            features_ids=features_ids,
+                            store_id=store_id,
+                            camera_id=camera_datum['camera_id'],
+                            is_updated=True,
+                            created_by=user_id,
+                            roi=roi
+                    )
+                session.add(zone)
+                session.commit()
+                zone_ids.append(zone.zone_id)
+
+        except Exception as e:
+            logger.exception(f'error in create_new_zone - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return zone_ids

@@ -2332,3 +2332,37 @@ output -
 	otherwise
 		[] #empty list
 
+http://106.51.37.159:9990/create_new_zone - POST method
+input -
+        header - x-access-token
+	json format - 
+	
+	{
+            "zone_name": "footfall_all",
+            "zone_category_id": 1,
+            "store_id": 1,
+            "features_ids": "4,28",
+            "camera_data": [
+                {"camera_id":1, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
+                {"camera_id":2, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}}
+            ]
+        }
+	
+	features_ids - are the comma seperated values of feature ids
+
+output -
+	if success
+        {
+            "msg": "Zone Created Successfully",
+            "type": 1,
+            "zone_ids": [
+                7,
+                8
+            ]
+        }
+
+	otherwise
+	{'type':0, 'zone_ids': [1], 'msg': 'Zone is not Created'}
+	or
+	{'type':0, 'msg': 'Zone is not Created'}
+
