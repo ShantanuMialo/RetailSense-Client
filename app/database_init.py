@@ -82,6 +82,7 @@ class Zone(Base):
     last_updated_datetime = Column(DateTime)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
+    reference_id = Column(String) # used to find the same type of zones which are created together for different camera_ids
 
     
 class DwellZoneLogs(Base):

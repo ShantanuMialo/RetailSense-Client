@@ -1,3 +1,4 @@
+import time
 import logging
 import numpy as np
 import os
@@ -2700,9 +2701,7 @@ class Database:
 
             feature = session.query(Features).get(feature_id)
             if feature:
-                print('?', type(feature.store_id), type(store_id))
                 if feature.store_id != store_id:
-                    print('??', 'a')
                     msg = 'Feature is not belongs to the Store'
 
                 else:
@@ -3164,6 +3163,7 @@ class Database:
         zone_ids = []
         try:
             session = self.Session()
+            reference_id = str(time.time())
 
             for camera_datum in camera_data:
                 roi=str([int(camera_datum['zone_coordinates']['x1']), 
@@ -3179,7 +3179,7 @@ class Database:
                             camera_id=camera_datum['camera_id'],
                             is_updated=True,
                             created_by=user_id,
-                            roi=roi
+                            roi=roi,reference_id=reference_id,
                     )
                 session.add(zone)
                 session.commit()
@@ -3192,3 +3192,127 @@ class Database:
         finally:
             session.close()
             return zone_ids
+
+    def get_zones_1(self, store_id, zone_category_id=0):
+        try:
+            data = {}
+            session = self.Session()
+
+            results = session.query(Zone, Camera, ZoneCategory)\
+                .join(Camera, Zone.camera_id==Camera.camera_id)\
+                .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                .filter(Zone.store_id==store_id)\
+                .filter(Zone.delete_status==False)
+            
+            if zone_category_id:
+                results = results.filter(Zone.zone_category_id==zone_category_id)
+            
+            results = results.all()
+
+            for result in results:
+                if result.Zone.reference_id not in data:
+
+                    features_ids = result.Zone.features_ids
+                    features_names = []
+
+                    if features_ids:
+                        features_ids = features_ids.split(',')
+
+                        for features_id in features_ids:
+                            feature = session.query(Features).get(int(features_id))
+                            if feature:
+                                features_names.append(feature.feature_name)
+                            else:
+                                features_names.append('')
+                    else:
+                        features_ids = []
+
+                    data[result.Zone.reference_id] = {
+                            "zone_name":result.Zone.zone_name,
+                            "features_ids":features_ids,
+                            "features_names":features_names,
+                            "zone_category_id": result.Zone.zone_category_id,
+                            "zone_category_name": result.ZoneCategory.zone_name,
+
+                            "camera_data":[]
+
+                    }
+
+
+                x1, y1, x2, y2 = eval(result.Zone.roi)
+                data[result.Zone.reference_id]["camera_data"].append(
+                        {"zone_id":result.Zone.zone_id, "camera_id":result.Zone.camera_id, "camera_name":result.Camera.camera_name, "zone_coordinates": {"x1":x1, "y1":y1, "x2":x2, "y2":y2}}
+                )
+                
+
+        except Exception as e:
+            logger.exception(f'error in get_zones_1 - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return data
+
+    def check_feature_mapped_with_zone(self, feature_id, store_id):
+        try:
+            is_mapped = False
+            session = self.Session()
+            zone_results = session.query(Zone).all()
+            #.filter(Zone.store_id==store_id)
+            
+            for zone_result in zone_results:
+                features_ids = zone_result.features_ids
+
+                if features_ids:
+                    features_ids = features_ids.split(',')
+
+                    if str(feature_id) in features_ids:
+                        is_mapped = True
+                        break
+
+        except Exception as e:
+            logger.exception(f'error in check_feature_mapped_with_zone - {e}')
+        
+        finally:
+            session.close()
+            return is_mapped
+
+    def edit_zone(self, reference_id, zone_name, zone_category_id, features_ids, camera_data, store_id, user_id):
+        try:
+            zone_ids = []
+            session = self.Session()
+            for camera_datum in camera_data:
+
+                zone_result = session.query(Zone)\
+                                .filter(Zone.reference_id==reference_id)\
+                                .filter(Zone.store_id==store_id)\
+                                .filter(Zone.camera_id==camera_datum['camera_id'])\
+                                .filter(Zone.zone_id==camera_datum['zone_id'])\
+                                .first()
+
+                if zone_result:
+                    roi=str([camera_datum['zone_coordinates']['x1'],
+                         camera_datum['zone_coordinates']['y1'],
+                         camera_datum['zone_coordinates']['x2'],
+                         camera_datum['zone_coordinates']['y2']
+                         ])
+
+                    zone_result.zone_name = zone_name
+                    zone_result.zone_category_id = zone_category_id
+                    zone_result.features_ids = features_ids
+                    zone_result.roi = roi
+                    zone_result.is_updated = True
+                    zone_result.updated_by = user_id
+                    zone_result.last_updated_datetime = datetime.datetime.now()
+
+                    session.commit()
+                    zone_ids.append(camera_datum['zone_id'])
+                
+        except Exception as e:
+            logger.exception(f'error in edit_zone - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            return zone_ids
+

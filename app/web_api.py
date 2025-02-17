@@ -13,6 +13,10 @@ import datetime
 import cv2
 from flask_sock import Sock
 import time
+from storage import Storage
+storage = Storage()
+
+image_util = storage.storage_class()
 
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -893,7 +897,8 @@ def get_live_snapshot(credentials):
             return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
 
         camera_data = db.get_camera_by_id(store_id, camera_id)
-
+        logger.info(f'camera_data - {camera_data}')
+        
         cap = cv2.VideoCapture(camera_data['rtsp_link'])
         if not cap.isOpened():
             response = jsonify({'type':0, 'image_path':None, 'msg':'Camera is not accessible'})
@@ -909,11 +914,14 @@ def get_live_snapshot(credentials):
             #print(write_flag, 'write_flag')
             if write_flag:
                 #response = jsonify({'type':1, 'image_path':os.path.join('data/live_snapshot/', str(camera_id)+'.jpg')})
-                return send_from_directory('data/live_snapshot/', str(camera_id)+'.jpg')
+                #return send_from_directory('data/live_snapshot/', str(camera_id)+'.jpg')
+                image_path = image_util.get_live_snapshot(str(camera_id)+'.jpg')
+                return jsonify({'type':1, 'image_path':image_path, })
             else:
                 return jsonify({'type':0, 'image_path':None, 'msg':'Frames saving error'})
 
     except Exception as e:
+        logger.exception(f'error in get_live_snapshot - {e}')
         return jsonify({'type':0, 'image_path':None, 'msg':'Error'})
 
 @app.route('/get_zone_category', methods=['GET'])
@@ -1865,6 +1873,9 @@ def delete_feature(credentials):
         if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
+    if db.check_feature_mapped_with_zone(feature_id, store_id):
+        return jsonify({'type':0, 'msg':'Feature cant be deleted'})
+
     flag, msg = db.delete_feature(credentials['user_id'], store_id, feature_id)
     if flag:
         return jsonify({'type':1, 'msg':'Feature is Deleted'})
@@ -2340,6 +2351,80 @@ def create_new_zone(credentials):
     except Exception as e:
         logger.exception(f'error in create_new_zone - {e}')
         return jsonify({'type':0, 'msg': 'Zone is not Created'})
+
+@app.route('/get_zones_1', methods=['GET'])
+@token_required
+def get_zones_1(credentials):
+    store_id = int(request.args.get('store_id'))
+    zone_category_id = int(request.args.get('zone_category_id', 0))
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    data = db.get_zones_1(store_id, zone_category_id)
+
+    if len(data):
+        return jsonify({'type':1, 'data': data})
+    else:
+        return jsonify({'type':0, 'data': data, 'msg': 'Zone is not fetched'})
+
+@app.route('/edit_zone', methods=['POST'])
+@token_required
+def edit_zone(credentials):
+    try:
+        data = request.get_json()
+        """ Input structure -
+        {
+            "reference_id": "",
+            "zone_name": "",
+            "zone_category_id": 1,
+            "store_id": 1,
+            "features_ids": "1,3",
+            "camera_data": [
+                {"zone_id":1, "camera_id":1, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
+                {"zone_id":2, "camera_id":2, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
+            ]
+        }
+        features_ids - are the comma seperated values of feature ids
+        """
+        reference_id = data['reference_id']
+        zone_name = data['zone_name']
+        zone_category_id = data['zone_category_id']
+        store_id = data['store_id']
+        features_ids = data['features_ids']
+        camera_data = data['camera_data']
+
+        camera_ids = []
+        for camera_datum in camera_data:
+            camera_ids.append(camera_datum['camera_id'])
+
+        if not db.check_cameras_with_store(store_id, camera_ids):
+            return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
+
+        user_id = credentials['user_id']
+
+        user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+
+        if not user_store_permission[store_id]['write']:
+            return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
+
+        zone_ids = db.edit_zone(reference_id, zone_name, zone_category_id, features_ids, camera_data, store_id, user_id)
+        if len(zone_ids) == len(camera_data):
+            return jsonify({'type':1, 'zone_ids': zone_ids, 'msg': 'Zone Updated Successfully'})
+        else:
+            return jsonify({'type':0, 'zone_ids': zone_ids, 'msg': 'Zone is not Updated'})
+
+    except Exception as e:
+        logger.exception(f'error in edit_zone - {e}')
+        return jsonify({'type':0, 'msg': 'Zone is not Updated'})
+
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);

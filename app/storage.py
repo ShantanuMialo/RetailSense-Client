@@ -91,6 +91,7 @@ class Local():
 
     def __init__(self):
         self.img_path = "/img/data/img/"
+        self.live_img_path = "/img/data/live_snapshot/"
 
     def get_image_url(self, image_name, thumbnail = True, plate=False):
         response = ''
@@ -103,6 +104,16 @@ class Local():
             response = self.img_path+image_name
 
         return response
+    
+    def get_live_snapshot(self, image_name):
+        response = ''
+        if not image_name:
+            return response
+        
+        response = self.live_img_path+image_name
+
+        return response
+
 
 class Storage():
 

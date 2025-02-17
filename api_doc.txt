@@ -378,7 +378,7 @@ http://127.0.0.1:9990/get_live_snapshot?store_id=1&camera_id=2
     header - x-access-token
     output - 
     if success
-        image will be shared
+        {"image_path": "/img/data/live_snapshot/1.jpg", "type": 1}
 
     othewise
         {'type':0, 'image_path':None, 'msg':'Error'}
@@ -2365,4 +2365,164 @@ output -
 	{'type':0, 'zone_ids': [1], 'msg': 'Zone is not Created'}
 	or
 	{'type':0, 'msg': 'Zone is not Created'}
+
+http://106.51.37.159:9990/get_zones_1?store_id=1&zone_category_id=1 GET method
+input -
+        header - x-access-token
+	query parameter - store_id - required
+			- zone_category_id - optional
+
+output -
+	if success
+        {
+            "data": {
+                "1739800954.413641": {
+                    "camera_data": [
+                        {
+                            "camera_id": 1,
+                            "camera_name": "mialo",
+                            "zone_coordinates": {
+                                "x1": 0,
+                                "x2": 1080,
+                                "y1": 0,
+                                "y2": 1920
+                            },
+                            "zone_id": 1
+                        },
+                        {
+                            "camera_id": 2,
+                            "camera_name": "reception",
+                            "zone_coordinates": {
+                                "x1": 0,
+                                "x2": 1080,
+                                "y1": 0,
+                                "y2": 1920
+                            },
+                            "zone_id": 3
+                        }
+                    ],
+                    "features_ids": [
+                        "4"
+                    ],
+                    "features_names": [
+                        "count_feature"
+                    ],
+                    "zone_category_id": 2,
+                    "zone_category_name": "dwell_zone",
+                    "zone_name": "Zone 2"
+                },
+                "1739800954.413642": {
+                    "camera_data": [
+                        {
+                            "camera_id": 1,
+                            "camera_name": "mialo",
+                            "zone_coordinates": {
+                                "x1": 0,
+                                "x2": 700,
+                                "y1": 0,
+                                "y2": 1080
+                            },
+                            "zone_id": 4
+                        },
+                        {
+                            "camera_id": 2,
+                            "camera_name": "reception",
+                            "zone_coordinates": {
+                                "x1": 0,
+                                "x2": 1080,
+                                "y1": 0,
+                                "y2": 1920
+                            },
+                            "zone_id": 2
+                        }
+                    ],
+                    "features_ids": [
+                        "26"
+                    ],
+                    "features_names": [
+                        "Fire smoke Detection"
+                    ],
+                    "zone_category_id": 1,
+                    "zone_category_name": "footfall_zone",
+                    "zone_name": "Zone 1"
+                },
+                "1739810573.108663": {
+                    "camera_data": [
+                        {
+                            "camera_id": 1,
+                            "camera_name": "mialo",
+                            "zone_coordinates": {
+                                "x1": 1,
+                                "x2": 1,
+                                "y1": 1,
+                                "y2": 1
+                            },
+                            "zone_id": 25
+                        },
+                        {
+                            "camera_id": 2,
+                            "camera_name": "reception",
+                            "zone_coordinates": {
+                                "x1": 1,
+                                "x2": 1,
+                                "y1": 1,
+                                "y2": 1
+                            },
+                            "zone_id": 26
+                        }
+                    ],
+                    "features_ids": [
+                        "4",
+                        "28"
+                    ],
+                    "features_names": [
+                        "count_feature",
+                        "Age and gender"
+                    ],
+                    "zone_category_id": 1,
+                    "zone_category_name": "footfall_zone",
+                    "zone_name": "footfall_all"
+                }
+            },
+            "type": 1
+        }
+
+
+	otherwise
+		{'type':0, 'data': {}, 'msg': 'Zone is not fetched'}
+
+http://106.51.37.159:9990/edit_zone POST method
+input -
+        header - x-access-token
+        json format -
+
+        {
+            "reference_id": "",
+            "zone_name": "footfall_all",
+            "zone_category_id": 1,
+            "store_id": 1,
+            "features_ids": "4,28",
+            "camera_data": [
+                {"zone_id":25, "camera_id":1, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
+                {"zone_id":26, "camera_id":2, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}}
+            ]
+        }
+
+        features_ids - are the comma seperated values of feature ids
+
+output -
+        if success
+        {
+            "msg": "Zone Updated Successfully",
+            "type": 1,
+            "zone_ids": [
+                25,
+                26
+            ]
+        }
+
+        otherwise
+        {'type':0, 'zone_ids': [1], 'msg': 'Zone is not Updated'}
+        or
+        {'type':0, 'msg': 'Zone is not Updated'}
 
