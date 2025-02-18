@@ -2430,10 +2430,7 @@ def edit_zone(credentials):
 
 
         zone_ids = db.edit_zone(reference_id, zone_name, zone_category_id, features_ids, camera_data, store_id, credentials['user_id'])
-        if len(zone_ids) == len(camera_data):
-            return jsonify({'type':1, 'zone_ids': zone_ids, 'msg': 'Zone Updated Successfully'})
-        else:
-            return jsonify({'type':0, 'zone_ids': zone_ids, 'msg': 'Zone is not Updated'})
+        return jsonify({'type':1, 'zone_ids': zone_ids, 'msg': 'Zone Updated Successfully'})
 
     except Exception as e:
         logger.exception(f'error in edit_zone - {e}')
