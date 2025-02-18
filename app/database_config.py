@@ -3316,3 +3316,34 @@ class Database:
             session.close()
             return zone_ids
 
+    def delete_zone_1(self, user_id, store_id, reference_id):
+        try:
+            zone_ids = []
+            count = 0
+            session = self.Session()
+
+            results = session.query(Zone)\
+                .filter(Zone.reference_id==reference_id)\
+                .filter(Zone.store_id==store_id)\
+                .all()
+            count = len(results)
+
+            for result in results:
+                result.delete_status = True
+                result.is_updated = True
+                result.updated_by = user_id
+                result.last_updated_datetime = datetime.datetime.now()
+                session.commit()
+                zone_ids.append(result.zone_id)
+
+        except Exception as e:
+            logger.exception(f'error in delete_zone_1 - {e}')
+            session.rollback()
+
+        finally:
+            session.close()
+            if count != len(zone_ids):
+                return False, zone_ids
+            else:
+                return True, zone_ids
+

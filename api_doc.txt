@@ -2526,3 +2526,24 @@ output -
         or
         {'type':0, 'msg': 'Zone is not Updated'}
 
+http://106.51.37.159:9990/delete_zone_1?store_id=1&reference_id=1739810573.108663 DELETE method
+input -
+        header - x-access-token
+	query parameter - store_id - reference_id - required
+
+output -
+        if success
+        {
+            "msg": "Zone Deleted Successfully",
+            "type": 1,
+            "zone_ids": [
+                25,
+                26
+            ]
+        }
+	
+	otherwise
+        {'type':0, 'zone_ids': [1], 'msg': 'Zone is not Deleted'}
+        or
+        {'type':0, 'msg': 'Zone is not Deleted'}
+

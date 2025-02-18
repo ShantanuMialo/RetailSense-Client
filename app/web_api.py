@@ -2368,6 +2368,10 @@ def get_zones_1(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+
     data = db.get_zones_1(store_id, zone_category_id)
 
     if len(data):
@@ -2401,6 +2405,22 @@ def edit_zone(credentials):
         features_ids = data['features_ids']
         camera_data = data['camera_data']
 
+        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+                elif not user_store_permission[store_id]['write']:
+                    return jsonify({'type':0, 'msg':'User doesnot have write Permission to the Store'})
+
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
         camera_ids = []
         for camera_datum in camera_data:
             camera_ids.append(camera_datum['camera_id'])
@@ -2408,14 +2428,8 @@ def edit_zone(credentials):
         if not db.check_cameras_with_store(store_id, camera_ids):
             return jsonify({'type':0, 'msg':'Camera is not belongs to the given Stroe'})
 
-        user_id = credentials['user_id']
 
-        user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
-
-        if not user_store_permission[store_id]['write']:
-            return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
-
-        zone_ids = db.edit_zone(reference_id, zone_name, zone_category_id, features_ids, camera_data, store_id, user_id)
+        zone_ids = db.edit_zone(reference_id, zone_name, zone_category_id, features_ids, camera_data, store_id, credentials['user_id'])
         if len(zone_ids) == len(camera_data):
             return jsonify({'type':1, 'zone_ids': zone_ids, 'msg': 'Zone Updated Successfully'})
         else:
@@ -2425,6 +2439,33 @@ def edit_zone(credentials):
         logger.exception(f'error in edit_zone - {e}')
         return jsonify({'type':0, 'msg': 'Zone is not Updated'})
 
+@app.route('/delete_zone_1', methods=['DELETE'])
+@token_required
+def delete_zone_1(credentials):
+    store_id = int(request.args.get('store_id'))
+    reference_id = request.args.get('reference_id')
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            elif not user_store_permission[store_id]['delete']:
+                return jsonify({'type':0, 'msg':'User doesnot have delete Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    flag, zone_ids = db.delete_zone_1(credentials['user_id'], store_id, reference_id)
+    if flag:
+        return jsonify({'type':1, 'zone_ids': zone_ids, 'msg': 'Zone Deleted Successfully'})
+    else:
+        return jsonify({'type':0, 'zone_ids': zone_ids, 'msg': 'Zone is not Deleted'})
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
