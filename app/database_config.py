@@ -3281,33 +3281,89 @@ class Database:
         try:
             zone_ids = []
             session = self.Session()
-            for camera_datum in camera_data:
+            saved_zone_ids = []
+            zone_id_result = session.query(Zone)\
+                                .filter(Zone.reference_id==reference_id)\
+                                .filter(Zone.store_id==store_id)\
+                                .filter(Zone.delete_status==False)
 
-                zone_result = session.query(Zone)\
+            for zone_id_result_1 in zone_id_result:
+                saved_zone_ids.append(zone_id_result_1.zone_id)
+            
+            #print('saved_zone_ids', saved_zone_ids)
+
+            updating_zone_ids = []#for deleting
+
+            #for updating and adding new zones
+            for camera_datum in camera_data:
+                
+                if 'zone_id' in camera_datum and camera_datum['zone_id'] in saved_zone_ids:
+                    updating_zone_ids.append(camera_datum['zone_id'])
+
+                    zone_result = session.query(Zone)\
                                 .filter(Zone.reference_id==reference_id)\
                                 .filter(Zone.store_id==store_id)\
                                 .filter(Zone.camera_id==camera_datum['camera_id'])\
                                 .filter(Zone.zone_id==camera_datum['zone_id'])\
+                                .filter(Zone.delete_status==False)\
                                 .first()
+                    
+                    #print('zone_result', zone_result)
 
-                if zone_result:
-                    roi=str([camera_datum['zone_coordinates']['x1'],
-                         camera_datum['zone_coordinates']['y1'],
-                         camera_datum['zone_coordinates']['x2'],
-                         camera_datum['zone_coordinates']['y2']
-                         ])
+                    if zone_result:
+                        roi=str([camera_datum['zone_coordinates']['x1'],
+                             camera_datum['zone_coordinates']['y1'],
+                             camera_datum['zone_coordinates']['x2'],
+                             camera_datum['zone_coordinates']['y2']
+                             ])
 
-                    zone_result.zone_name = zone_name
-                    zone_result.zone_category_id = zone_category_id
-                    zone_result.features_ids = features_ids
-                    zone_result.roi = roi
-                    zone_result.is_updated = True
-                    zone_result.updated_by = user_id
-                    zone_result.last_updated_datetime = datetime.datetime.now()
+                        zone_result.zone_name = zone_name
+                        zone_result.zone_category_id = zone_category_id
+                        zone_result.features_ids = features_ids
+                        zone_result.roi = roi
+                        zone_result.is_updated = True
+                        zone_result.updated_by = user_id
+                        zone_result.last_updated_datetime = datetime.datetime.now()
 
+                        session.commit()
+                        zone_ids.append(camera_datum['zone_id'])
+
+                elif 'zone_id' not in camera_datum:
+                    roi=str([int(camera_datum['zone_coordinates']['x1']),
+                             int(camera_datum['zone_coordinates']['y1']),
+                             int(camera_datum['zone_coordinates']['x2']),
+                             int(camera_datum['zone_coordinates']['y2'])
+                             ])
+
+                    zone = Zone(zone_name=zone_name,
+                            zone_category_id=zone_category_id,
+                            features_ids=features_ids,
+                            store_id=store_id,
+                            camera_id=camera_datum['camera_id'],
+                            is_updated=True,
+                            created_by=user_id,
+                            roi=roi,reference_id=reference_id,
+                        )
+                    session.add(zone)
                     session.commit()
-                    zone_ids.append(camera_datum['zone_id'])
-                
+                    zone_ids.append(zone.zone_id)
+
+            #print('updating_zone_ids', updating_zone_ids)
+            for zid in saved_zone_ids:
+                if zid not in updating_zone_ids:
+                    #print('to delete', zid)
+                    delete_zid = session.query(Zone).get(zid)
+                    #print('delete_zid', delete_zid)
+                    if delete_zid:
+                        delete_zid.delete_status = True
+                        delete_zid.is_updated = True
+                        delete_zid.updated_by = user_id
+                        delete_zid.last_updated_datetime = datetime.datetime.now()
+                        session.commit()
+                        zone_ids.append(zid)
+                    #else:
+                    #    print(delete_zid, ' isnotfound')
+
         except Exception as e:
             logger.exception(f'error in edit_zone - {e}')
             session.rollback()

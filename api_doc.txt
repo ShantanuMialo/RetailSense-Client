@@ -2497,18 +2497,23 @@ input -
         json format -
 
         {
-            "reference_id": "",
+            "reference_id": "1234.1234",
             "zone_name": "footfall_all",
             "zone_category_id": 1,
             "store_id": 1,
             "features_ids": "4,28",
             "camera_data": [
                 {"zone_id":25, "camera_id":1, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}},
-                {"zone_id":26, "camera_id":2, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}}
+                {"camera_id":2, "zone_coordinates": {"x1":1, "y1":1, "x2":1, "y2":1}}
             ]
         }
 
         features_ids - are the comma seperated values of feature ids
+	in camera_data - to update/edit the existing zone_id - mention the zone_id=25
+		       - to add new camera in the zone, add the new element in camera_data without zone_id
+		       - to delete existing zone_id, do not mention that camera_data's element
+				for eg, zone_id=26 is saved initially for this reference_id
+				to delete the zone_id=26, do not add that data in the camera_data list
 
 output -
         if success
