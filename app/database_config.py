@@ -1084,6 +1084,65 @@ class Database:
             #current_user_role_id = current_user_role_data.role_id
 
             if organization_id:
+                access_data = session.query(Access, Role, Stores, Organizations)\
+                                                    .join(Role, Role.role_id==Access.role_id)\
+                                                    .join(Stores, Stores.id==Access.store_id)\
+                                                    .join(Organizations, Organizations.id==Access.organization_id)\
+                                                    .filter(Access.organization_id==organization_id)\
+                                                    .all()
+                                                    #.filter(Access.store_id.in_(store_ids))\
+            else:
+                access_data = session.query(Access, Role, Stores, Organizations)\
+                                                    .join(Role, Role.role_id==Access.role_id)\
+                                                    .join(Stores, Stores.id==Access.store_id)\
+                                                    .join(Organizations, Organizations.id==Access.organization_id)\
+                                                    .filter(Access.organization_id!=None)\
+                                                    .all()
+
+            #print(access_data)
+            for access_datum in access_data:
+                role_id = access_datum.Access.role_id
+                role_name = access_datum.Role.role_name
+                if role_name not in output:
+                    output[role_name] = {'organization_id':access_datum.Access.organization_id, 'store_data':{},
+                            'role_id': role_id, 'organization_name':access_datum.Organizations.name
+                    }
+
+                store_id = access_datum.Access.store_id
+                store_name = access_datum.Stores.name
+                if store_name not in output[role_name]['store_data']:
+                    output[role_name]['store_data'][store_name] = {'store_id':store_id}
+
+                #output[role_name]['role_id'] = role_id
+                output[role_name]['store_data'][store_name]['access_level_ids'] = access_datum.Access.access_level
+                output[role_name]['store_data'][store_name]['permission'] = {'read':False, 'write':False, 'delete':False}
+
+                for permission in access_datum.Access.permission:
+                    if permission == 0:
+                        output[role_name]['store_data'][store_name]['permission'] = {'read':True, 'write':True, 'delete':True}
+                    elif permission == 1:
+                        output[role_name]['store_data'][store_name]['permission']['read'] = True
+                    elif permission == 2:
+                        output[role_name]['store_data'][store_name]['permission']['write'] = True
+                    elif permission == 3:
+                        output[role_name]['store_data'][store_name]['permission']['delete'] = True
+
+
+        except Exception as e:
+            logger.exception(f'Error in get_roles_list - {e}')
+
+        finally:
+            session.close()
+            return output
+
+    def get_roles_list_1(self, user_id, organization_id, store_ids):
+        session = self.Session()
+        output = {}
+        try:
+            #current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            #current_user_role_id = current_user_role_data.role_id
+
+            if organization_id:
                 access_data = session.query(Access, Role, Stores)\
                                                     .join(Role, Role.role_id==Access.role_id)\
                                                     .join(Stores, Stores.id==Access.store_id)\
@@ -1132,7 +1191,6 @@ class Database:
         finally:
             session.close()
             return output
-
 
     def get_roles_list_prev(self, user_id, organization_id, store_ids):
         session = self.Session()

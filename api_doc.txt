@@ -2048,7 +2048,9 @@ output -
                         }
 
 http://106.51.37.159:9990/get_feedback_qestions&store_id=1 - GET method
-input - query parameter - store_id - required
+input - 
+	header - x-access-token
+	query parameter - store_id - required
 
 output -
         if success
@@ -2073,7 +2075,10 @@ output -
                         }
 
 http://106.51.37.159:9990/add_feedback - POST method
-input - json format
+input - 
+        header - x-access-token
+	json format
+
         {
 	    "store_id": 1,   
 	    "username": "test",
@@ -2106,6 +2111,8 @@ http://106.51.37.159:9990/get_feedback_cards?from_date=2025-02-07&to_date=2025-0
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
 				- store_id required
+        header - x-access-token
+
     output -
     if success
 		{
@@ -2129,6 +2136,8 @@ http://106.51.37.159:9990/get_feedback_charts?from_date=2025-02-07&to_date=2025-
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
 				- store_id required
+        header - x-access-token
+
     output -
     if success
 		{
@@ -2216,6 +2225,8 @@ http://106.51.37.159:9990/get_feedback_graphs?from_date=2025-02-07&to_date=2025-
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
 				- store_id required
+        header - x-access-token
+
     output -
     if success
 		{
@@ -2266,6 +2277,7 @@ http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
 				- store_id required
+        header - x-access-token
 
     output -
     if success
@@ -2551,4 +2563,59 @@ output -
         {'type':0, 'zone_ids': [1], 'msg': 'Zone is not Deleted'}
         or
         {'type':0, 'msg': 'Zone is not Deleted'}
+
+http://106.51.37.159:9990/get_feedback_questions_app?store_id=1
+input - query parameter - store_id - reference_id - required
+
+output - 
+	if success
+                {
+                "data": [
+                        {
+                        "id": 2,
+                        "question": "How helpful is the queue detection feature in managing customer flow and reducing wait times in your store at Dwell Zone?"
+                        },
+                        {
+                        "id": 1,
+                        "question": "How helpful is the Age and Gender detection from the Footfall zone with detecting number of Customers?"
+                        }
+                ],
+                "type": 1
+                }
+
+         otherwise
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
+
+http://106.51.37.159:9990/add_feedback_app - POST method
+input -
+        json format
+
+        {
+            "store_id": 1,
+            "username": "test",
+            "feedback_data":[
+                    {"id": 1, "rating": 3, "feedback": "the footfall is very usefull"},
+                    {"id": 2, "rating": 5, "feedback": "dwell zone is good, need to view images"},
+                    {"id": , "rating": , "feedback": ""}
+            ]
+        }
+
+        rating and feedback is optional
+        length of feedback_data is optional
+
+output -
+        if success
+        {
+            "msg": "Feedback is Submitted",
+            "type": 1
+        }
+
+         otherwise
+                        {
+                                "type": 0,
+                                "msg": ""
+                        }
 

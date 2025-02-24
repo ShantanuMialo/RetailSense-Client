@@ -2129,6 +2129,15 @@ def get_feedback_qestions(credentials):
     else:
         return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
 
+@app.route('/get_feedback_questions_app', methods=['GET'])
+def get_feedback_questions_app():
+    store_id = int(request.args.get('store_id'))
+    data = db.get_feedback_questions(store_id)
+    if data:
+        return jsonify({'type':1, 'data': data})
+    else:
+        return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
+
 @app.route('/add_feedback', methods=['POST'])
 @token_required
 def add_feedback(credentials):
@@ -2180,6 +2189,50 @@ def add_feedback(credentials):
                 feedbacks.append(None)
 
     feedback_id = db.add_feedback(store_id, credentials['user_id'], username, question_ids, ratings, feedbacks)
+    if feedback_id:
+        return jsonify({'type':1, 'msg': 'Feedback is Submitted'})
+    else:
+        return jsonify({'type':0, 'msg': 'Feedback is not Submitted'})
+
+@app.route('/add_feedback_app', methods=['POST'])
+def add_feedback_app():
+    '''
+    {
+        "store_id": 1,
+        "username": "",
+        "feedback_data":[
+                {"id": 1, "rating": 3, "feedback": "the footfall is very usefull"},
+                {"id": 2, "rating": , "feedback": ""},
+                {"id":  , "rating": , "feedback": ""},
+        ]
+    }
+    '''
+
+    data = request.get_json()
+    username = data['username']
+    feedback_data = data['feedback_data']
+    store_id = data['store_id']
+
+    question_ids = []
+    ratings = []
+    feedbacks = []
+    for feedback_datum in feedback_data:
+        if 'id' not in feedback_datum:
+            continue
+        elif not feedback_datum['id']:
+            continue
+        else:
+            question_ids.append(feedback_datum['id'])
+            if 'rating' in feedback_datum:
+                ratings.append(feedback_datum['rating'])
+            else:
+                ratings.append(None)
+            if 'feedback' in feedback_datum:
+                feedbacks.append(feedback_datum['feedback'])
+            else:
+                feedbacks.append(None)
+
+    feedback_id = db.add_feedback(store_id, None, username, question_ids, ratings, feedbacks)
     if feedback_id:
         return jsonify({'type':1, 'msg': 'Feedback is Submitted'})
     else:
