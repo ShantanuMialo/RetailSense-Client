@@ -2619,3 +2619,78 @@ output -
                                 "msg": ""
                         }
 
+http://106.51.37.159:9990/get_rating_questions?store_id=1 - GET method
+header - x-access-token
+input - query_parameter - store_id required
+
+output -
+        if success
+        {
+            "data": {
+                "id": 1,
+                "questions": {
+                    "1": [
+                        "The staff is not cooperative.",
+                        "The store layout is confusing.",
+                        "Product availability is limited.",
+                        "Prices are too high for the quality.",
+                        "The checkout process is slow and inefficient."
+                    ],
+                    "2": [
+                        "The staff was unhelpful.",
+                        "The environment was uncomfortable.",
+                        "Limited product variety.",
+                        "Pricing didn't match the quality.",
+                        "Checkout process was slow."
+                    ],
+                    "3": [
+                        "It was average.",
+                        "Nothing stood out.",
+                        "Just okay, nothing remarkable.",
+                        "Neither good nor bad.",
+                        "Indifferent experience."
+                    ],
+                    "4": [
+                        "Helpful staff.",
+                        "Good product variety.",
+                        "Reasonable prices.",
+                        "Comfortable environment.",
+                        "Efficient checkout process."
+                    ],
+                    "5": [
+                        "Excellent customer service.",
+                        "Wide variety of products.",
+                        "Great value for the price.",
+                        "Clean and organized store.",
+                        "Fast and smooth checkout."
+                    ]
+                },
+                "store_id": 1
+            },
+            "type": 1
+        }
+
+	otherwise
+		{"data":{}, "type":0, "msg":""}
+
+http://106.51.37.159:9990/add_rating_answers - POST method
+header - x-access-token
+input - JSON
+    {
+        "store_id": 1,
+        "answers": {
+            "5": [
+                "Wide variety of products."
+            ]
+        }
+    }
+
+output - 
+	if success
+	{
+		"answer_id": 1,
+        	"type": 1
+    	}
+
+	otherwise
+	{'type':0, 'msg': 'Adding Feedbacks is not success'}

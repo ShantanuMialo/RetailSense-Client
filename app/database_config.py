@@ -3461,3 +3461,38 @@ class Database:
             else:
                 return True, zone_ids
 
+    def get_rating_questions(self, store_id):
+        try:
+            data = {}
+            session = self.Session()
+            result = session.query(RatingQuestions).filter(RatingQuestions.store_id==store_id).first()
+            if result:
+                data = result.__dict__
+                if '_sa_instance_state' in data:
+                    del data['_sa_instance_state']
+
+        except Exception as e:
+            logger.exception(f'error in get_rating_questions - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def add_rating_answers(self, store_id, user_id, answers):
+        try:
+            answer_id = None
+            session = self.Session()
+            rating_answer = RatingAnswers(store_id=store_id, user_id=user_id, answers=answers)
+
+            session.add(rating_answer)
+            session.commit()
+            answer_id = rating_answer.id
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'error in get_rating_quesetions - {e}')
+
+        finally:
+            session.close()
+            return answer_id
+

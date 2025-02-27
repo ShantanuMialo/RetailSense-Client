@@ -2517,6 +2517,61 @@ def delete_zone_1(credentials):
     else:
         return jsonify({'type':0, 'zone_ids': zone_ids, 'msg': 'Zone is not Deleted'})
 
+@app.route('/get_rating_questions', methods=['GET'])
+@token_required
+def get_rating_questions(credentials):
+    store_id = int(request.args.get('store_id'))
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    data = db.get_rating_questions(store_id)
+    if data:
+        return jsonify({'type':1, 'data': data})
+    else:
+        return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
+
+@app.route('/add_rating_answers', methods=['POST'])
+@token_required
+def add_rating_answers(credentials):
+    data = request.get_json()
+    '''
+    {
+        "store_id": 1,
+        "answers": {
+            "5": [
+                "Wide variety of products.",
+            ]
+        }
+    }
+    '''
+
+    store_id = data['store_id']
+    answers = data['answers']
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    answer_id = db.add_rating_answers(store_id, credentials['user_id'], answers)
+    if answer_id:
+        return jsonify({'type':1, 'answer_id': answer_id})
+    else:
+        return jsonify({'type':0, 'msg': 'Adding Feedbacks is not success'})
+
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
 insert into role(role_name) values('mialo_admin');

@@ -3,7 +3,7 @@ import os
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time
 from sqlalchemy import create_engine
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 import datetime
 
 Base = declarative_base()
@@ -285,6 +285,25 @@ class Feedbacks(Base):
     question_ids = Column(ARRAY(Integer))
     ratings = Column(ARRAY(Integer))
     feedbacks = Column(ARRAY(String))
+    timestamp = Column(DateTime, default=datetime.datetime.now())
+
+class RatingQuestions(Base):
+    __tablename__ = 'rating_questions'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    store_id = Column(Integer, ForeignKey('stores.id'))
+    questions = Column(JSONB)
+    #rating_questions = {rating_id:List[Questions]}
+    #rating_id = Column(Integer) # rating_id is 1 to 5, where 1 is poor rating, 5 is good rating
+
+class RatingAnswers(Base):
+    __tablename__ = 'rating_answers'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    store_id = Column(Integer, ForeignKey('stores.id'))
+    user_id = Column(Integer, ForeignKey('user.user_id'))
+    answers = Column(JSONB)
+    #rating_questions = {rating_id:List[Questions]}
     timestamp = Column(DateTime, default=datetime.datetime.now())
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)
