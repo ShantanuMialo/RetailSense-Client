@@ -268,8 +268,9 @@ class Features(Base):
     update_datetime = Column(DateTime)
     delete_status = Column(Boolean, default=False)
 
+"""
 class FeedbackQuestions(Base):
-    __tablename__ = 'feedback_quesetions'
+    __tablename__ = 'feedback_questions'
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
     question = Column(String)
@@ -286,25 +287,23 @@ class Feedbacks(Base):
     ratings = Column(ARRAY(Integer))
     feedbacks = Column(ARRAY(String))
     timestamp = Column(DateTime, default=datetime.datetime.now())
+"""
 
-class RatingQuestions(Base):
-    __tablename__ = 'rating_questions'
+class FeedbackQuestions(Base):
+    __tablename__ = 'feedback_questions'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    rating_id = Column(Integer)
+    question = Column(String)
+
+class FeedbackAnswers(Base):
+    __tablename__ = 'feedback_answers'
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
     store_id = Column(Integer, ForeignKey('stores.id'))
-    questions = Column(JSONB)
-    #rating_questions = {rating_id:List[Questions]}
-    #rating_id = Column(Integer) # rating_id is 1 to 5, where 1 is poor rating, 5 is good rating
-
-class RatingAnswers(Base):
-    __tablename__ = 'rating_answers'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    store_id = Column(Integer, ForeignKey('stores.id'))
-    user_id = Column(Integer, ForeignKey('user.user_id'))
-    answers = Column(JSONB)
-    #rating_questions = {rating_id:List[Questions]}
+    question_ids = Column(String)
     timestamp = Column(DateTime, default=datetime.datetime.now())
+
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)
     

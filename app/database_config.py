@@ -3018,7 +3018,8 @@ class Database:
         finally:
             session.close()
             return data
-
+    
+    """
     def get_feedback_questions(self, store_id):
         try:
             data = []
@@ -3033,6 +3034,7 @@ class Database:
         finally:
             session.close()
             return data
+    
 
     def add_feedback(self, store_id, user_id, username, question_ids, ratings, feedbacks):
         try:
@@ -3050,6 +3052,7 @@ class Database:
         finally:
             session.close()
             return feedback_id
+    """
 
     def get_feedback_cards(self, store_id, from_date, to_date):
         print(from_date, to_date)
@@ -3461,38 +3464,39 @@ class Database:
             else:
                 return True, zone_ids
 
-    def get_rating_questions(self, store_id):
+    def get_feedback_questions(self, store_id):
         try:
-            data = {}
+            questions = {}
             session = self.Session()
-            result = session.query(RatingQuestions).filter(RatingQuestions.store_id==store_id).first()
-            if result:
-                data = result.__dict__
-                if '_sa_instance_state' in data:
-                    del data['_sa_instance_state']
+            results = session.query(FeedbackQuestions).all()
+            for result in results:
+                if result.rating_id not in questions:
+                    questions[result.rating_id] = {}
+                
+                questions[result.rating_id][result.id] = result.question
 
         except Exception as e:
-            logger.exception(f'error in get_rating_questions - {e}')
+            logger.exception(f'error in get_feedback_questions - {e}')
 
         finally:
             session.close()
-            return data
+            return questions
 
-    def add_rating_answers(self, store_id, user_id, answers):
+    def add_feedbacks(self, store_id, question_ids):
         try:
-            answer_id = None
+            feedback_id = None
             session = self.Session()
-            rating_answer = RatingAnswers(store_id=store_id, user_id=user_id, answers=answers)
+            feedback = FeedbackAnswers(store_id=store_id, question_ids=question_ids)
 
-            session.add(rating_answer)
+            session.add(feedback)
             session.commit()
-            answer_id = rating_answer.id
+            feedback_id = feedback.id
 
         except Exception as e:
             session.rollback()
-            logger.exception(f'error in get_rating_quesetions - {e}')
+            logger.exception(f'error in add_feedbacks - {e}')
 
         finally:
             session.close()
-            return answer_id
+            return feedback_id
 

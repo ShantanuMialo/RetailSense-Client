@@ -2129,6 +2129,7 @@ def get_feedback_qestions(credentials):
     else:
         return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
 
+"""
 @app.route('/get_feedback_questions_app', methods=['GET'])
 def get_feedback_questions_app():
     store_id = int(request.args.get('store_id'))
@@ -2237,6 +2238,8 @@ def add_feedback_app():
         return jsonify({'type':1, 'msg': 'Feedback is Submitted'})
     else:
         return jsonify({'type':0, 'msg': 'Feedback is not Submitted'})
+
+"""
 
 @app.route('/get_feedback_cards', methods=['GET'])
 @token_required
@@ -2517,9 +2520,9 @@ def delete_zone_1(credentials):
     else:
         return jsonify({'type':0, 'zone_ids': zone_ids, 'msg': 'Zone is not Deleted'})
 
-@app.route('/get_rating_questions', methods=['GET'])
+@app.route('/get_feedback_questions', methods=['GET'])
 @token_required
-def get_rating_questions(credentials):
+def get_feedback_questions(credentials):
     store_id = int(request.args.get('store_id'))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -2532,29 +2535,25 @@ def get_rating_questions(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    data = db.get_rating_questions(store_id)
-    if data:
-        return jsonify({'type':1, 'data': data})
+    questions = db.get_feedback_questions(store_id)
+    if questions:
+        return jsonify({'type':1, 'data': {'questions':questions}})
     else:
         return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
 
-@app.route('/add_rating_answers', methods=['POST'])
+@app.route('/add_feedbacks', methods=['POST'])
 @token_required
-def add_rating_answers(credentials):
+def add_feedbacks(credentials):
     data = request.get_json()
     '''
     {
         "store_id": 1,
-        "answers": {
-            "5": [
-                "Wide variety of products.",
-            ]
-        }
+        "question_ids": "1,2,3"
     }
     '''
 
     store_id = data['store_id']
-    answers = data['answers']
+    question_ids = data['question_ids']
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -2566,11 +2565,11 @@ def add_rating_answers(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    answer_id = db.add_rating_answers(store_id, credentials['user_id'], answers)
-    if answer_id:
-        return jsonify({'type':1, 'answer_id': answer_id})
+    feedback_id = db.add_feedbacks(store_id, question_ids)
+    if feedback_id:
+        return jsonify({'type':1, 'feedback_id': feedback_id})
     else:
-        return jsonify({'type':0, 'msg': 'Adding Feedbacks is not success'})
+        return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
