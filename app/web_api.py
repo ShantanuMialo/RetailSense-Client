@@ -2108,6 +2108,7 @@ def alerts_ws1(credentials, ws):
             print('error ws', e)
             ws.close()
 
+"""
 @app.route('/get_feedback_qestions', methods=['GET'])
 @token_required
 def get_feedback_qestions(credentials):
@@ -2129,7 +2130,7 @@ def get_feedback_qestions(credentials):
     else:
         return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
 
-"""
+
 @app.route('/get_feedback_questions_app', methods=['GET'])
 def get_feedback_questions_app():
     store_id = int(request.args.get('store_id'))
@@ -2429,6 +2430,7 @@ def get_zones_1(credentials):
 
 
     data = db.get_zones_1(store_id, zone_category_id)
+    print('data', data)
 
     if len(data):
         return jsonify({'type':1, 'data': data})
@@ -2535,7 +2537,7 @@ def get_feedback_questions(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    questions = db.get_feedback_questions(store_id)
+    questions = db.get_feedback_questions()
     if questions:
         return jsonify({'type':1, 'data': {'questions':questions}})
     else:

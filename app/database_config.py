@@ -3464,7 +3464,7 @@ class Database:
             else:
                 return True, zone_ids
 
-    def get_feedback_questions(self, store_id):
+    def get_feedback_questions(self):
         try:
             questions = {}
             session = self.Session()
