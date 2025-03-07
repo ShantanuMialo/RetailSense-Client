@@ -2680,7 +2680,7 @@ output -
 	otherwise
 		{"data":{}, "type":0, "msg":""}
 
-http://106.51.37.159:9990/add_rating_answers - POST method
+http://106.51.37.159:9990/add_feedbacks - POST method
 header - x-access-token
 input - JSON
         {
