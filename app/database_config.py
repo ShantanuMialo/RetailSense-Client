@@ -3482,11 +3482,11 @@ class Database:
             session.close()
             return questions
 
-    def add_feedbacks(self, store_id, question_ids):
+    def add_feedbacks(self, store_id, question_ids, rating_id):
         try:
             feedback_id = None
             session = self.Session()
-            feedback = FeedbackAnswers(store_id=store_id, question_ids=question_ids)
+            feedback = FeedbackAnswers(store_id=store_id, question_ids=question_ids, rating_id=rating_id)
 
             session.add(feedback)
             session.commit()
@@ -3499,4 +3499,127 @@ class Database:
         finally:
             session.close()
             return feedback_id
+
+    def get_feedback_cards_1(self, store_id, from_date, to_date):
+        try:
+            data = {
+                'type': 0,
+                'total_rating_count': 0,
+                'total_postive_rating_count': 0,
+                'total_negative_rating_count': 0,
+                'average_ratings': 0
+            }
+            session = self.Session()
+
+            results = session.query(FeedbackAnswers)\
+                    .filter(FeedbackAnswers.store_id==store_id)\
+                    .filter(FeedbackAnswers.timestamp>=from_date)\
+                    .filter(FeedbackAnswers.timestamp<=to_date)\
+                    .all()
+
+            total_rating = 0
+            for result in results:
+
+                data['total_rating_count'] += 1
+
+                total_rating += result.rating_id
+
+                if result.rating_id>=3:
+                    data['total_postive_rating_count'] += 1
+                else:
+                    data['total_negative_rating_count'] += 1
+                        
+
+            data['average_ratings'] = total_rating/data['total_rating_count']
+            data['type'] = 1
+
+        except Exception as e:
+            logger.exception(f'error in get_feedback_cards_1 - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def get_feedback_charts_1(self, store_id, from_date, to_date):
+        try:
+            data = {
+                'type': 0,
+                'all_ratings':{1:0, 2:0, 3:0, 4:0, 5:0},
+                'feedback_counts':{},
+                'question_data': {}
+            }
+            session = self.Session()
+            feedback_questions = {}
+
+            questions = session.query(FeedbackQuestions).all()
+            for question in questions:
+                if question.rating_id not in data['question_data']:
+                    data['question_data'][question.rating_id] = {}
+                data['question_data'][question.rating_id][question.id] = question.question
+
+                feedback_questions[str(question.id)] = {'question':question.question,
+                                                                    'rating':question.rating_id}
+
+            results = session.query(FeedbackAnswers)\
+                    .filter(FeedbackAnswers.store_id==store_id)\
+                    .filter(FeedbackAnswers.timestamp>=from_date)\
+                    .filter(FeedbackAnswers.timestamp<=to_date)\
+                    .all()
+
+            for result in results:
+                if result.question_ids:
+                    question_ids = result.question_ids.split(',')
+                    print('question_ids', question_ids)
+                
+                    current_rating_id = feedback_questions[question_ids[0]]['rating']
+                    data['all_ratings'][current_rating_id] += 1
+
+                    for question_id in question_ids:
+                        if question_id not in data['feedback_counts']:
+                            data['feedback_counts'][question_id] = 0
+
+                        data['feedback_counts'][question_id] += 1
+
+            data['type'] = 1
+
+        except Exception as e:
+            logger.exception(f'error in get_feedback_charts_1 - {e}')
+
+        finally:
+            session.close()
+            return data
+
+    def get_feedback_graphs_1(self, store_id, from_date, to_date):
+        try:
+            data = {'type':0, 'data':{}}
+            session = self.Session()
+
+            results = session.query(FeedbackAnswers)\
+                    .filter(FeedbackAnswers.store_id==store_id)\
+                    .filter(FeedbackAnswers.timestamp>=from_date)\
+                    .filter(FeedbackAnswers.timestamp<=to_date)\
+                    .all()
+            
+            print(len(results), from_date, to_date)
+            for result in results:
+                date_str = str(result.timestamp.date())
+
+                if date_str not in data['data']:
+                    data['data'][date_str] = {'average_ratings':0, 'total_count_ratings':0, 'total_feedback':0}
+
+                data['data'][date_str]['total_feedback'] += 1
+                data['data'][date_str]['total_count_ratings'] += result.rating_id
+
+            for key, val in data['data'].items():
+                val['average_ratings'] = val['total_count_ratings']/val['total_feedback']
+
+            data['type'] = 1
+
+            print(data)
+        except Exception as e:
+            logger.exception(f'error in get_feedback_graphs_1 - {e}')
+
+        finally:
+            session.close()
+            return data
 

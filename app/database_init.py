@@ -301,6 +301,7 @@ class FeedbackAnswers(Base):
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
     store_id = Column(Integer, ForeignKey('stores.id'))
+    rating_id = Column(Integer)
     question_ids = Column(String)
     timestamp = Column(DateTime, default=datetime.datetime.now())
 

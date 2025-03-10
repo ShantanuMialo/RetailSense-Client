@@ -2550,11 +2550,13 @@ def add_feedbacks(credentials):
     '''
     {
         "store_id": 1,
+        "rating_id": 1,
         "question_ids": "1,2,3"
     }
     '''
 
     store_id = data['store_id']
+    rating_id = data['rating_id']
     question_ids = data['question_ids']
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -2567,25 +2569,116 @@ def add_feedbacks(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    feedback_id = db.add_feedbacks(store_id, question_ids)
+    feedback_id = db.add_feedbacks(store_id, question_ids, rating_id)
     if feedback_id:
         return jsonify({'type':1, 'feedback_id': feedback_id})
     else:
         return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
+
+@app.route('/get_feedback_cards_1', methods=['GET'])
+@token_required
+def get_feedback_cards_1(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_cards_1(store_id, from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_feedback_charts_1', methods=['GET'])
+@token_required
+def get_feedback_charts_1(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_charts_1(store_id, from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_feedback_graphs_1', methods=['GET'])
+@token_required
+def get_feedback_graphs_1(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now()-datetime.timedelta(days=6)
+        from_date = from_date.replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date+ '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_graphs_1(store_id, from_date, to_date)
+    return jsonify(data)
+
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
 insert into role(role_name) values('mialo_admin');
 insert into user_role_mapping(user_id,role_id) values(1,1);
 
-insert into access_level(access_level_name) values('Zone Management');
-insert into access_level(access_level_name) values('Dwell Management');
-insert into access_level(access_level_name) values('Footfall Management');
-insert into access_level(access_level_name) values('Manned Management');
-insert into access_level(access_level_name) values('Heat');
+insert into access_level(access_level_name) values('Analytics');
+insert into access_level(access_level_name) values('Campaign Management');
+insert into access_level(access_level_name) values('System Configuration');
+insert into access_level(access_level_name) values('Report');
 insert into access_level(access_level_name) values('User Management');
-insert into access_level(access_level_name) values('Reports');
-insert into access_level(access_level_name) values('Configuration');
+insert into access_level(access_level_name) values('Notifications');
+insert into access_level(access_level_name) values('Feedback');
 
 insert into access(role_id,access_level,permission) values(1,ARRAY[1,2,3,4,5,6,7,8],ARRAY[0]);
 
