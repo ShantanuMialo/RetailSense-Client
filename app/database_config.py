@@ -3605,13 +3605,13 @@ class Database:
                 date_str = str(result.timestamp.date())
 
                 if date_str not in data['data']:
-                    data['data'][date_str] = {'average_ratings':0, 'total_count_ratings':0, 'total_feedback':0}
+                    data['data'][date_str] = {'average_ratings':0, 'total_count_ratings':0, 'total_rating':0}
 
-                data['data'][date_str]['total_feedback'] += 1
+                data['data'][date_str]['total_rating'] += 1
                 data['data'][date_str]['total_count_ratings'] += result.rating_id
 
             for key, val in data['data'].items():
-                val['average_ratings'] = val['total_count_ratings']/val['total_feedback']
+                val['average_ratings'] = val['total_count_ratings']/val['total_rating']
 
             data['type'] = 1
 

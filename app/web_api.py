@@ -336,7 +336,7 @@ def get_hourly_footfall(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if not date:
@@ -380,7 +380,7 @@ def get_demographics(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if from_date:
@@ -1103,7 +1103,7 @@ def footfall_weekly_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if date:
@@ -1133,7 +1133,7 @@ def footfall_monthly_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if date:
@@ -1162,7 +1162,7 @@ def footfall_zone_wise_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1196,7 +1196,7 @@ def footfall_zone_wise_analysis1(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1229,7 +1229,7 @@ def dwell_zone_cards(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1297,7 +1297,7 @@ def dwell_zone_tables(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1331,7 +1331,7 @@ def average_dwellzone_chart(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1365,7 +1365,7 @@ def dwellzone_customer_hr_count_graph(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1399,7 +1399,7 @@ def get_entry_exit_count(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     #from_date and to_date has to be the same date
@@ -1736,7 +1736,7 @@ def raw_logs_footfall_zone(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Footfall Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
@@ -1771,7 +1771,7 @@ def raw_logs_dwell_zone(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Dwell Zone'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
@@ -2092,7 +2092,7 @@ def alerts_ws1(credentials, ws):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Notification'):
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Notifications'):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     #print('store_id', store_id)
@@ -2557,7 +2557,9 @@ def add_feedbacks(credentials):
 
     store_id = data['store_id']
     rating_id = data['rating_id']
-    question_ids = data['question_ids']
+    question_ids = None
+    if 'question_ids' in data:
+        question_ids = data['question_ids']
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 

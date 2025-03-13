@@ -2688,7 +2688,7 @@ input - JSON
             "rating_id": 1,
             "question_ids": "1,2,3"
         }
-	# question_ids = comma separated values in string format
+	# question_ids = optional parameter - comma separated values in string format
 
 output - 
 	if success
@@ -2701,7 +2701,7 @@ output -
 	{'type':0, 'msg': 'Adding Feedbacks is not saved'}
 
 http://106.51.37.159:9990/get_feedback_cards_1?store_id=1&from_date=2025-03-01 GET method
-input - query_parameter - from_date and to_date and zone_id are optional
+input - query_parameter - from_date and to_date
                                                 - default - current date is choosen
                         - store_id required
 header - x-access-token
@@ -2727,7 +2727,7 @@ output -
 
 
 http://106.51.37.159:9990/get_feedback_charts_1?store_id=1&from_date=2025-03-05 GET method
-input - query_parameter - from_date and to_date and zone_id are optional
+input - query_parameter - from_date and to_date
                                                 - default - current date is choosen
                         - store_id required
 header - x-access-token
@@ -2812,7 +2812,7 @@ output -
                 }
 
 http://106.51.37.159:9990/get_feedback_graphs_1?store_id=1&from_date=2025-03-05 GET method
-input - query_parameter - from_date and to_date and zone_id are optional
+input - query_parameter - from_date and to_date
                                                 - default - last 7 days of the feedback
                         - store_id required
 header - x-access-token
