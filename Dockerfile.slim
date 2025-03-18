@@ -1,4 +1,4 @@
-FROM python:3.8.16-slim as api_server
+FROM python:3.8.16-slim AS api_server
 RUN apt-get update
 
 RUN apt-get update
@@ -7,6 +7,8 @@ RUN apt-get install tzdata
 ENV TZ=Asia/Kolkata
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 RUN apt-get update && apt-get install procps -y
+RUN apt-get install libgl1-mesa-glx -y
+RUN apt-get install libglib2.0-0 -y
 
 WORKDIR /app
 COPY requirements.txt /app/

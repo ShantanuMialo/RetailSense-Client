@@ -1,6 +1,6 @@
 FROM tiangolo/uwsgi-nginx:python3.8
 
-LABEL maintainer="Harristeeter"
+LABEL maintainer="Mialo"
 
 
 # URL under which static (not modified by Python) files will be requested
@@ -24,6 +24,9 @@ RUN apt-get install tzdata
 ENV TZ=Asia/Kolkata
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
+RUN apt-get install libgl1-mesa-glx -y
+RUN apt-get install libglib2.0-0 -y
+
 # install python packages
 COPY ./requirements.txt /app/requirements.txt
 RUN pip3 install -r requirements.txt
@@ -44,8 +47,8 @@ ENV LISTEN_PORT 9990
 EXPOSE 9990
 
 #Set certificates
-# COPY cert.pem /etc/ssl/certs/cert.pem
-# COPY key.pem /etc/ssl/private/key.pem
+COPY cert.pem /etc/ssl/certs/cert.pem
+COPY key.pem /etc/ssl/private/key.pem
 
 # UWSGI variables
 # ENV UWSGI_CHEAPER 0

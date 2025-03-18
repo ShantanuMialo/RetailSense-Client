@@ -48,7 +48,7 @@ class Camera(Base):
     rtsp_link = Column(String)
     location = Column(String) #entry/exit/cash-counter
     delete_status = Column(Boolean, default=False)
-    create_datetime = Column(DateTime, default=datetime.datetime.now())
+    create_datetime = Column(DateTime, default=datetime.datetime.now)
     last_updated_datetime = Column(DateTime)
     store_id = Column(Integer, ForeignKey('stores.id'))
     is_offline = Column(Boolean) #for alerts
@@ -78,7 +78,7 @@ class Zone(Base):
     camera_id = Column(Integer, ForeignKey('camera.camera_id'))
     delete_status = Column(Boolean, default=False)
     is_updated = Column(Boolean, default=False)#if True, then it needs to update
-    create_datetime = Column(DateTime, default=datetime.datetime.now())
+    create_datetime = Column(DateTime, default=datetime.datetime.now)
     last_updated_datetime = Column(DateTime)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
@@ -236,7 +236,7 @@ class CampaignManagement(Base):
     store_ids = Column(ARRAY(Integer))
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
-    created_datetime = Column(DateTime, default=datetime.datetime.now())
+    created_datetime = Column(DateTime, default=datetime.datetime.now)
     update_datetime = Column(DateTime)
     delete_status = Column(Boolean, default=False)
 
@@ -264,7 +264,7 @@ class Features(Base):
     use_case_ids = Column(String)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
-    created_datetime = Column(DateTime, default=datetime.datetime.now())
+    created_datetime = Column(DateTime, default=datetime.datetime.now)
     update_datetime = Column(DateTime)
     delete_status = Column(Boolean, default=False)
 
@@ -286,7 +286,7 @@ class Feedbacks(Base):
     question_ids = Column(ARRAY(Integer))
     ratings = Column(ARRAY(Integer))
     feedbacks = Column(ARRAY(String))
-    timestamp = Column(DateTime, default=datetime.datetime.now())
+    timestamp = Column(DateTime, default=datetime.datetime.now)
 """
 
 class FeedbackQuestions(Base):
@@ -303,7 +303,7 @@ class FeedbackAnswers(Base):
     store_id = Column(Integer, ForeignKey('stores.id'))
     rating_id = Column(Integer)
     question_ids = Column(String)
-    timestamp = Column(DateTime, default=datetime.datetime.now())
+    timestamp = Column(DateTime, default=datetime.datetime.now)
 
 
 # engine = create_engine('sqlite:///data/database.db', echo=False)

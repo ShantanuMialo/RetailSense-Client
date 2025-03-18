@@ -3593,7 +3593,6 @@ class Database:
         try:
             data = {'type':0, 'data':{}}
             session = self.Session()
-
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
                     .filter(FeedbackAnswers.timestamp>=from_date)\
