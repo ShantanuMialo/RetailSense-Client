@@ -9,9 +9,10 @@ sudo docker run -d --name client -p 9990:80 --add-host=host.docker.internal:172.
 1. the "DATABASE_URL" is the env parameter
 
 2. --add-host=host.docker.internal:172.17.0.1
-the ip address 172.17.0.1 is realted to docker gateway - to check use this command - `sudo docker network ls` and then `sudo docker network inspect bridge` 
+the ip address 172.17.0.1 is realted to docker gateway - to check use this command - `sudo docker network ls` and then `sudo docker network inspect bridge`
+WARNING: do not use the other ip address assigned with the host machine, reason - it might take time to get the responses.
 
-3. -p 9990:80 - the server will run on 9990 on host machine
+4. -p 9990:80 - the server will run on 9990 on host machine
 
 
 Docker-compose file - 
