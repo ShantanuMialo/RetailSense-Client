@@ -306,11 +306,11 @@ class FeedbackAnswers(Base):
     timestamp = Column(DateTime, default=datetime.datetime.now)
 
 
-# engine = create_engine('sqlite:///data/database.db', echo=False)
-    
-
-database_path = 'postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
-
-engine = create_engine(database_path, echo=False)
+DATABASE_URL = os.getenv('DATABASE_URL')
+if not DATABASE_URL:
+    engine = create_engine('sqlite:///data/database.db', echo=False)
+else:
+    #database_path = 'postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
+    engine = create_engine(DATABASE_URL, echo=False)
 
 Base.metadata.create_all(engine)
