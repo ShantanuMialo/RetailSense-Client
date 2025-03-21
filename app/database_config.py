@@ -3567,12 +3567,10 @@ class Database:
                     .all()
 
             for result in results:
+                data['all_ratings'][result.rating_id] += 1
+
                 if result.question_ids:
                     question_ids = result.question_ids.split(',')
-                    print('question_ids', question_ids)
-                
-                    current_rating_id = feedback_questions[question_ids[0]]['rating']
-                    data['all_ratings'][current_rating_id] += 1
 
                     for question_id in question_ids:
                         if question_id not in data['feedback_counts']:
