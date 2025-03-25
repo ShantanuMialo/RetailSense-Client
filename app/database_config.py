@@ -707,6 +707,7 @@ class Database:
                 result.roi = str([x1, y1, x2, y2])
                 result.zone_name = zone_name
                 result.is_updated = True
+                result.last_updated_datetime = datetime.datetime.now()
                 session.commit()
                 flag = True
         except Exception as e:
@@ -786,6 +787,7 @@ class Database:
                 else:
                     zone_data.delete_status = True
                     zone_data.is_updated = True
+                    zone.last_updated_datetime = datetime.datetime.now()
                     session.commit()
                     flag = True
                     msg = 'Zone is Deleted'
@@ -2637,7 +2639,7 @@ class Database:
             camera = Camera(
                 store_id=store_id,camera_name=camera_name,
                 camera_ip_address=camera_ip_address, username=username, password=password,
-                rtsp_link=rtsp_link, location=location
+                rtsp_link=rtsp_link, location=location, is_updated=True
                             )
             
             session.add(camera)
@@ -2667,6 +2669,7 @@ class Database:
                 camera.rtsp_link = rtsp_link
                 camera.last_updated_datetime = datetime.datetime.now()
                 camera.location = location
+                camera.is_updated=True
                 session.commit()
                 flag = True
 
@@ -2685,6 +2688,7 @@ class Database:
             camera = session.query(Camera).get(camera_id)
             if camera:
                 camera.delete_status = True
+                camera.is_updated=True
                 camera.last_updated_datetime = datetime.datetime.now()
                 session.commit()
                 flag = True
@@ -3619,4 +3623,114 @@ class Database:
         finally:
             session.close()
             return data
+
+    def check_settings_update(self, camera_ids):
+        session = self.Session()
+        update_flag = False
+        try:
+            camera_results = session.query(Camera).filter(Camera.is_updated==True).all()
+            if camera_results:
+                update_flag = True
+
+            if not update_flag:
+                zone_results = session.query(Zone).filter(Zone.is_updated==True).all()
+                if zone_results:
+                    update_flag = True
+
+        except Exception as e:
+            logger.exception(f'error in check_settings_update - {e}')
+
+        finally:
+            session.close()
+            return update_flag
+
+    def get_settings_update(self, camera_ids):
+        session = self.Session()
+        flag = False
+        add_cameras = []
+        edit_cameras = []
+        delete_cameras = []
+
+        add_zones = []
+        edit_zones = []
+        delete_zones = []
+
+        try:
+            camera_results = session.query(Camera).filter(Camera.is_updated==True).all()
+            for camera_result in camera_results:
+                if camera_result.create_datetime==camera_result.last_updated_datetime:
+                    add_cameras.append({
+                            'camera_id':camera_result.camera_id,
+                            'camera_name':camera_result.camera_name,
+                            'src':camera_result.rtsp_link,
+                            'detect_people': True,
+                        })
+
+                elif camera_result.create_datetime<=camera_result.last_updated_datetime:
+                    if not camera_result.delete_status:
+                        edit_cameras.append({
+                                'camera_id':camera_result.camera_id,
+                                'camera_name':camera_result.camera_name,
+                                'src':camera_result.rtsp_link,
+                                'detect_people': True,
+                            })
+
+                    else:
+                        delete_cameras.append({
+                                'camera_id':camera_result.camera_id,
+                                'camera_name':camera_result.camera_name,
+                                'src':camera_result.rtsp_link,
+                                'detect_people': True,                            
+                            })
+
+            zone_results = session.query(Zone, ZoneCategory)\
+                .join(ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                .filter(Zone.is_updated==True).all()
+
+            for zone_result in zone_results:
+                if zone_result.Zone.create_datetime==zone_result.Zone.last_updated_datetime:
+                    add_zones.append({
+                        "camera_id":zone_result.Zone.camera_id,
+                        "zone_category_name":zone_result.ZoneCategory.zone_name,
+                        "zone_id":zone.Zone.zone_id,
+                        "zone_name":zone.Zone.zone_name,
+                        "roi":zone.Zone.roi,
+                        "dwell_zone_minimum_time_threshold":zone.Zone.dwell_zone_minimum_time_threshold,
+                        "dwell_zone_person_type":zone.Zone.dwell_zone_person_type,
+                        "footfall_zone_people_counter_line":zone.Zone.footfall_zone_people_counter_line,
+                        "footfall_zone_point_for_count":zone.Zone.footfall_zone_point_for_count,
+                        "footfall_zone_detect_gender":zone.Zone.footfall_zone_detect_gender,
+                        "footfall_zone_detect_age":zone.Zone.footfall_zone_detect_age,
+                        })
+
+                elif zone_result.Zone.create_datetime<=zone_result.Zone.last_updated_datetime:
+                    if not zone_result.Zone.delete_status:
+                        edit_zones.append({
+                            "camera_id":zone_result.Zone.camera_id,
+                            "zone_category_name":zone_result.ZoneCategory.zone_name,
+                            "zone_id":zone.Zone.zone_id,
+                            "zone_name":zone.Zone.zone_name,
+                            "roi":zone.Zone.roi,
+                            "dwell_zone_minimum_time_threshold":zone.Zone.dwell_zone_minimum_time_threshold,
+                            "dwell_zone_person_type":zone.Zone.dwell_zone_person_type,
+                            "footfall_zone_people_counter_line":zone.Zone.footfall_zone_people_counter_line,
+                            "footfall_zone_point_for_count":zone.Zone.footfall_zone_point_for_count,
+                            "footfall_zone_detect_gender":zone.Zone.footfall_zone_detect_gender,
+                            "footfall_zone_detect_age":zone.Zone.footfall_zone_detect_age,                            
+                            })
+
+                    else:
+                        delete_zones.append({
+                            "camera_id":zone_result.Zone.camera_id,
+                            "zone_category_name":zone_result.ZoneCategory.zone_name,
+                            "zone_id":zone.Zone.zone_id                            
+                            })
+
+        except Exception as e:
+            logger.exception(f'error in check_settings_update - {e}')
+
+        finally:
+            session.close()
+            return update_flag
+
 

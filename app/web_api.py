@@ -2668,6 +2668,19 @@ def get_feedback_graphs_1(credentials):
     data = db.get_feedback_graphs_1(store_id, from_date, to_date)
     return jsonify(data)
 
+@app.route('/check_settings_update', methods=['GET'])
+def check_settings_update():
+    camera_ids = request.args.get('camera_ids')
+    print('camera_ids', type(camera_ids), camera_ids)
+    update_flag = db.check_settings_update(camera_ids)
+    jsonify({'type':1, 'update_flag':update_flag})
+
+@app.route('/get_settings_update', methods=['GET'])
+def get_settings_update():
+    camera_ids = request.args.get('camera_ids')
+    print('camera_ids', type(camera_ids), camera_ids)
+    flag, data = db.get_settings_update(camera_ids)
+    
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);

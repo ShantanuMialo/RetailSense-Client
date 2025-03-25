@@ -49,10 +49,11 @@ class Camera(Base):
     location = Column(String) #entry/exit/cash-counter
     delete_status = Column(Boolean, default=False)
     create_datetime = Column(DateTime, default=datetime.datetime.now)
-    last_updated_datetime = Column(DateTime)
+    last_updated_datetime = Column(DateTime, default=datetime.datetime.now)
     store_id = Column(Integer, ForeignKey('stores.id'))
     is_offline = Column(Boolean) #for alerts
     offline_from = Column(DateTime) #for alerts
+    is_updated = Column(Boolean, default=False)#if True, then it needs to update to device
 
 class ZoneCategory(Base):
     __tablename__ = 'zone_category'
@@ -77,14 +78,19 @@ class Zone(Base):
 
     camera_id = Column(Integer, ForeignKey('camera.camera_id'))
     delete_status = Column(Boolean, default=False)
-    is_updated = Column(Boolean, default=False)#if True, then it needs to update
+    is_updated = Column(Boolean, default=False)#if True, then it needs to update to device
     create_datetime = Column(DateTime, default=datetime.datetime.now)
-    last_updated_datetime = Column(DateTime)
+    last_updated_datetime = Column(DateTime, default=datetime.datetime.now)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     updated_by = Column(Integer, ForeignKey('user.user_id'))
     reference_id = Column(String) # used to find the same type of zones which are created together for different camera_ids
+    dwell_zone_minimum_time_threshold = Column(Integer)
+    dwell_zone_person_type = Column(String)
+    footfall_zone_people_counter_line = Column(String) # either it has single value or list, list tells the counter line
+    footfall_zone_point_for_count = Column(String) # either "bottom" or "center"
+    footfall_zone_detect_gender = Column(Boolean)
+    footfall_zone_detect_age = Column(Boolean)
 
-    
 class DwellZoneLogs(Base):
     __tablename__ = 'dwell_zone_logs'
     __table_args__ = {'extend_existing': True}
