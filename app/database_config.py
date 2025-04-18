@@ -566,6 +566,7 @@ class Database:
             #print(username, password)
             result = session.query(User).filter(User.username == username).first()
             result_dict = result.__dict__
+            print('result_dict', result_dict)
             if result_dict['username'] == username and sha256_crypt.verify(password, result_dict['password']):
                 user_id = result_dict["user_id"]
                 session_time = result_dict["session_time"]
@@ -576,7 +577,7 @@ class Database:
         except Exception as e:
             traceback.print_exc()
             session.rollback()
-            logging.exception('Failed to get user details')
+            logging.exception(f'Failed to get user details-{e}')
             #print("excepion", e)
         finally:
             session.close()
@@ -2567,18 +2568,19 @@ class Database:
 
             count = results.count()
 
-            results = results.limit(page_limit).offset(starting)
+            results = results.order_by(FootfallZoneLogs.log_id).limit(page_limit).offset(starting)
             
             direction_label = {0:'Entry', 1:'Exit'}
             gender_label = {0:'Male', 1:'Female'}#{0:"Male", 1:"Female"}
             for result in results:
                 data.append({
+                    'log_id': result.FootfallZoneLogs.log_id,
                     'date': result.FootfallZoneLogs.timestamp.date().isoformat(),
-                    'time': result.FootfallZoneLogs.timestamp.time().isoformat(),
+                    'time': result.FootfallZoneLogs.timestamp.time().isoformat().split('.')[0],
                     'direction': direction_label[result.FootfallZoneLogs.direction],
                     'zone_name': result.Zone.zone_name,
                     'age': result.FootfallZoneLogs.age,
-                    'gender': gender_label[result.FootfallZoneLogs.gender],
+                    'gender': gender_label[result.FootfallZoneLogs.gender] if result.FootfallZoneLogs.gender else None,
                     'image': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=False),
                     'image_thumbnail': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=True),
                     })
@@ -2609,15 +2611,25 @@ class Database:
                 .filter(Zone.store_id==store_id)
 
             count = results.count()
-            results = results.limit(page_limit).offset(starting)
+            results = results.order_by(DwellZoneLogs.log_id).limit(page_limit).offset(starting)
             
             for result in results:
+                hours = int(result.DwellZoneLogs.duration // 3600)
+                minutes = int((result.DwellZoneLogs.duration % 3600) // 60)
+                seconds = result.DwellZoneLogs.duration % 60
+                if hours:
+                    duration = f'{hours}H {minutes}M {seconds:.1f}S'
+                elif minutes:
+                    duration = f'{minutes}M {seconds:.1f}S'
+                else:
+                    duration = f'{seconds:.1f}S'
+
                 data.append({
                     'start_date': result.DwellZoneLogs.start_times.split(' ')[0],
-                    'start_time': result.DwellZoneLogs.start_times.split(' ')[1],
+                    'start_time': result.DwellZoneLogs.start_times.split(' ')[1].split('.')[0],
                     'end_date': result.DwellZoneLogs.end_times.split(' ')[0],
-                    'end_time': result.DwellZoneLogs.end_times.split(' ')[1],
-                    'duration': result.DwellZoneLogs.duration,
+                    'end_time': result.DwellZoneLogs.end_times.split(' ')[1].split('.')[0],
+                    'duration': duration,
                     'zone_name': result.Zone.zone_name,
                     'image': image_util.get_image_url(result.DwellZoneLogs.image, thumbnail=False),
                     'image_thumbnail': image_util.get_image_url(result.DwellZoneLogs.image, thumbnail=True),
@@ -2635,11 +2647,13 @@ class Database:
         try:
             session = self.Session()
             camera_id = None
+            timestamp = datetime.datetime.now()
 
             camera = Camera(
                 store_id=store_id,camera_name=camera_name,
                 camera_ip_address=camera_ip_address, username=username, password=password,
-                rtsp_link=rtsp_link, location=location, is_updated=True
+                rtsp_link=rtsp_link, location=location, is_updated=True,
+                create_datetime=timestamp, last_updated_datetime=timestamp
                             )
             
             session.add(camera)
@@ -3229,6 +3243,7 @@ class Database:
         try:
             session = self.Session()
             reference_id = str(time.time())
+            timestamp = datetime.datetime.now()
 
             for camera_datum in camera_data:
                 roi=str([int(camera_datum['zone_coordinates']['x1']), 
@@ -3245,6 +3260,8 @@ class Database:
                             is_updated=True,
                             created_by=user_id,
                             roi=roi,reference_id=reference_id,
+                            create_datetime=timestamp,
+                            last_updated_datetime=timestamp,
                     )
                 session.add(zone)
                 session.commit()
@@ -3684,7 +3701,7 @@ class Database:
                             })
 
             zone_results = session.query(Zone, ZoneCategory)\
-                .join(ZoneCategory.zone_category_id==Zone.zone_category_id)\
+                .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
                 .filter(Zone.is_updated==True).all()
 
             for zone_result in zone_results:
@@ -3692,15 +3709,15 @@ class Database:
                     add_zones.append({
                         "camera_id":zone_result.Zone.camera_id,
                         "zone_category_name":zone_result.ZoneCategory.zone_name,
-                        "zone_id":zone.Zone.zone_id,
-                        "zone_name":zone.Zone.zone_name,
-                        "roi":zone.Zone.roi,
-                        "dwell_zone_minimum_time_threshold":zone.Zone.dwell_zone_minimum_time_threshold,
-                        "dwell_zone_person_type":zone.Zone.dwell_zone_person_type,
-                        "footfall_zone_people_counter_line":zone.Zone.footfall_zone_people_counter_line,
-                        "footfall_zone_point_for_count":zone.Zone.footfall_zone_point_for_count,
-                        "footfall_zone_detect_gender":zone.Zone.footfall_zone_detect_gender,
-                        "footfall_zone_detect_age":zone.Zone.footfall_zone_detect_age,
+                        "zone_id":zone_result.Zone.zone_id,
+                        "zone_name":zone_result.Zone.zone_name,
+                        "roi":zone_result.Zone.roi,
+                        "dwell_zone_minimum_time_threshold":zone_result.Zone.dwell_zone_minimum_time_threshold,
+                        "dwell_zone_person_type":zone_result.Zone.dwell_zone_person_type,
+                        "footfall_zone_people_counter_line":zone_result.Zone.footfall_zone_people_counter_line,
+                        "footfall_zone_point_for_count":zone_result.Zone.footfall_zone_point_for_count,
+                        "footfall_zone_detect_gender":zone_result.Zone.footfall_zone_detect_gender,
+                        "footfall_zone_detect_age":zone_result.Zone.footfall_zone_detect_age,
                         })
 
                 elif zone_result.Zone.create_datetime<=zone_result.Zone.last_updated_datetime:
@@ -3708,29 +3725,57 @@ class Database:
                         edit_zones.append({
                             "camera_id":zone_result.Zone.camera_id,
                             "zone_category_name":zone_result.ZoneCategory.zone_name,
-                            "zone_id":zone.Zone.zone_id,
-                            "zone_name":zone.Zone.zone_name,
-                            "roi":zone.Zone.roi,
-                            "dwell_zone_minimum_time_threshold":zone.Zone.dwell_zone_minimum_time_threshold,
-                            "dwell_zone_person_type":zone.Zone.dwell_zone_person_type,
-                            "footfall_zone_people_counter_line":zone.Zone.footfall_zone_people_counter_line,
-                            "footfall_zone_point_for_count":zone.Zone.footfall_zone_point_for_count,
-                            "footfall_zone_detect_gender":zone.Zone.footfall_zone_detect_gender,
-                            "footfall_zone_detect_age":zone.Zone.footfall_zone_detect_age,                            
+                            "zone_id":zone_result.Zone.zone_id,
+                            "zone_name":zone_result.Zone.zone_name,
+                            "roi":zone_result.Zone.roi,
+                            "dwell_zone_minimum_time_threshold":zone_result.Zone.dwell_zone_minimum_time_threshold,
+                            "dwell_zone_person_type":zone_result.Zone.dwell_zone_person_type,
+                            "footfall_zone_people_counter_line":zone_result.Zone.footfall_zone_people_counter_line,
+                            "footfall_zone_point_for_count":zone_result.Zone.footfall_zone_point_for_count,
+                            "footfall_zone_detect_gender":zone_result.Zone.footfall_zone_detect_gender,
+                            "footfall_zone_detect_age":zone_result.Zone.footfall_zone_detect_age,                            
                             })
 
                     else:
                         delete_zones.append({
                             "camera_id":zone_result.Zone.camera_id,
                             "zone_category_name":zone_result.ZoneCategory.zone_name,
-                            "zone_id":zone.Zone.zone_id                            
+                            "zone_id":zone_result.Zone.zone_id,
                             })
+            
+            flag = True
 
         except Exception as e:
-            logger.exception(f'error in check_settings_update - {e}')
+            logger.exception(f'error in get_settings_update - {e}')
+
+        finally:
+            session.close()
+            return flag, {'add_cameras':add_cameras, 'edit_cameras':edit_cameras, 'delete_cameras':delete_cameras, 'add_zones':add_zones, 'edit_zones':edit_zones, 'delete_zones':delete_zones}
+
+
+    def update_system_settings(self, table_name, camera_id, zone_id):
+
+        session = self.Session()
+        update_flag = False
+        try:
+            if table_name == 'camera' and camera_id:
+                camera_result = session.query(Camera).get(camera_id)
+                if camera_result:
+                    camera_result.is_updated = False
+                    session.commit()
+                    update_flag = True
+
+            elif table_name == 'zone' and zone_id:
+                zone_result = session.query(Zone).get(zone_id)
+                if zone_result:
+                    zone_result.is_updated = False
+                    session.commit()
+                    update_flag = True
+
+        except Exception as e:
+            logger.exception(f'error in update_system_settings - {e}')
 
         finally:
             session.close()
             return update_flag
-
 

@@ -506,7 +506,10 @@ def login_check():
     '''
     password = request.get_json().get('password')
     username = request.get_json().get('username')
+    #print('login_check', username, password)
+
     data = db.get_user_details(username, password)
+    #print('data', data)
     if data['user_id'] != -1:
         token = jwt.encode({'user_id': data['user_id'],
                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
@@ -518,6 +521,7 @@ def login_check():
     else:
         result = {'type': 0, 'msg': 'Login failed'}
         response = jsonify({'result': result})
+    #print('response', response)
     return response
 
 @app.route('/getAccessLevels', methods=['GET'])
@@ -2430,7 +2434,7 @@ def get_zones_1(credentials):
 
 
     data = db.get_zones_1(store_id, zone_category_id)
-    print('data', data)
+    #print('data', data)
 
     if len(data):
         return jsonify({'type':1, 'data': data})
@@ -2671,16 +2675,43 @@ def get_feedback_graphs_1(credentials):
 @app.route('/check_settings_update', methods=['GET'])
 def check_settings_update():
     camera_ids = request.args.get('camera_ids')
-    print('camera_ids', type(camera_ids), camera_ids)
+    #print('camera_ids1###', type(camera_ids), camera_ids)
+    camera_ids = camera_ids.split(',')
+    camera_ids = [int(x) for x in camera_ids]
+    #print('camera_ids1###', type(camera_ids), camera_ids)
     update_flag = db.check_settings_update(camera_ids)
-    jsonify({'type':1, 'update_flag':update_flag})
+    return jsonify({'type':1, 'update_flag':update_flag})
 
 @app.route('/get_settings_update', methods=['GET'])
 def get_settings_update():
     camera_ids = request.args.get('camera_ids')
-    print('camera_ids', type(camera_ids), camera_ids)
+    #print('camera_ids222', type(camera_ids), camera_ids)
+    camera_ids = camera_ids.split(',')
+    camera_ids = [int(x) for x in camera_ids]
+    #print('camera_ids222', type(camera_ids), camera_ids)
     flag, data = db.get_settings_update(camera_ids)
+    if flag:
+        return jsonify({'type':1, 'data':data})
+    else:
+        return jsonify({'type':0, 'data':data})
     
+@app.route('/update_system_settings', methods=['GET'])
+def update_system_settings():
+    table_name = request.args.get('table_name')
+    camera_id = None
+    zone_id = None
+    if 'camera_id' in request.args:
+        camera_id = request.args.get('camera_id')
+    if 'zone_id' in request.args:
+        zone_id = request.args.get('zone_id')
+
+    #print('update_system_settings', table_name, camera_id, zone_id)
+    flag = db.update_system_settings(table_name, camera_id, zone_id)
+    if flag:
+        return jsonify({'type':1})
+    else:
+        return jsonify({'type':0})
+
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
@@ -2707,4 +2738,10 @@ insert into camera(camera_name, device_id, rtsp_link) values('mialo', 1, 'rtsp:/
 insert into zone_category(zone_name) values('footfall_zone');
 insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
 
+
+insert into dwell_zone_category(name) values('Cash Counter');
+insert into dwell_zone_category(name) values('Waiting Area');
+insert into dwell_zone_category(name) values('Service Area');
+insert into dwell_zone_category(name) values('Shopping Area');
+insert into dwell_zone_category(name) values('Tables');
 '''
