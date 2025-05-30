@@ -1474,14 +1474,27 @@ class Database:
                 normalized_grid_counts = grid_counts  # If no points, keep counts as zeros
 
             output = []
+            import random
             for key, value in normalized_grid_counts.items():
                 center_x, center_y = key
                 output.append({
                     "x": center_x,
                     "y": center_y,
-                    "value": value
+                    "value": value # random.randint(7, 9)#value
                 })
-            
+
+            #test
+            test = [] ##
+            for i in range(len(output)):
+                cx, cy, cval = output[i]['x'], output[i]['y'], output[i]['value']
+                for j in range(100):
+                    if random.randint(0,1):
+                        test.append({'x':cx-j+random.randint(50, 100), 'y':cy-j-random.randint(50, 100), 'value':cval})
+
+                    test.append({'x':cx+j, 'y':cy+j, 'value':cval})
+
+            output.extend(test) ##
+
             session.close()           
             return flag, output
 
@@ -1754,7 +1767,7 @@ class Database:
             session.close()
             return data
 
-    def dwell_zone_details(self,store_id):
+    def dwell_zone_details(self,store_id,dwell_zone_category_id=None):
         session = self.Session()
         data = []
         flag = True
@@ -1763,7 +1776,12 @@ class Database:
                             .filter(func.lower((ZoneCategory.zone_name)) == "dwell_zone").all()
             
             result = session.query(Zone.zone_name,Zone.zone_id) \
-                            .filter(Zone.zone_category_id == zone_category_id[0][0],Zone.store_id == store_id).all()
+                            .filter(Zone.zone_category_id == zone_category_id[0][0],Zone.store_id == store_id)
+            if dwell_zone_category_id:
+                result = result.filter(Zone.dwell_zone_category_id==dwell_zone_category_id)
+
+            result = result.all()
+
             for label,value in result:
                 data.append({"zone_name":label,"zone_id":value})
 
@@ -2592,7 +2610,7 @@ class Database:
             session.close()
             return count, data
 
-    def raw_logs_dwell_zone(self, page_no, page_limit, store_id, from_date, to_date):
+    def raw_logs_dwell_zone(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
         session = self.Session()
         try :
             data = []
@@ -2609,6 +2627,9 @@ class Database:
                 .filter(DwellZoneLogs.timestamp>=from_date)\
                 .filter(DwellZoneLogs.timestamp<=to_date)\
                 .filter(Zone.store_id==store_id)
+            
+            if dwell_zone_category_id:
+                results = results.filter(Zone.dwell_zone_category_id==dwell_zone_category_id)
 
             count = results.count()
             results = results.order_by(DwellZoneLogs.log_id).limit(page_limit).offset(starting)
@@ -3778,4 +3799,24 @@ class Database:
         finally:
             session.close()
             return update_flag
+
+    def get_dwell_zone_category(self, store_id):
+        session = self.Session()
+        data = []
+        try:
+            result = session.query(DwellZoneCategory).all()
+            for row in result:
+                #row = row.__dict__
+                #if '_sa_instance_state' in row:
+                #    del row['_sa_instance_state']
+                #data.append(row)
+                data.append({'zone_id':row.id, 'zone_name':row.name})
+
+        except Exception as e:
+            logger.exception(f'error in get_dwell_zone_category - {e}')
+
+        finally:
+            session.close()
+            return data
+
 

@@ -91,6 +91,8 @@ class Zone(Base):
     footfall_zone_detect_gender = Column(Boolean)
     footfall_zone_detect_age = Column(Boolean)
 
+    dwell_zone_category_id = Column(Integer, ForeignKey('dwell_zone_category.id'))
+
 class DwellZoneCategory(Base):
     __tablename__ = 'dwell_zone_category'
     __table_args__ = {'extend_existing': True}
@@ -103,7 +105,6 @@ class DwellZoneLogs(Base):
     __table_args__ = {'extend_existing': True}
     
     log_id = Column(Integer, primary_key=True)
-    dwell_zone_category_id = Column(Integer, ForeignKey('dwell_zone_category.id'))
     
     camera_id = Column(Integer)
     zone_id = Column(Integer)

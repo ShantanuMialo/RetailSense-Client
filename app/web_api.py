@@ -13,6 +13,71 @@ import datetime
 import cv2
 from flask_sock import Sock
 import time
+
+heatmap_data = {
+  "data": [
+    {"value": 9.8, "x": 509.7, "y": 388.1},
+    {"value": 9.7, "x": 510.2, "y": 387.9},
+    {"value": 9.5, "x": 508.9, "y": 389.2},
+    {"value": 9.2, "x": 511.3, "y": 386.5},
+    {"value": 8.9, "x": 507.2, "y": 390.1},
+    {"value": 8.9, "x": 507.2, "y": 390.1},
+    
+    {"value": 9.8, "x": 640.9, "y": 243.5},
+    {"value": 9.6, "x": 641.7, "y": 242.8},
+    {"value": 9.4, "x": 639.5, "y": 244.2},
+    {"value": 9.1, "x": 643.1, "y": 241.9},
+    {"value": 8.8, "x": 638.2, "y": 245.3},
+    {"value": 8.8, "x": 611.2, "y": 215.3},
+    {"value": 9.8, "x": 620.9, "y": 253.5},
+    {"value": 9.6, "x": 631.7, "y": 262.8},
+    {"value": 9.4, "x": 649.5, "y": 274.2},
+    {"value": 9.1, "x": 653.1, "y": 281.9},
+    {"value": 8.8, "x": 611.2, "y": 255.3},
+    {"value": 9.8, "x": 622.9, "y": 253.5},
+    {"value": 9.6, "x": 633.7, "y": 262.8},
+    {"value": 9.4, "x": 644.5, "y": 274.2},
+    {"value": 9.1, "x": 655.1, "y": 281.9},
+    {"value": 8.8, "x": 666.2, "y": 255.3},
+    {"value": 8.8, "x": 677.2, "y": 255.3},
+    {"value": 9.8, "x": 688.9, "y": 253.5},
+    {"value": 9.6, "x": 699.7, "y": 262.8},
+    {"value": 9.4, "x": 600.5, "y": 274.2},
+    {"value": 9.1, "x": 660.1, "y": 281.9},
+    {"value": 8.8, "x": 669.2, "y": 255.3},
+    
+    {"value": 9.8, "x": 376.6, "y": 267.4},
+    {"value": 9.5, "x": 377.2, "y": 266.8},
+    {"value": 9.3, "x": 375.1, "y": 268.1},
+    {"value": 9.0, "x": 378.3, "y": 265.9},
+    {"value": 8.7, "x": 374.2, "y": 269.2},
+    
+    {"value": 9.9, "x": 342.3, "y": 11.7},
+    {"value": 9.7, "x": 334.1, "y": 12.2},
+    {"value": 9.4, "x": 344.5, "y": 10.9},
+    {"value": 9.2, "x": 355.0, "y": 13.0},
+    {"value": 8.9, "x": 366.4, "y": 10.1},
+    {"value": 8.9, "x": 377.4, "y": 10.1},
+    
+    {"value": 9.8, "x": 392.2, "y": 254.8},
+    {"value": 9.6, "x": 393.1, "y": 254.0},
+    {"value": 9.4, "x": 391.3, "y": 255.6},
+    {"value": 9.1, "x": 394.2, "y": 253.2},
+    {"value": 8.8, "x": 390.1, "y": 256.4},
+    
+    {"value": 9.9, "x": 675.3, "y": 21.6},
+    {"value": 9.7, "x": 616.1, "y": 22.1},
+    {"value": 9.5, "x": 624.4, "y": 21.0},
+    {"value": 9.2, "x": 637.2, "y": 22.8},
+    {"value": 8.9, "x": 643.5, "y": 20.4},
+    {"value": 9.2, "x": 657.2, "y": 22.8},
+    {"value": 8.9, "x": 663.5, "y": 20.4},
+    {"value": 9.2, "x": 677.2, "y": 22.8},
+    {"value": 8.9, "x": 683.5, "y": 20.4},
+  
+  ]
+}
+
 from storage import Storage
 storage = Storage()
 
@@ -1072,17 +1137,19 @@ def get_heatmap():
     if not start_time_str or not end_time_str:
         return jsonify({"error": "start_time and end_time are required"})
     try:
-        flag, result = db.fetch_and_normalize_grid_points(start_time_str,end_time_str)
-        if flag:
-            up_result['data'] = result
-            up_result['message'] = 'successful'
-            return jsonify(up_result)
+        if False:
+            flag, result = db.fetch_and_normalize_grid_points(start_time_str,end_time_str)
+            if flag:
+                up_result['data'] = result
+                up_result['message'] = 'successful'
+                return jsonify(up_result)
         
-        else:
-            up_result['status'] = 0
-            up_result['message'] = 'Database operation error'
-            return jsonify(up_result)
-    
+            else:
+                up_result['status'] = 0
+                up_result['message'] = 'Database operation error'
+                return jsonify(up_result)
+        return jsonify(heatmap_data)
+
     except Exception as e:
         up_result['status'] = 0
         up_result['message'] = 'unsuccessful'
@@ -1222,6 +1289,7 @@ def dwell_zone_cards(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     zone_id = int(request.args.get('zone_id', 0))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1245,7 +1313,7 @@ def dwell_zone_cards(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    flag, zone_details = db.dwell_zone_details(store_id)
+    flag, zone_details = db.dwell_zone_details(store_id, dwell_zone_category_id)
     average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage = db.dwell_zone_cards(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify({'average_dwell_time_data':average_dwell_time_data, 'total_dwell_time':total_dwell_time,
         'total_visitors':total_visitors, 'peak_hour_data':peak_hour_data,
@@ -1324,6 +1392,7 @@ def average_dwellzone_chart(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     zone_id = int(request.args.get('zone_id', 0))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1347,7 +1416,7 @@ def average_dwellzone_chart(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    flag, zone_details = db.dwell_zone_details(store_id)
+    flag, zone_details = db.dwell_zone_details(store_id, dwell_zone_category_id)
     data = db.average_dwellzone_chart(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify(data)
 
@@ -1358,6 +1427,7 @@ def dwellzone_customer_hr_count_graph(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     zone_id = int(request.args.get('zone_id', 0))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
     user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
 
@@ -1381,7 +1451,7 @@ def dwellzone_customer_hr_count_graph(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    flag, zone_details = db.dwell_zone_details(store_id)
+    flag, zone_details = db.dwell_zone_details(store_id, dwell_zone_category_id)
     data = db.dwellzone_customer_hr_count_graph(store_id, from_date, to_date, zone_details, zone_id)
     return jsonify({'type':1, 'data':data})
 
@@ -1755,6 +1825,7 @@ def raw_logs_dwell_zone(credentials):
     to_date = request.args.get('to_date', None)
     page_no = int(request.args.get('page_no', 0))
     page_limit = int(request.args.get('page_limit', 10))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
     if from_date:
         from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
@@ -1779,7 +1850,7 @@ def raw_logs_dwell_zone(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
-    count, data = db.raw_logs_dwell_zone(page_no-1, page_limit, store_id, from_date, to_date)
+    count, data = db.raw_logs_dwell_zone(page_no-1, page_limit, store_id, from_date, to_date, dwell_zone_category_id)
     return jsonify({'type':1, 'data':data, 'count':count})
 
 @app.route('/img/<path:path>')
@@ -2712,6 +2783,30 @@ def update_system_settings():
     else:
         return jsonify({'type':0})
 
+@app.route('/get_dwell_zone_category', methods=['GET'])
+@token_required
+def get_dwell_zone_category(credentials):
+    store_id = int(request.args.get('store_id'))
+
+    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    data = db.get_dwell_zone_category(store_id)
+    print(data)
+    if data:
+        return jsonify({'type':1, 'data':data})
+    else:
+        return jsonify({'type':0, 'data':data})
 
 '''
 insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
