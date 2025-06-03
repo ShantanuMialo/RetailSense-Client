@@ -128,7 +128,26 @@ def token_required(f):
             # credentials = {}
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
             # current_user = User.query.filter_by(public_id=data['public_id']).first()
-            credentials = {'user_id': data['user_id']}
+            credentials = {'user_id': data['user_id'], 
+                           'access_level_data':{}
+                           }
+
+            access_level_data = db.get_raw_access_levels()
+
+            user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id=0)
+
+            credentials['user_organization_id'] = user_organization_id
+            credentials['user_store_permission'] = user_store_permission
+            
+            if credentials['user_organization_id'] != None:
+                for access_level_id, access_level_name in access_level_data.items():
+                    access_level_flag = db.check_user_access_level(credentials['user_id'], credentials['user_organization_id'], access_level_name)
+                    credentials['access_level_data'][access_level_name] = access_level_flag
+
+            else:
+                for access_level_id, access_level_name in access_level_data.items():
+                    credentials['access_level_data'][access_level_name] = True                
+
         except:
             traceback.print_exc()
             return jsonify({'message': 'Token is invalid!'}), 401
@@ -322,7 +341,8 @@ def get_store(credentials):
     try:
     
         user_id = credentials['user_id']
-        user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+        #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
         up_result = {"status":1}
         data = db.get_store_details(user_organization_id)
@@ -391,7 +411,8 @@ def get_hourly_footfall(credentials):
         zone_id = int(request.args.get('zone_id', 0))
         up_result = {"type":1}
 
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
         if user_organization_id != None:
             if user_store_permission:
@@ -401,7 +422,8 @@ def get_hourly_footfall(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            if not credentials['access_level_data']['Analytics']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if not date:
@@ -435,7 +457,8 @@ def get_demographics(credentials):
 
         up_result = {"type":1}
 
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
         if user_organization_id != None:
             if user_store_permission:
@@ -445,7 +468,8 @@ def get_demographics(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            if not credentials['access_level_data']['Analytics']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if from_date:
@@ -549,7 +573,9 @@ def create_users(credentials):
     session_time = int(data['session_time'])#In minutes
 
     user_id = credentials['user_id']
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
     role_organization_id = db.get_organization_id_by_role_id(role_id)
 
     if user_organization_id!= None and role_organization_id!=user_organization_id:
@@ -594,7 +620,8 @@ def login_check():
 def get_access_levels(credentials):
     store_id = int(request.args.get('store_id')) # store_id is necessary and it should not be 0
     #print('input', credentials['user_id'], store_id)
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     #print('user_organization_id', user_organization_id, user_store_permission)
 
     if user_organization_id != None:
@@ -665,7 +692,8 @@ def add_roles(credentials):
     if len(store_ids) != len(set(store_ids)):
         return jsonify({'type':0, 'msg':'Store Data is not Correct'})
 
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     #print('!!', user_organization_id, user_store_permission)
     flag, new_store_ids = db.check_stores_and_org(organization_id, store_ids)
     #print('new', flag, new_store_ids)
@@ -680,7 +708,8 @@ def add_roles(credentials):
             if not flag and store_id not in new_store_ids and store_id not in user_stores:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        #!if not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        if not credentials['access_level_data']['User Management']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
@@ -706,7 +735,8 @@ def update_roles(credentials):
     store_ids = list(access_data.keys())
     store_ids = [int(x) for x in store_ids]
 
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     #print(user_organization_id, user_store_permission)
     if user_organization_id!= None and user_organization_id != organization_id:
         return jsonify({'type':0, 'msg':'User doesnot have Permission to this Organization'})
@@ -723,7 +753,8 @@ def update_roles(credentials):
             if store_id not in new_store_ids and store_id not in user_stores:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
 
-        if not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        #!if not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+        if not credentials['access_level_data']['User Management']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     elif user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
@@ -748,7 +779,8 @@ def delete_roles(credentials):
 
     user_id = credentials['user_id']
 
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id!= None and user_organization_id != organization_id:
         return jsonify({'type':0, 'msg':'User doesnot have Permission to this Organization'})
@@ -757,7 +789,8 @@ def delete_roles(credentials):
     if role_organization_id != organization_id:
         return jsonify({'type':0, 'msg':'Role is not associated with the given Organization'})
 
-    if user_organization_id!= None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+    #!if user_organization_id!= None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+    if user_organization_id!= None and not credentials['access_level_data']['User Management']:
         return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     '''
@@ -781,11 +814,13 @@ def delete_roles(credentials):
 def get_roles_list(credentials):
     #to get the list of roles and permission in the user's organization
     user_id = credentials['user_id']
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     user_stores = list(user_store_permission.keys())
     #print(user_organization_id, user_stores)
 
-    if user_organization_id!= None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+    #!if user_organization_id!= None and not db.check_user_access_level(user_id, user_organization_id, 'User Management'):
+    if user_organization_id!= None and not credentials['access_level_data']['User Management']:
         return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     output = db.get_roles_list(user_id, user_organization_id, user_stores)
@@ -808,7 +843,8 @@ def add_camera(credentials):
         if not store_id or not camera_name or not camera_ip_address or not username or not password or not rtsp_link:
             return jsonify({'type':0, 'msg':'Need all inputs'})
         
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
         
         if user_organization_id != None:
             if user_store_permission:
@@ -821,7 +857,8 @@ def add_camera(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
     
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            if not credentials['access_level_data']['System Configuration']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         camera_id = db.add_camera(store_id, camera_name, camera_ip_address, username, password, rtsp_link, location)
@@ -851,7 +888,8 @@ def update_camera(credentials):
         if not store_id or not camera_id or not camera_name or not camera_ip_address or not username or not password or not rtsp_link or not location:
             return jsonify({'type':0, 'msg':'Need all inputs'})
         
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
         
         if user_organization_id != None:
             if user_store_permission:
@@ -864,7 +902,8 @@ def update_camera(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
     
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            if not credentials['access_level_data']['System Configuration']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if not db.check_camera_with_store(store_id, camera_id):
@@ -890,7 +929,8 @@ def delete_camera(credentials):
         if not store_id or not camera_id:
             return jsonify({'type':0, 'msg':'Need all inputs'})
         
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
         
         if user_organization_id != None:
             if user_store_permission:
@@ -903,7 +943,8 @@ def delete_camera(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
     
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            if not credentials['access_level_data']['System Configuration']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if not db.check_camera_with_store(store_id, camera_id):
@@ -924,7 +965,8 @@ def delete_camera(credentials):
 def get_cameras(credentials):
     try:
         store_id = int(request.args.get('store_id', 0))
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
         
         if user_organization_id != None:
             if user_store_permission:
@@ -934,7 +976,8 @@ def get_cameras(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            if not credentials['access_level_data']['System Configuration']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         data = db.get_cameras(store_id)
@@ -949,7 +992,8 @@ def get_live_snapshot(credentials):
     try:
         store_id = int(request.args.get('store_id'))
         camera_id = int(request.args.get('camera_id'))
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
         if user_organization_id != None:
             if user_store_permission:
@@ -959,7 +1003,8 @@ def get_live_snapshot(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            if not credentials['access_level_data']['System Configuration']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         if not db.check_camera_with_store(store_id, camera_id):
@@ -1022,7 +1067,8 @@ def create_zone(credentials):
         user_id = credentials['user_id']
 
         #print('user_id, store_id', user_id, store_id)
-        user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
         #print('user_organization_id, user_store_permission', user_organization_id, user_store_permission)
 
         if not user_store_permission[store_id]['write']:
@@ -1049,7 +1095,8 @@ def update_zone_details(credentials):
 
     user_id = credentials['user_id']
 
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     if not user_store_permission[store_id]['write']:
         return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
 
@@ -1068,7 +1115,8 @@ def delete_zone(credentials):
 
     user_id = credentials['user_id']
 
-    user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     if not user_store_permission[store_id]['delete']:
         return jsonify({'type':0, 'msg':'User doesnot have Delete Permission'})
 
@@ -1087,9 +1135,11 @@ def get_organization_by_id(credentials):
 @app.route('/getUsers', methods=['GET'])
 @token_required
 def get_users(credentials):
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
     #print('get_users, user_organization_id', user_organization_id)
-    if user_organization_id!= None and not db.check_user_access_level(credentials['user_id'], user_organization_id, 'User Management'):
+    #!if user_organization_id!= None and not db.check_user_access_level(credentials['user_id'], user_organization_id, 'User Management'):
+    if user_organization_id!= None and not credentials['access_level_data']['User Management']:
         return jsonify({'type':0, 'msg':'User doesnot have Access'})
     data = db.get_users(credentials['user_id'], user_organization_id)
     return jsonify({'data': data})
@@ -1164,7 +1214,8 @@ def footfall_weekly_analysis(credentials):
     date = request.args.get('date', None)
     zone_id = int(request.args.get('zone_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None: 
         if user_store_permission:
@@ -1174,7 +1225,8 @@ def footfall_weekly_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if date:
@@ -1194,7 +1246,8 @@ def footfall_monthly_analysis(credentials):
     date = request.args.get('date', None)
     zone_id = int(request.args.get('zone_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1204,7 +1257,8 @@ def footfall_monthly_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if date:
@@ -1223,7 +1277,8 @@ def footfall_zone_wise_analysis(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1233,7 +1288,8 @@ def footfall_zone_wise_analysis(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1257,7 +1313,8 @@ def footfall_zone_wise_analysis1(credentials):
     to_date = request.args.get('to_date', None)
     zone_id = int(request.args.get('zone_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1267,7 +1324,8 @@ def footfall_zone_wise_analysis1(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1291,7 +1349,8 @@ def dwell_zone_cards(credentials):
     zone_id = int(request.args.get('zone_id', 0))
     dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1301,7 +1360,8 @@ def dwell_zone_cards(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1359,7 +1419,8 @@ def dwell_zone_tables(credentials):
     to_date = request.args.get('to_date', None)
     zone_id = int(request.args.get('zone_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1369,7 +1430,8 @@ def dwell_zone_tables(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1394,7 +1456,8 @@ def average_dwellzone_chart(credentials):
     zone_id = int(request.args.get('zone_id', 0))
     dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1404,7 +1467,8 @@ def average_dwellzone_chart(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1429,7 +1493,8 @@ def dwellzone_customer_hr_count_graph(credentials):
     zone_id = int(request.args.get('zone_id', 0))
     dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1439,7 +1504,8 @@ def dwellzone_customer_hr_count_graph(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if from_date:
@@ -1463,7 +1529,8 @@ def get_entry_exit_count(credentials):
     to_date = request.args.get('to_date', None)
     zone_id = int(request.args.get('zone_id', 0))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1473,7 +1540,8 @@ def get_entry_exit_count(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     #from_date and to_date has to be the same date
@@ -1584,7 +1652,8 @@ def add_campaign(credentials):
     if end_date:
         end_date = datetime.datetime.strptime(end_date+'_23:59:59', '%Y-%m-%d_%H:%M:%S')
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_ids[0])
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_ids[0])
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1597,7 +1666,8 @@ def add_campaign(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        if not credentials['access_level_data']['Campaign Management']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     campaign_id = db.add_campaign(credentials['user_id'], store_ids, campaign_name, campaign_type, campaign_budget, start_date, end_date, campaign_description)
@@ -1613,7 +1683,8 @@ def get_campaign(credentials):
     store_id = int(request.args.get('store_id'))
     status = int(request.args.get('status', 0))#1=ongoing, 2=upcomming, 3=completed, 0=all
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1623,7 +1694,8 @@ def get_campaign(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        if not credentials['access_level_data']['Campaign Management']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     data = db.get_campaign(store_id, status)
@@ -1647,7 +1719,8 @@ def edit_campaign(credentials):
     if end_date:
         end_date = datetime.datetime.strptime(end_date, '%Y-%m-%d')
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_ids[0])
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_ids[0])
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1660,7 +1733,8 @@ def edit_campaign(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        if not credentials['access_level_data']['Campaign Management']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         campaign_data = db.get_campaign_by_id(campaign_id)
@@ -1686,7 +1760,8 @@ def delete_campaign(credentials):
     delete_all = int(request.args.get('delete_all')) # 0 - to delete campaign for given store only
                                                    # 1 - to delete campaign for all the stores where campaign is created
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], input_store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], input_store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1698,7 +1773,8 @@ def delete_campaign(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Campaign Management'):
+        if not credentials['access_level_data']['Campaign Management']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         campaign_data = db.get_campaign_by_id(campaign_id)
@@ -1755,7 +1831,8 @@ def get_report(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], 0)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], 0)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1766,7 +1843,8 @@ def get_report(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Report'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Report'):
+        if not credentials['access_level_data']['Report']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
@@ -1800,7 +1878,8 @@ def raw_logs_footfall_zone(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1810,7 +1889,8 @@ def raw_logs_footfall_zone(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
@@ -1836,7 +1916,8 @@ def raw_logs_dwell_zone(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1846,7 +1927,8 @@ def raw_logs_dwell_zone(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
@@ -1869,7 +1951,8 @@ def add_feature(credentials):
     
     use_case_ids = ",".join(map(str, use_case_ids))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1882,7 +1965,8 @@ def add_feature(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     feature_id = db.add_feature(credentials['user_id'], store_id, feature_name, feature_category_id, description, use_case_ids)
@@ -1904,7 +1988,8 @@ def update_feature(credentials):
 
     use_case_ids = ",".join(map(str, use_case_ids))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1917,7 +2002,8 @@ def update_feature(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     flag, msg = db.update_feature(credentials['user_id'], store_id, feature_id, feature_name, feature_category_id, description, use_case_ids)
@@ -1932,7 +2018,8 @@ def delete_feature(credentials):
     store_id = int(request.args.get('store_id'))
     feature_id = int(request.args.get('feature_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1945,7 +2032,8 @@ def delete_feature(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     if db.check_feature_mapped_with_zone(feature_id, store_id):
@@ -1962,7 +2050,8 @@ def delete_feature(credentials):
 def get_feature(credentials):
     store_id = request.args.get('store_id')
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -1973,7 +2062,8 @@ def get_feature(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     data = db.get_feature(credentials['user_id'], store_id)
@@ -1989,7 +2079,8 @@ def add_zone(credentials):
     camera_id = data['camera_id']
     store_id = data['store_id']
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2002,7 +2093,8 @@ def add_zone(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     zone_id = db.add_zone(credentials['user_id'], name, zone_category_id, features_ids, camera_id, store_id)
@@ -2022,7 +2114,8 @@ def update_zone(credentials):
     camera_id = data['camera_id']
     store_id = data['store_id']
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2035,7 +2128,8 @@ def update_zone(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     flag = db.update_zone(credentials['user_id'], zone_id, name, zone_category_id, features_ids, camera_id, store_id)
@@ -2156,7 +2250,8 @@ def alerts_ws(ws):
 def alerts_ws1(credentials, ws):
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2167,7 +2262,8 @@ def alerts_ws1(credentials, ws):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Notifications'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Notifications'):
+        if not credentials['access_level_data']['Notifications']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     #print('store_id', store_id)
@@ -2324,7 +2420,8 @@ def get_feedback_cards(credentials):
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2354,7 +2451,8 @@ def get_feedback_charts(credentials):
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2384,7 +2482,8 @@ def get_feedback_graphs(credentials):
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2413,7 +2512,8 @@ def get_all_feedbacks(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2469,7 +2569,8 @@ def create_new_zone(credentials):
 
         user_id = credentials['user_id']
 
-        user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(user_id, store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
         if not user_store_permission[store_id]['write']:
             return jsonify({'type':0, 'msg':'User doesnot have Write Permission'})
@@ -2489,7 +2590,8 @@ def create_new_zone(credentials):
 def get_zones_1(credentials):
     store_id = int(request.args.get('store_id'))
     zone_category_id = int(request.args.get('zone_category_id', 0))
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2500,7 +2602,8 @@ def get_zones_1(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
@@ -2538,7 +2641,8 @@ def edit_zone(credentials):
         features_ids = data['features_ids']
         camera_data = data['camera_data']
 
-        user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
         if user_organization_id != None:
             if user_store_permission:
@@ -2551,7 +2655,8 @@ def edit_zone(credentials):
             else:
                 return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-            if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+            if not credentials['access_level_data']['System Configuration']:
                 return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
         camera_ids = []
@@ -2575,7 +2680,8 @@ def delete_zone_1(credentials):
     store_id = int(request.args.get('store_id'))
     reference_id = request.args.get('reference_id')
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2588,7 +2694,8 @@ def delete_zone_1(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'System Configuration'):
+        if not credentials['access_level_data']['System Configuration']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     flag, zone_ids = db.delete_zone_1(credentials['user_id'], store_id, reference_id)
@@ -2602,7 +2709,8 @@ def delete_zone_1(credentials):
 def get_feedback_questions(credentials):
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2636,7 +2744,8 @@ def add_feedbacks(credentials):
     if 'question_ids' in data:
         question_ids = data['question_ids']
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2659,7 +2768,8 @@ def get_feedback_cards_1(credentials):
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2689,7 +2799,8 @@ def get_feedback_charts_1(credentials):
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2719,7 +2830,8 @@ def get_feedback_graphs_1(credentials):
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2788,7 +2900,8 @@ def update_system_settings():
 def get_dwell_zone_category(credentials):
     store_id = int(request.args.get('store_id'))
 
-    user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
     if user_organization_id != None:
         if user_store_permission:
@@ -2798,7 +2911,8 @@ def get_dwell_zone_category(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-        if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
     data = db.get_dwell_zone_category(store_id)

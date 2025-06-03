@@ -3832,4 +3832,41 @@ class Database:
             session.close()
             return data
 
+    def get_store_details_by_user_id(self, user_id):
+        session = self.Session()
+        data = []
+
+        try:
+
+            current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
+            current_user_role_id = current_user_role_data.role_id
+
+            access_data = session.query(Access).filter(Access.role_id==current_user_role_id).all()
+            for access_datum in access_data:
+                if access_datum.store_id not in data:
+                    data.append(access_datum.store_id)
+
+        except Exception as e:
+            logger.exception(f"Failed to get_store_details_by_user_id {user_id, e}")
+
+        finally:
+            session.close()
+            return data
+
+    def get_raw_access_levels(self):
+        session = self.Session()
+        data = {}
+
+        try:
+
+            access_level_data = session.query(AccessLevel).all()
+            for access_level_datum in access_level_data:
+                data[access_level_datum.access_level_id] = access_level_datum.access_level_name
+
+        except Exception as e:
+            logger.exception(f"Failed to get_raw_access_levels {e}")
+
+        finally:
+            session.close()
+            return data
 
