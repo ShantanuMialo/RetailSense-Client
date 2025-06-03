@@ -3696,6 +3696,8 @@ class Database:
         try:
             camera_results = session.query(Camera).filter(Camera.is_updated==True).all()
             for camera_result in camera_results:
+                print('camera_result', camera_result.camera_id)
+
                 if camera_result.create_datetime==camera_result.last_updated_datetime:
                     add_cameras.append({
                             'camera_id':camera_result.camera_id,
@@ -3723,7 +3725,8 @@ class Database:
 
             zone_results = session.query(Zone, ZoneCategory)\
                 .join(ZoneCategory, ZoneCategory.zone_category_id==Zone.zone_category_id)\
-                .filter(Zone.is_updated==True).all()
+                .filter(Zone.is_updated==True)\
+                .all()
 
             for zone_result in zone_results:
                 if zone_result.Zone.create_datetime==zone_result.Zone.last_updated_datetime:
@@ -3767,10 +3770,20 @@ class Database:
             flag = True
 
         except Exception as e:
+            print('error', e)
             logger.exception(f'error in get_settings_update - {e}')
 
         finally:
             session.close()
+            print('add_cameras,', add_cameras,)
+            print('add_zones', add_zones)
+
+            print('edit_cameras,', edit_cameras,)
+            print('edit_zones', edit_zones,)
+            
+            print('delete_cameras,',delete_cameras,)
+            print('delete_zones', delete_zones)
+
             return flag, {'add_cameras':add_cameras, 'edit_cameras':edit_cameras, 'delete_cameras':delete_cameras, 'add_zones':add_zones, 'edit_zones':edit_zones, 'delete_zones':delete_zones}
 
 
