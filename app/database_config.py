@@ -2567,6 +2567,7 @@ class Database:
             return file_path
 
     def raw_logs_footfall_zone(self, page_no, page_limit, store_id, from_date, to_date):
+        page_limit = 10
         session = self.Session()
         try:
             data = []
@@ -2586,10 +2587,10 @@ class Database:
 
             count = results.count()
 
-            results = results.order_by(FootfallZoneLogs.log_id).limit(page_limit).offset(starting)
+            results = results.order_by(FootfallZoneLogs.log_id.desc()).limit(page_limit).offset(starting)
             
             direction_label = {0:'Entry', 1:'Exit'}
-            gender_label = {0:'Male', 1:'Female'}#{0:"Male", 1:"Female"}
+            gender_label = {0:'Male', 1:'Female', None:None}#{0:"Male", 1:"Female"}
             for result in results:
                 data.append({
                     'log_id': result.FootfallZoneLogs.log_id,
@@ -2598,7 +2599,7 @@ class Database:
                     'direction': direction_label[result.FootfallZoneLogs.direction],
                     'zone_name': result.Zone.zone_name,
                     'age': result.FootfallZoneLogs.age,
-                    'gender': gender_label[result.FootfallZoneLogs.gender] if result.FootfallZoneLogs.gender else None,
+                    'gender': gender_label[result.FootfallZoneLogs.gender], #if result.FootfallZoneLogs.gender else None,
                     'image': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=False),
                     'image_thumbnail': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=True),
                     })
@@ -2611,6 +2612,7 @@ class Database:
             return count, data
 
     def raw_logs_dwell_zone(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
+        page_limit = 10
         session = self.Session()
         try :
             data = []
@@ -2632,7 +2634,7 @@ class Database:
                 results = results.filter(Zone.dwell_zone_category_id==dwell_zone_category_id)
 
             count = results.count()
-            results = results.order_by(DwellZoneLogs.log_id).limit(page_limit).offset(starting)
+            results = results.order_by(DwellZoneLogs.log_id.desc()).limit(page_limit).offset(starting)
             
             for result in results:
                 hours = int(result.DwellZoneLogs.duration // 3600)
