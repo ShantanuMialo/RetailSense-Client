@@ -6,6 +6,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 import datetime
 
+# to manual db setup
+import psycopg2
+from sqlalchemy.engine.url import make_url
+
 Base = declarative_base()
 
 
@@ -319,13 +323,71 @@ class FeedbackAnswers(Base):
     rating_id = Column(Integer)
     question_ids = Column(String)
     timestamp = Column(DateTime, default=datetime.datetime.now)
+    
+###############       Face Recognition Tables       ###############
 
+class RegisteredUsers(Base):
+    __tablename__ = 'registered_users'
+    
+    register_id = Column(Integer, primary_key=True)
+    employee_id = Column(String)
+    name = Column(String)
+    mobile = Column(String)
+    email = Column(String)
+    blacklist = Column(Boolean, default=False)
+    
+    delete_status = Column(Integer, default=0)
+    created_time = Column(DateTime)
+    last_updated_time = Column(DateTime)
 
-DATABASE_URL = os.getenv('DATABASE_URL')
-if not DATABASE_URL:
-    engine = create_engine('sqlite:///data/database.db', echo=False)
-else:
-    #database_path = 'postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
-    engine = create_engine(DATABASE_URL, echo=False)
+    store_id = Column(Integer, ForeignKey('stores.id'))
+    
+class RegisteredImages(Base):
+    __tablename__ = 'registered_images'
+    image_id = Column(Integer, primary_key=True)
+    register_id = Column(Integer, ForeignKey('registered_users.register_id'))
+    image_path = Column(String)
 
+attr_dict = {'__tablename__': 'embeddings',
+             'embedding_id': Column(Integer, primary_key=True),
+             'embedding_class': Column(Integer),
+             'register_id': Column(Integer, ForeignKey('registered_users.register_id'))
+             }
+
+for i in range(0, 512):
+    attr_dict['vector{}'.format(i)] = Column(Float)
+
+Embeddings = type('embeddings', (Base,), attr_dict)
+
+# DATABASE_URL = os.getenv('DATABASE_URL')
+# if not DATABASE_URL:
+#     engine = create_engine('sqlite:///data/database.db', echo=False)
+# else:
+#     database_path = 'postgresql://mialo_user:mialo123@0.0.0.0:5434/retailsense_client'
+#     engine = create_engine(DATABASE_URL, echo=False)
+
+database_path = 'postgresql://mialo_user:mialo123@0.0.0.0:5434/retailsense_client'
+
+# Parse DB URL
+url = make_url(database_path)
+db_name = url.database
+tmp_url = url.set(database='postgres')
+
+# Connect to default 'postgres' DB to check/create target DB
+conn = psycopg2.connect(
+    dbname='postgres',
+    user=url.username,
+    password=url.password,
+    host=url.host,
+    port=url.port
+)
+conn.autocommit = True
+cur = conn.cursor()
+cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
+exists = cur.fetchone()
+if not exists:
+    cur.execute(f'CREATE DATABASE "{db_name}"')
+cur.close()
+conn.close()
+engine = create_engine(database_path, echo=False)
 Base.metadata.create_all(engine)

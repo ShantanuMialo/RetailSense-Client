@@ -4,7 +4,7 @@ import numpy as np
 import os
 from sqlalchemy.orm import sessionmaker, scoped_session
 import datetime
-from sqlalchemy import func
+from sqlalchemy import func, text
 from database_init import *
 from passlib.hash import sha256_crypt
 import datetime
@@ -12,6 +12,7 @@ import traceback
 from PIL import Image, ImageDraw
 import pandas as pd
 from storage import Storage
+import register_face as rf
 storage = Storage()
 
 image_util = storage.storage_class()
@@ -3871,4 +3872,341 @@ class Database:
         finally:
             session.close()
             return data
+        
+        
+    ############    Face Recognition    ############
+    def register_user(self, name, employee_id, mobile_no, email, store_id):
+        session = self.Session()
+        try:
+            all_users = session.query(RegisteredUsers) \
+                .filter(RegisteredUsers.delete_status == 0) \
+                .filter(RegisteredUsers.store_id == store_id)
 
+            # Check employee id is in db
+            has_employee_id = all_users.filter(RegisteredUsers.employee_id.ilike(employee_id)).all()
+            if has_employee_id:
+                return False, {'status': 0, 'message': 'Employee id is already registered'}
+
+            user = RegisteredUsers(name=name, employee_id=employee_id, mobile=mobile_no, email=email, store_id=store_id, 
+                created_time=datetime.datetime.now(), last_updated_time=datetime.datetime.now())
+            session.add(user)
+            session.commit()
+            register_id = user.register_id
+
+            return True, {'status': 1, 'message': 'User added', 'user_id': register_id}
+        except Exception as e:
+            logger.exception(f"Failed to register user for FR:{e}")
+            session.rollback()
+            session.close()
+            return False, {'status': 0, 'message': 'Failed to register user'}
+        
+    def add_user_images(self, register_id, image_paths):
+        session = self.Session()
+        try:
+            for path in image_paths:
+                image = RegisteredImages(register_id=register_id, image_path=path)
+                session.add(image)
+            session.commit()
+
+            flag = self.register_embeddings(register_id)
+
+            if flag:
+                user_result = session.query(RegisteredUsers).get(register_id)
+                user_result.created_time = datetime.datetime.now()
+                user_result.last_updated_time = datetime.datetime.now()
+                session.commit()
+                
+            else:
+                session.rollback()
+                session.close()
+                return False, {'status': 0, 'message': 'Failed to register embeddings'}
+
+            return True, {'status': 1, 'message': 'Succesfull'}
+        except Exception as e:
+            logger.exception(f'Failed to add images to db:{e}')
+            return False, {'status': 0, 'message': 'Failed  to add images in db'}
+
+    def register_embeddings(self, register_id, img_paths=None):
+        session = self.Session()
+        try:
+            user_result = session.query(RegisteredUsers).get(register_id)
+
+            if not img_paths:
+                user_images = session.query(RegisteredImages.image_path) \
+                    .filter(RegisteredImages.register_id == register_id).all()
+                image_paths = [user_images[i][0] for i in range(len(user_images))]
+
+            else:
+                image_paths = img_paths
+            
+            face_embeddings = rf.register_faces(f'./data/reg_images/{user_result.employee_id}/', image_paths)
+
+            # face_embeddings = {0: [], 1: [], 2: []}
+            # for key in face_embeddings:
+            #     face_embeddings[key] = np.random.rand(512)
+
+            for key, value in face_embeddings.items():
+                column_names = [f'vector{i}' for i in range(512)]
+                column_string = ', '.join(column_names)
+                value_placeholders = ', '.join(f':{name}' for name in column_names)
+
+                insert_sql = text(f"""
+                    INSERT INTO embeddings (embedding_class, register_id, {column_string})
+                    VALUES (:embedding_class, :register_id, {value_placeholders})
+                """)
+
+                # Build the parameter dict
+                params = {
+                    'embedding_class': key,
+                    'register_id': register_id,
+                }
+                params.update({f'vector{i}': float(value[i]) for i in range(512)})
+
+                session.execute(insert_sql, params)
+
+            # user_result.created_time = datetime.datetime.now()
+            # user_result.last_updated_time = datetime.datetime.now()
+            # user_result.blacklist = blacklist
+            session.commit()
+            session.close()
+
+            # self.set_register_changes(register_id)
+            return True
+        except Exception as e:
+            logger.exception('Error in registering embeddings')
+            session.rollback()
+            session.close()
+            return False
+        
+    def get_registered_users(self, page_no, page_limit, store_id):
+        session = self.Session()
+        starting = page_no * page_limit  # 0*25   = 0, 1*25 = 25, 2* 25= 50
+        user_details = []
+        count = 0
+        try:
+            result = session.query(RegisteredUsers) \
+                .filter(RegisteredUsers.delete_status == 0) \
+                .filter(RegisteredUsers.store_id == store_id)
+
+            count = result.count()
+            result = result.order_by(RegisteredUsers.created_time.desc()).limit(page_limit).offset(starting)
+
+            session.close()
+
+            for user in result:
+                register_id = user.register_id
+
+                details = {}
+                if register_id not in user_details:
+                    details = {'register_id': user.register_id, 'employee_id': user.employee_id, 'name': user.name,
+                               'mobile': user.mobile, 'email': user.email, 'images': [], 'blacklist': user.blacklist}
+
+                image_result = session.query(RegisteredImages).filter(RegisteredImages.register_id == register_id)
+                for image in image_result:
+                    details['images'].append(f'./data/reg_images/{user.employee_id}/{image.image_path}')
+                user_details.append(details)
+
+            return user_details, count
+        
+        except Exception as e:
+            logger.exception(f"Failed to get registered users: {e}")
+            session.rollback()
+        
+        finally:
+            session.close()
+            return user_details, count
+
+    def get_registered_user(self, register_id):
+        session = self.Session()
+        try:
+            result = session.query(RegisteredUsers).get(register_id)
+            result = result.__dict__
+            del result['_sa_instance_state']
+            session.close()
+            return True, result
+        except Exception as e:
+            traceback.print_exc()
+        session.close()
+        return False, {}
+
+    def edit_registered_user(self, register_id, employee_id, name, mobile, email):
+        session = self.Session()
+        try:
+            result = session.query(RegisteredUsers).get(register_id)
+            result.employee_id = employee_id
+            result.mobile = mobile
+            result.email = email
+            result.name = name
+            result.last_updated_time = datetime.datetime.now()
+            session.commit()
+
+            return True, {'status': 1, 'message': 'User details updated successfully'}
+        
+        except Exception as e:
+            logger.exception(f"Failed to edit registered user: {e}")
+            session.rollback()
+            return False, {'status': 0, 'message': 'Failed to update user details'}
+        
+        finally:
+            session.close()
+
+    def edit_registered_user_images(self, register_id, new_image_paths):
+        session = self.Session()
+        try:
+            # Add new images
+            for path in new_image_paths:
+                image = RegisteredImages(register_id=register_id, image_path=path)
+                session.add(image)
+            session.commit()
+            
+            flag = self.register_embeddings(register_id, new_image_paths)
+
+            if flag:
+                user_result = session.query(RegisteredUsers).get(register_id)
+                user_result.last_updated_time = datetime.datetime.now()
+                session.commit()
+                
+            else:
+                session.rollback()
+                session.close()
+                return False, {'status': 0, 'message': 'Failed to register edited embeddings'}
+
+            return True, {'status': 1, 'message': 'Succesfull'}
+        except Exception as e:
+            logger.exception(f'Failed to add images to db:{e}')
+            return False, {'status': 0, 'message': 'Failed  to edit images in db'}
+
+    def hard_delete_user(self, register_id):
+        session = self.Session
+
+        try:
+            session.query(RegisteredImages).filter(RegisteredImages.register_id == register_id).delete()
+            # session.delete(image_result)
+
+            session.query(Embeddings).filter(Embeddings.register_id == register_id).delete()
+            # session.delete(embedding_result)
+
+            user_result = session.query(RegisteredUsers).get(register_id)
+            session.delete(user_result)
+
+            session.commit()
+            session.close()
+
+            return True, {'type': 1, 'msg': 'User deleted'}
+        except Exception as e:
+            traceback.print_exc()
+            session.rollback()
+            session.close
+            return False, {'type': 0, 'msg': 'Failed to delete user'}
+
+    def delete_registered_user(self, register_id):
+        session = self.Session()
+
+        flag = False
+        try:
+            result = session.query(RegisteredUsers).get(register_id)
+            result.delete_status = 1
+            result.last_updated_time = datetime.datetime.now()
+            session.commit()
+            session.close()
+
+            flag = True
+        except Exception as e:
+            logger.exception('Failed to delete user')
+            session.rollback()
+            
+        finally:
+            session.close()
+            return flag
+        
+    def get_register_changes(self, timestamp, store_id):
+        session = self.Session()
+        new_data = {}
+        edit_data = {}
+        deleted_ids = []
+        try:
+            # Filter users greater than given timestamp
+            result = session.query(RegisteredUsers, Embeddings) \
+                .filter(RegisteredUsers.last_updated_time >= timestamp) \
+                .filter(Embeddings.register_id == RegisteredUsers.register_id) \
+                .filter(RegisteredUsers.store_id == store_id)
+
+
+            for row in result:
+                register_id = row[0].register_id
+                delete_status = row[0].delete_status
+
+                if delete_status:
+                    deleted_ids.append(row[0].employee_id)
+                    continue
+
+                if row[0].created_time >= timestamp:
+                    if register_id not in new_data:
+
+                        new_data[register_id] = {'employee_id': row[0].employee_id, 'name': row[0].name, 'mobile': row[0].mobile,
+                            'email': row[0].email, 'embeddings': {}, 'blacklist': row[0].blacklist}
+
+                    embedding_result = row[1].__dict__
+                    embeddings = np.zeros(512)
+                    for i in range(len(embeddings)):
+                        embeddings[i] = embedding_result[f'vector{i}']
+
+                    embedding_class = row[1].embedding_class
+                    new_data[register_id]['embeddings'][embedding_class] = embeddings.tolist()
+                else:
+                    if register_id not in edit_data:
+                        edit_data[register_id] = {'employee_id': row[0].employee_id, 'name': row[0].name, 'mobile': row[0].mobile,
+                            'email': row[0].email, 'embeddings': {}, 'blacklist': row[0].blacklist}
+
+                    embedding_result = row[1].__dict__
+                    embeddings = np.zeros(512)
+                    for i in range(len(embeddings)):
+                        embeddings[i] = embedding_result[f'vector{i}']
+
+                    embedding_class = row[1].embedding_class
+                    edit_data[register_id]['embeddings'][embedding_class] = embeddings.tolist()
+
+        except Exception as e:
+            traceback.print_exc()
+        finally:
+            session.close()
+
+        deleted_ids = list(set(deleted_ids))
+        return new_data, edit_data, deleted_ids
+
+
+##### for testing purposes only #####
+
+    def check_user(self, username, password):
+            session = self.Session()
+
+            user_id = -1
+            try:
+                result = session.query(User).filter(User.username == username).first()
+                result_dict = result.__dict__
+                if result_dict['username'] == username and sha256_crypt.verify(password, result_dict['password']):
+                    user_id = result_dict["user_id"]
+
+            except Exception as e:
+                traceback.print_exc()
+                session.rollback()
+            finally:
+                session.close()
+
+            return user_id
+    
+    def add_user(self, username, password):
+        session = self.Session()
+        try:
+            hash = sha256_crypt.hash(password)
+            user = User(username=username, password=hash)
+            session.add(user)
+            session.commit()
+            session.close()
+            return True, {'type': 1, 'msg': 'Admin added to database'}
+        except Exception as e:
+            session.rollback()
+            session.close()
+            return False, {'type': 0, 'msg': 'User already exists'}
+        except Exception as e:
+            return False, {'type': 0, 'msg': 'Error adding user'}

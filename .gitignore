@@ -6,3 +6,5 @@ app/data/
 *.jpg
 *.jpeg
 *.png
+app/models/
+app/*.txt
