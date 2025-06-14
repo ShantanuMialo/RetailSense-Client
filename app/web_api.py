@@ -161,7 +161,7 @@ def token_required(f):
 def dwell_zone_log_sync():
     try:
         data = request.get_json()
-        data = json.loads(data)
+        # data = json.loads(data)
         key = list(data.keys())[0]
         
         added_keys = []
@@ -497,7 +497,7 @@ def get_demographics(credentials):
 def footfall_zone_log_sync():
     try:
         data = request.get_json()
-        data = json.loads(data)
+        # data = json.loads(data)
         key = list(data.keys())[0]
         
         added_keys = []
@@ -519,7 +519,11 @@ def footfall_zone_log_sync():
                                           value['person_type'],
                                           value['timestamp'],
                                           value['image_path'],
-                                          value['image'])
+                                          value['image'],
+                                          value['bbox'],
+                                          value['user_id'],
+                                          value['user_name'],
+                                          value['is_allowed'])
 
                 if log_id > 0:
                     added_keys.append(key)
@@ -587,33 +591,33 @@ def create_users(credentials):
     output = db.create_users(username, password, name, role_id, designation, session_time)
     return jsonify({'data': output})
 
-@app.route('/loginCheck', methods=['POST'])
-def login_check():
-    token = None
-    '''
-    {"password":"admin@123",
-    "username":"admin"
-    }
-    '''
-    password = request.get_json().get('password')
-    username = request.get_json().get('username')
-    #print('login_check', username, password)
+# @app.route('/loginCheck', methods=['POST'])
+# def login_check():
+#     token = None
+#     '''
+#     {"password":"admin@123",
+#     "username":"admin"
+#     }
+#     '''
+#     password = request.get_json().get('password')
+#     username = request.get_json().get('username')
+#     #print('login_check', username, password)
 
-    data = db.get_user_details(username, password)
-    #print('data', data)
-    if data['user_id'] != -1:
-        token = jwt.encode({'user_id': data['user_id'],
-                            'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
-                           app.config['SECRET_KEY'])
-        response = jsonify({'type': 1, 'token': token.decode('UTF-8')})
-        response.headers.add("Access-Control-Allow-Methods", "POST")
-        response.headers.add("x-access-token", token.decode('UTF-8'))
+#     data = db.get_user_details(username, password)
+#     #print('data', data)
+#     if data['user_id'] != -1:
+#         token = jwt.encode({'user_id': data['user_id'],
+#                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
+#                            app.config['SECRET_KEY'])
+#         response = jsonify({'type': 1, 'token': token.decode('UTF-8')})
+#         response.headers.add("Access-Control-Allow-Methods", "POST")
+#         response.headers.add("x-access-token", token.decode('UTF-8'))
         
-    else:
-        result = {'type': 0, 'msg': 'Login failed'}
-        response = jsonify({'result': result})
-    #print('response', response)
-    return response
+#     else:
+#         result = {'type': 0, 'msg': 'Login failed'}
+#         response = jsonify({'result': result})
+#     #print('response', response)
+#     return response
 
 @app.route('/getAccessLevels', methods=['GET'])
 @token_required
@@ -2957,141 +2961,163 @@ insert into dwell_zone_category(name) values('Tables');
 
 ############    Face Recognition API    ############
 
-@app.route('/frdashboard/')
-def send_fr_dash_home():
-    return send_from_directory('frsDashboard', 'index.html')
-
-
-@app.route('/frdashboard/<path:path>')
-def send_fr_dash_all(path):
-    return send_from_directory('frsDashboard', path)
-
-
-@app.route('/reg_img/<path:path>')
-def send_reg_img(path):
-    return send_from_directory('./', path)
-
 @app.route('/registerUser', methods=['POST'])
 @token_required
 def register_user(credentials):
+    try:
+        data = request.get_json()
+        images = data.get('img_paths')
+        user_name = data.get('user_name')
+        employee_id = data.get('employee_id').upper()
+        mobile = data.get('mobile')
+        email = data.get('email')
+        store_id = data.get('store_id')
 
-    images = request.get_json().get('img_paths')
-    user_name = request.get_json().get('user_name')
-    employee_id = request.get_json().get('employee_id').upper()
-    mobile = request.get_json().get('mobile')
-    email = request.get_json().get('email')
-    store_id = request.get_json().get('store_id')
+        status, message = db.register_user(user_name, employee_id, mobile, email, store_id)
+        if not status:
+            return jsonify(message)
 
-    status, message = db.register_user(user_name, employee_id, mobile, email, store_id)
-    if status is False:
-        return jsonify(message)
-
-    img_paths = []
-    os.makedirs(f'./data/reg_images/{employee_id}/', exist_ok=True)
-    for i, img in enumerate(images):
-        img = img.split(',')[-1]
-        path = f'{employee_id}_{i}.png'
-        with open(f'./data/reg_images/{employee_id}/{path}', "wb") as fh:
-            fh.write(base64.b64decode(img))
-        img_paths.append(path)
-
-    if img_paths != []:
-        register_id = message['user_id']
-        status, image_message = db.add_user_images(register_id, img_paths)
-        if status is False:
-            return jsonify(image_message)
-
-    return jsonify(message)
-
-@app.route('/getRegisterUsers', methods=['GET'])
-@token_required
-def get_register_users(credentials):
-    # Set default values if not provided
-    page_no = request.values.get('page_no', 1, int)
-    page_limit = request.values.get('page_limit', 10, int)
-    store_id = request.values.get('store_id', 1, int)
-    user_data, count = db.get_registered_users(page_no - 1, page_limit, store_id)
-    return jsonify({'status':1, 'message':'successful', 'data': user_data, 'count':count})
-
-@app.route('/get_registered_user', methods=['GET'])
-@token_required
-def get_registered_user(credentials):
-    user_id = request.values.get('user_id', type = int)
-    status, data = db.get_registered_user(user_id)
-    if status:
-        return jsonify({'status': 1, 'message':'successful', 'data': data})
-    
-    else:
-        return jsonify({'status': 0, 'message':'User not found', 'data': {}})
-    
-@app.route('/editUser', methods=['POST'])
-@token_required
-def edit_user(credentials):
-    data = request.get_json()
-    reg_id = data.get('user_id')
-    user_id = data.get('employee_id')
-    user_name = data.get('user_name')
-    employee_id = data.get('employee_id').upper()
-    mobile = data.get('mobile')
-    email = data.get('email')
-
-    status, message = db.edit_registered_user(reg_id, employee_id, user_name, mobile, email)
-    if status is False:
-        return jsonify(message)
-
-    images = data.get('img_paths', [])
-    if images:
         img_paths = []
         os.makedirs(f'./data/reg_images/{employee_id}/', exist_ok=True)
         for i, img in enumerate(images):
             img = img.split(',')[-1]
-            path = f'{employee_id}_edit_{i}.png'
+            path = f'{employee_id}_{i}.png'
             with open(f'./data/reg_images/{employee_id}/{path}', "wb") as fh:
                 fh.write(base64.b64decode(img))
             img_paths.append(path)
 
-        status, image_message = db.edit_registered_user_images(reg_id, img_paths)
-        if status is False:
-            return jsonify(image_message)
+        if img_paths:
+            register_id = message['user_id']
+            status, image_message = db.add_user_images(register_id, img_paths)
+            if not status:
+                return jsonify(image_message)
 
-    return jsonify(message)
+        return jsonify(message)
+
+    except Exception as e:
+        logger.exception("Error in register_user")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+
+@app.route('/getRegisterUsers', methods=['GET'])
+@token_required
+def get_register_users(credentials):
+    try:
+        page_no = request.values.get('page_no', 1, int)
+        page_limit = request.values.get('page_limit', 10, int)
+        store_id = request.values.get('store_id', 1, int)
+
+        user_data, count = db.get_registered_users(page_no - 1, page_limit, store_id)
+        return jsonify({'status': 1, 'message': 'successful', 'data': user_data, 'count': count})
+    except Exception as e:
+        logger.exception("Error in get_register_users")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+
+@app.route('/get_registered_user', methods=['GET'])
+@token_required
+def get_registered_user(credentials):
+    try:
+        user_id = request.values.get('user_id', type=int)
+        status, data = db.get_registered_user(user_id)
+
+        if status:
+            return jsonify({'status': 1, 'message': 'successful', 'data': data})
+        else:
+            return jsonify({'status': 0, 'message': 'User not found', 'data': {}})
+    except Exception as e:
+        logger.exception("Error in get_registered_user")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+
+@app.route('/editUser', methods=['POST'])
+@token_required
+def edit_user(credentials):
+    try:
+        data = request.get_json()
+        reg_id = data.get('user_id')
+        employee_id = data.get('employee_id').upper()
+        user_name = data.get('user_name')
+        mobile = data.get('mobile')
+        email = data.get('email')
+
+        status, message = db.edit_registered_user(reg_id, employee_id, user_name, mobile, email)
+        if not status:
+            return jsonify(message)
+
+        images = data.get('img_paths', [])
+        if images:
+            img_paths = []
+            os.makedirs(f'./data/reg_images/{employee_id}/', exist_ok=True)
+            for i, img in enumerate(images):
+                img = img.split(',')[-1]
+                path = f'{employee_id}_edit_{i}.png'
+                with open(f'./data/reg_images/{employee_id}/{path}', "wb") as fh:
+                    fh.write(base64.b64decode(img))
+                img_paths.append(path)
+
+            status, image_message = db.edit_registered_user_images(reg_id, img_paths)
+            if not status:
+                return jsonify(image_message)
+
+        return jsonify(message)
+    except Exception as e:
+        logger.exception("Error in edit_user")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
 
 @app.route('/removeUser', methods=['POST'])
 @token_required
 def remove_user(credentials):
-    user_id = request.get_json().get('user_id')
-    deleted_ids = []
-    
-    for id in user_id:
-        status = db.delete_registered_user(id)
-        if status:
-            deleted_ids.append(id)
-            
-        else:
-            return jsonify({'status': 0, 'message': f'Failed to remove user with ID {id}', 'deleted_ids': deleted_ids})
+    try:
+        user_ids = request.get_json().get('user_id')
+        deleted_ids = []
 
-    return jsonify({'status': 1, 'message': 'User(s) removed successfully', 'deleted_ids': deleted_ids})
+        for uid in user_ids:
+            status = db.delete_registered_user(uid)
+            if status:
+                deleted_ids.append(uid)
+            else:
+                return jsonify({'status': 0, 'message': f'Failed to remove user with ID {uid}', 'deleted_ids': deleted_ids})
+
+        return jsonify({'status': 1, 'message': 'User(s) removed successfully', 'deleted_ids': deleted_ids})
+    except Exception as e:
+        logger.exception("Error in remove_user")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
 
 @app.route('/userSync', methods=['GET'])
 def get_user_changes():
-    new_data = {}
-    edit_data = {}
-    deleted_ids = []
-
-    data = request.get_json()
-    # data = json.loads(data)
-    store_id = list(data.keys())[0]
-
     try:
+        data = request.get_json()
+        store_id = list(data.keys())[0]
         timestamp = data[store_id]
-        timestamp = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S.%f')
-        new_data, edit_data, deleted_ids = db.get_register_changes(timestamp, store_id)
-        timestamp = str(datetime.datetime.now())
+
+        timestamp_dt = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S.%f')
+        flag, new_data, edit_data, deleted_ids = db.get_register_changes(timestamp_dt, store_id)
+        current_time = str(datetime.datetime.now())
+        if flag:
+            return jsonify({
+                'status': 1,
+                'new': new_data,
+                'edited': edit_data,
+                'deleted': deleted_ids,
+                'timestamp': current_time
+            })
+            
+        else:
+            return jsonify({
+                'status': 0,
+                'message': 'Database Operation error',
+                'new': {},
+                'edited': {},
+                'deleted': [],
+                'timestamp': current_time
+            })
     except Exception as e:
-        timestamp = data[store_id]
-        logger.exception('Failed user sync')
-    response = jsonify({'new': new_data, 'edited': edit_data, 'deleted': deleted_ids, 'timestamp': timestamp})
-    return response
+        logger.exception("Error in get_user_changes")
+        return jsonify({'status': 0, 'message': 'Internal Server Error', 'new': {}, 'edited': {}, 'deleted': [], 'timestamp': data.get(store_id, "")})
+
 
 
 ####### for testing purpose ########

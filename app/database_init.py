@@ -177,6 +177,11 @@ class FootfallZoneLogs(Base):
     sync_status = Column(Boolean, default=False)
     img_sync_status = Column(Boolean, default=False)
     
+    bbox = Column(String) # this bbox is the match for the best image selected for the log
+    user_id = Column(String)
+    user_name = Column(String)
+    is_allowed = Column(Boolean)
+    
 
 class PersonType(Base):
     __tablename__ = 'person_type'
@@ -359,35 +364,36 @@ for i in range(0, 512):
 
 Embeddings = type('embeddings', (Base,), attr_dict)
 
-# DATABASE_URL = os.getenv('DATABASE_URL')
-# if not DATABASE_URL:
-#     engine = create_engine('sqlite:///data/database.db', echo=False)
-# else:
-#     database_path = 'postgresql://mialo_user:mialo123@0.0.0.0:5434/retailsense_client'
-#     engine = create_engine(DATABASE_URL, echo=False)
+DATABASE_URL = os.getenv('DATABASE_URL')
+if not DATABASE_URL:
+    engine = create_engine('sqlite:///data/database.db', echo=False)
+else:
+    engine = create_engine(DATABASE_URL, echo=False)
 
-database_path = 'postgresql://mialo_user:mialo123@0.0.0.0:5434/retailsense_client'
+# database_path = 'postgresql://user:pw@ip:5432/retailsense_client'
 
-# Parse DB URL
-url = make_url(database_path)
-db_name = url.database
-tmp_url = url.set(database='postgres')
+# if database_path:
+#     # Parse DB URL
+#     url = make_url(database_path)
+#     db_name = url.database
+#     tmp_url = url.set(database='postgres')
 
-# Connect to default 'postgres' DB to check/create target DB
-conn = psycopg2.connect(
-    dbname='postgres',
-    user=url.username,
-    password=url.password,
-    host=url.host,
-    port=url.port
-)
-conn.autocommit = True
-cur = conn.cursor()
-cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
-exists = cur.fetchone()
-if not exists:
-    cur.execute(f'CREATE DATABASE "{db_name}"')
-cur.close()
-conn.close()
-engine = create_engine(database_path, echo=False)
+#     # Connect to default 'postgres' DB to check/create target DB
+#     conn = psycopg2.connect(
+#         dbname='postgres',
+#         user=url.username,
+#         password=url.password,
+#         host=url.host,
+#         port=url.port
+#     )
+#     conn.autocommit = True
+#     cur = conn.cursor()
+#     cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
+#     exists = cur.fetchone()
+#     if not exists:
+#         cur.execute(f'CREATE DATABASE "{db_name}"')
+#     cur.close()
+#     conn.close()
+#     engine = create_engine(database_path, echo=False)
+
 Base.metadata.create_all(engine)

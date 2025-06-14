@@ -348,7 +348,7 @@ class Database:
 
         result = session.query(FootfallZoneLogs.direction,func.count(FootfallZoneLogs.log_id).label('Count')) \
                         .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                        .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id) \
+                        .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id, FootfallZoneLogs.user_id==None) \
                         .group_by(FootfallZoneLogs.direction).all()
         for direction,count in result:
             if direction == 0:
@@ -369,7 +369,7 @@ class Database:
         try:
             result = session.query(func.extract('hour',FootfallZoneLogs.timestamp).label('h'),FootfallZoneLogs.gender,func.count(FootfallZoneLogs.log_id).label('count')) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id,FootfallZoneLogs.direction == 0) 
+                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id,FootfallZoneLogs.direction == 0, FootfallZoneLogs.user_id==None) \
             
             if zone_id:
                 result = result.filter(FootfallZoneLogs.zone_id==zone_id)
@@ -381,7 +381,7 @@ class Database:
             
             result_0 = session.query(func.cast(FootfallZoneLogs.timestamp,Time).label('Time'),FootfallZoneLogs.direction) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id)
+                            .filter(func.cast(FootfallZoneLogs.timestamp,Date) == date,Zone.store_id == store_id, FootfallZoneLogs.user_id==None) \
         
             if zone_id:
                 result_0 = result_0.filter(FootfallZoneLogs.zone_id==zone_id)
@@ -401,16 +401,16 @@ class Database:
             for hour, gender, count in result:
                 hour = int(hour)
                 # {0:"Male", 1:"Female"}
-                gender_label = "male" if gender == 0 else "female"
+                gender_label = "Male" if gender == 0 else "Female"
     
                 if hour not in data:
-                    data[hour] = {"female": 0, "male": 0,"total":0}
+                    data[hour] = {"Female": 0, "Male": 0,"Total":0}
     
                 data[hour][gender_label] += count
-                data[hour]["total"] += count
+                data[hour]["Total"] += count
             for hour in range(24):
                 if hour not in data:
-                    data[hour] = {"female": 0, "male": 0, "total":0}
+                    data[hour] = {"Female": 0, "Male": 0, "Total":0}
 
             sorted_data = {i:data[i] for i in sorted(list(data.keys()))}
             
@@ -437,7 +437,7 @@ class Database:
         try:
             result = session.query(FootfallZoneLogs.gender,func.count(FootfallZoneLogs.log_id).label('Count')) \
                             .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) 
+                            .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),Zone.store_id == store_id,FootfallZoneLogs.direction == 0, FootfallZoneLogs.user_id==None) 
             
             if zone_id:
                 result = result.filter(FootfallZoneLogs.zone_id==zone_id)
@@ -447,9 +447,9 @@ class Database:
             for gender,count in result:
                 # {0:"Male", 1:"Female"}
                 if gender == 0:
-                    data["male"] = count
+                    data["Male"] = count
                 if gender == 1:
-                    data["female"] = count
+                    data["Female"] = count
 
         except Exception as e:
             logger.exception(f"Failed to get gender demographics data, {e}")
@@ -464,47 +464,45 @@ class Database:
         #from_date = datetime.datetime.strptime(from_date,"%Y-%m-%d")
         #to_date = datetime.datetime.strptime(to_date,"%Y-%m-%d")
         #to_date = datetime.datetime.combine(to_date,datetime.time(23,59,59))
-        age_groups = [0,13,17,24,34,44,54,64,120]
+        # Define age groups as (from_age, to_age, group_name)
+        age_groups = [
+            (0, 12, 'Child'),
+            (13, 17, 'Teen'),
+            (18, 24, 'Young Adult'),
+            (25, 44, 'Adult'),
+            (45, 64, 'Middle Aged'),
+            (65, 120, 'Senior')
+        ]
         data = {}
 
         try:
-            for ix,age in enumerate(age_groups):
-
-                from_age = age_groups[ix]+1
-                to_age = age_groups[ix+1]
-            
+            for from_age, to_age, group_name in age_groups:
                 result = session.query(FootfallZoneLogs.gender,FootfallZoneLogs.age,func.count(FootfallZoneLogs.log_id).label('Count')) \
                                 .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                                .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),FootfallZoneLogs.age.between(from_age,to_age),Zone.store_id == store_id,FootfallZoneLogs.direction == 0) 
-                
+                                .filter(FootfallZoneLogs.timestamp.between(from_date,to_date),FootfallZoneLogs.age.between(from_age,to_age),Zone.store_id == store_id,FootfallZoneLogs.direction == 0, FootfallZoneLogs.user_id==None) 
                 if zone_id:
                     result = result.filter(FootfallZoneLogs.zone_id==zone_id)
-    
                 result = result.group_by(FootfallZoneLogs.gender) \
                                 .group_by(FootfallZoneLogs.age) \
                                 .all()
-                
-                data[f'{from_age}-{to_age}'] = {'total':0,'female':0,'male':0}
+                data[group_name] = {'Total':0,'Female':0,'Male':0}
                 for gender,age,count in result:
-                    data[f'{from_age}-{to_age}']['total'] += count
+                    data[group_name]['Total'] += count
                     if gender == 0:
-                        data[f'{from_age}-{to_age}']['female'] += count
+                        data[group_name]['Male'] += count
                     if gender == 1:
-                        data[f'{from_age}-{to_age}']['male'] += count
-
-                if True:# remove the 0 valued items for the ui
-                    if data[f'{from_age}-{to_age}']['total'] == 0:
-                        del data[f'{from_age}-{to_age}']
-
+                        data[group_name]['Female'] += count
+                # Remove 0-valued groups for UI
+                if data[group_name]['Total'] == 0:
+                    del data[group_name]
         except Exception as e:
             logger.exception(f"Failed to get age demographics data, {e}")
             session.rollback()
-
         finally:
             session.close()
             return data
 
-    def add_footfall_log(self, camera_id, zone_id, track_id, age, gender, direction, person_distance, person_type, timestamp, image_path, image):
+    def add_footfall_log(self, camera_id, zone_id, track_id, age, gender, direction, person_distance, person_type, timestamp, image_path, image, bbox, user_id, user_name, is_allowed):
         session = self.Session()               
         try:                                       
             log = FootfallZoneLogs(camera_id=camera_id,
@@ -517,7 +515,12 @@ class Database:
                        person_type= person_type,
                        timestamp=timestamp,
                        image_path = image_path,
-                       image = image)
+                       image = image,
+                       bbox = bbox,
+                       user_id = user_id,
+                       user_name = user_name,
+                       is_allowed = is_allowed)
+            
             session.add(log)                                                  
             session.commit()
             
@@ -1526,83 +1529,87 @@ class Database:
         # Return the time in 12-hour format as a string
         return f"{hour_12} {period}"
 
-    def get_entry_occupancy_count(self,store_id, from_date, to_date, zone_id):
-        ''' sample output - 
-        {
-            "total_visit": {"count": 1000,"growth_percentage": "+20"},
-            "exit_count": 800,
-            "total_visit_peak_hour": {"time_range": "5:00PM TO 6:00PM","visitor_count": 420},
-            "type":1
-        }
-        '''
+    def get_entry_occupancy_count(self, store_id, from_date, to_date, zone_id):
         try:
             session = self.Session()
             data = {
-                "total_visit": {"count": None,"growth_percentage": None},
+                "total_visit": {"count": None, "growth_percentage": None},
                 "exit_count": None,
                 "total_visit_peak_hour": {"time_range": None, "visitor_count": None},
-                "type":0,
-                'msg':''
+                "employee_count": None,
+                "type": 0,
+                'msg': ''
             }
 
             from_previous_day = from_date - datetime.timedelta(days=1)
             to_previous_day = to_date - datetime.timedelta(days=1)
 
             result = session.query(FootfallZoneLogs) \
-                            .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(Zone.store_id == store_id)
+                .join(Zone, Zone.zone_id == FootfallZoneLogs.zone_id) \
+                .filter(Zone.store_id == store_id,FootfallZoneLogs.user_id.is_(None))  # Exclude employee logs
 
             if zone_id:
-                result = result.filter(FootfallZoneLogs.zone_id==zone_id)
+                result = result.filter(FootfallZoneLogs.zone_id == zone_id)
 
-            current_day_result = result\
-                            .filter(FootfallZoneLogs.timestamp >= from_date)\
-                            .filter(FootfallZoneLogs.timestamp <= to_date)
+            current_day_result = result \
+                .filter(FootfallZoneLogs.timestamp >= from_date) \
+                .filter(FootfallZoneLogs.timestamp <= to_date)
 
-            # direction - 0=Entry, 1=Exit, -1=Unknown
-            current_day_entry_result = current_day_result.filter(FootfallZoneLogs.direction==0).count()
-            current_day_exit_result = current_day_result.filter(FootfallZoneLogs.direction==1).count()
+            current_day_entry_result = current_day_result.filter(FootfallZoneLogs.direction == 0).count()
+            current_day_exit_result = current_day_result.filter(FootfallZoneLogs.direction == 1).count()
 
-            previous_day_result = result\
-                            .filter(FootfallZoneLogs.timestamp >= from_previous_day)\
-                            .filter(FootfallZoneLogs.timestamp <= to_previous_day)
+            previous_day_result = result \
+                .filter(FootfallZoneLogs.timestamp >= from_previous_day) \
+                .filter(FootfallZoneLogs.timestamp <= to_previous_day)
 
-            previous_day_entry_result = previous_day_result.filter(FootfallZoneLogs.direction==0).count()
-            previous_day_exit_result = previous_day_result.filter(FootfallZoneLogs.direction==1).count()
-            
+            previous_day_entry_result = previous_day_result.filter(FootfallZoneLogs.direction == 0).count()
+            previous_day_exit_result = previous_day_result.filter(FootfallZoneLogs.direction == 1).count()
+
             data['total_visit']['count'] = current_day_entry_result
             if previous_day_entry_result:
-                growth_percentage = ((current_day_entry_result-previous_day_entry_result)/previous_day_entry_result)*100
+                growth_percentage = ((current_day_entry_result - previous_day_entry_result) / previous_day_entry_result) * 100
             elif data['total_visit']['count']:
                 growth_percentage = 100
             else:
                 growth_percentage = 0
             data['total_visit']['growth_percentage'] = str(round(growth_percentage, 2))
-
             data['exit_count'] = current_day_exit_result
 
-            hour_result = session.query(func.extract('hour', FootfallZoneLogs.timestamp).label('h'),
-                                            func.count(FootfallZoneLogs.log_id).label('count'))\
-                            .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id) \
-                            .filter(Zone.store_id == store_id)\
-                            .filter(FootfallZoneLogs.timestamp >= from_date)\
-                            .filter(FootfallZoneLogs.timestamp <= to_date)\
-                            .filter(FootfallZoneLogs.direction == 0)
-            
-            if zone_id:
-                hour_result = hour_result.filter(FootfallZoneLogs.zone_id==zone_id)
-                
-            hour_result = hour_result\
-                            .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
-                            .order_by(func.count(FootfallZoneLogs.log_id).desc()) \
-                            .limit(1) \
-                            .first()
+            employee_query = session.query(func.count(FootfallZoneLogs.log_id)) \
+                .join(Zone, Zone.zone_id == FootfallZoneLogs.zone_id) \
+                .filter(Zone.store_id == store_id) \
+                .filter(FootfallZoneLogs.timestamp >= from_date) \
+                .filter(FootfallZoneLogs.timestamp <= to_date) \
+                .filter(FootfallZoneLogs.user_id.isnot(None))
 
-                            #.order_by(func.date_trunc('hour', FootfallZoneLogs.timestamp)) \
+            if zone_id:
+                employee_query = employee_query.filter(FootfallZoneLogs.zone_id == zone_id)
+
+            data['employee_count'] = employee_query.scalar()
+
+            hour_result = session.query(
+                func.extract('hour', FootfallZoneLogs.timestamp).label('h'),
+                func.count(FootfallZoneLogs.log_id).label('count')) \
+                .join(Zone, Zone.zone_id == FootfallZoneLogs.zone_id) \
+                .filter(Zone.store_id == store_id) \
+                .filter(FootfallZoneLogs.timestamp >= from_date) \
+                .filter(FootfallZoneLogs.timestamp <= to_date) \
+                .filter(FootfallZoneLogs.direction == 0) \
+                .filter(FootfallZoneLogs.user_id.is_(None))  # Exclude employee logs
+
+            if zone_id:
+                hour_result = hour_result.filter(FootfallZoneLogs.zone_id == zone_id)
+
+            hour_result = hour_result \
+                .group_by(func.extract('hour', FootfallZoneLogs.timestamp)) \
+                .order_by(func.count(FootfallZoneLogs.log_id).desc()) \
+                .limit(1) \
+                .first()
 
             if hour_result:
-                data['total_visit_peak_hour']['time_range'] = self.convert_to_12hr_format(hour_result[0]) + " TO " + self.convert_to_12hr_format(hour_result[0]+1)
+                data['total_visit_peak_hour']['time_range'] = self.convert_to_12hr_format(hour_result[0]) + " TO " + self.convert_to_12hr_format(hour_result[0] + 1)
                 data['total_visit_peak_hour']['visitor_count'] = hour_result[1]
+
             data['type'] = 1
 
         except Exception as e:
@@ -1648,7 +1655,8 @@ class Database:
             result = session.query(FootfallZoneLogs)\
                     .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
                     .filter(Zone.store_id == store_id)\
-                    .filter(FootfallZoneLogs.direction==0)
+                    .filter(FootfallZoneLogs.direction==0) \
+                    .filter(FootfallZoneLogs.user_id.is_(None))  # Exclude employee logs
             
             if zone_id:
                 result = result.filter(FootfallZoneLogs.zone_id==zone_id)
@@ -1684,7 +1692,8 @@ class Database:
             result = session.query(FootfallZoneLogs)\
                     .join(Zone,Zone.zone_id == FootfallZoneLogs.zone_id)\
                     .filter(Zone.store_id == store_id)\
-                    .filter(FootfallZoneLogs.direction==0)
+                    .filter(FootfallZoneLogs.direction==0) \
+                    .filter(FootfallZoneLogs.user_id.is_(None))  # Exclude employee logs
             
             if zone_id:
                 result = result.filter(FootfallZoneLogs.zone_id==zone_id)
@@ -1717,6 +1726,7 @@ class Database:
                 .filter(FootfallZoneLogs.direction==0)\
                 .filter(FootfallZoneLogs.timestamp>=from_date)\
                 .filter(FootfallZoneLogs.timestamp<=to_date)\
+                .filter(FootfallZoneLogs.user_id.is_(None))\
                 .group_by(Zone.zone_name)\
                 .all()
 
@@ -1738,7 +1748,7 @@ class Database:
             
             results = session.query(Zone.zone_name, FootfallZoneLogs.direction, func.count(FootfallZoneLogs.log_id).label('footfall_count'))\
                 .join(FootfallZoneLogs, FootfallZoneLogs.zone_id == Zone.zone_id)\
-                .filter(Zone.store_id==store_id)
+                .filter(Zone.store_id==store_id, FootfallZoneLogs.user_id.is_(None))\
             
             if zone_id:
                 results = results.filter(FootfallZoneLogs.zone_id==zone_id)
@@ -2574,36 +2584,58 @@ class Database:
             data = []
             count = 0
 
-            if page_no<0:
+            if page_no < 0:
                 page_no = 0
 
             starting = int(page_no) * int(page_limit)
 
-            results = session.query(FootfallZoneLogs, Zone, Stores)\
-                .join(Zone, Zone.zone_id==FootfallZoneLogs.zone_id)\
-                .join(Stores, Zone.store_id==Stores.id)\
-                .filter(FootfallZoneLogs.timestamp>=from_date)\
-                .filter(FootfallZoneLogs.timestamp<=to_date)\
-                .filter(Zone.store_id==store_id)
+            results = session.query(FootfallZoneLogs, Zone, Stores) \
+                .join(Zone, Zone.zone_id == FootfallZoneLogs.zone_id) \
+                .join(Stores, Zone.store_id == Stores.id) \
+                .filter(FootfallZoneLogs.timestamp >= from_date) \
+                .filter(FootfallZoneLogs.timestamp <= to_date) \
+                .filter(Zone.store_id == store_id)
 
             count = results.count()
 
             results = results.order_by(FootfallZoneLogs.log_id.desc()).limit(page_limit).offset(starting)
-            
-            direction_label = {0:'Entry', 1:'Exit'}
-            gender_label = {0:'Male', 1:'Female', None:None}#{0:"Male", 1:"Female"}
+
+            direction_label = {0: 'Entry', 1: 'Exit'}
+            gender_label = {0: 'Male', 1: 'Female', None: None}
+
+            def get_age_group(age):
+                if age is None:
+                    return None
+                if age <= 12:
+                    return "Child"
+                elif age <= 17:
+                    return "Teen"
+                elif age <= 24:
+                    return "Young Adult"
+                elif age <= 44:
+                    return "Adult"
+                elif age <= 64:
+                    return "Middle Aged"
+                else:
+                    return "Senior"
+
             for result in results:
+                employee = False
+                age_group = get_age_group(result.FootfallZoneLogs.age)
+                if result.FootfallZoneLogs.user_id:
+                    employee = True
                 data.append({
                     'log_id': result.FootfallZoneLogs.log_id,
                     'date': result.FootfallZoneLogs.timestamp.date().isoformat(),
                     'time': result.FootfallZoneLogs.timestamp.time().isoformat().split('.')[0],
                     'direction': direction_label[result.FootfallZoneLogs.direction],
                     'zone_name': result.Zone.zone_name,
-                    'age': result.FootfallZoneLogs.age,
-                    'gender': gender_label[result.FootfallZoneLogs.gender], #if result.FootfallZoneLogs.gender else None,
+                    'age': age_group,
+                    'gender': gender_label[result.FootfallZoneLogs.gender],
                     'image': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=False),
                     'image_thumbnail': image_util.get_image_url(result.FootfallZoneLogs.image, thumbnail=True),
-                    })
+                    'is_employee': employee,
+                })
 
         except Exception as e:
             logger.exception(f'error in raw_logs_footfall_zone - {e}')
@@ -2611,6 +2643,7 @@ class Database:
         finally:
             session.close()
             return count, data
+
 
     def raw_logs_dwell_zone(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
         page_limit = 10
@@ -4025,7 +4058,9 @@ class Database:
             session.close()
             return True, result
         except Exception as e:
-            traceback.print_exc()
+            logger.exception(f"Failed to get registered user: {e}")
+            session.rollback()
+        
         session.close()
         return False, {}
 
@@ -4076,29 +4111,6 @@ class Database:
             logger.exception(f'Failed to add images to db:{e}')
             return False, {'status': 0, 'message': 'Failed  to edit images in db'}
 
-    def hard_delete_user(self, register_id):
-        session = self.Session
-
-        try:
-            session.query(RegisteredImages).filter(RegisteredImages.register_id == register_id).delete()
-            # session.delete(image_result)
-
-            session.query(Embeddings).filter(Embeddings.register_id == register_id).delete()
-            # session.delete(embedding_result)
-
-            user_result = session.query(RegisteredUsers).get(register_id)
-            session.delete(user_result)
-
-            session.commit()
-            session.close()
-
-            return True, {'type': 1, 'msg': 'User deleted'}
-        except Exception as e:
-            traceback.print_exc()
-            session.rollback()
-            session.close
-            return False, {'type': 0, 'msg': 'Failed to delete user'}
-
     def delete_registered_user(self, register_id):
         session = self.Session()
 
@@ -4124,6 +4136,7 @@ class Database:
         new_data = {}
         edit_data = {}
         deleted_ids = []
+        flag = False
         try:
             # Filter users greater than given timestamp
             result = session.query(RegisteredUsers, Embeddings) \
@@ -4167,12 +4180,13 @@ class Database:
                     edit_data[register_id]['embeddings'][embedding_class] = embeddings.tolist()
 
         except Exception as e:
-            traceback.print_exc()
+            logger.exception(f'Error in get_register_changes - {e}')
+            session.rollback()
+            return flag, {}, {}, []
         finally:
             session.close()
-
-        deleted_ids = list(set(deleted_ids))
-        return new_data, edit_data, deleted_ids
+            deleted_ids = list(set(deleted_ids))
+            return flag, new_data, edit_data, deleted_ids
 
 
 ##### for testing purposes only #####
