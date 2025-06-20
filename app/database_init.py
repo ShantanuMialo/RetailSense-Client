@@ -365,6 +365,8 @@ for i in range(0, 512):
 Embeddings = type('embeddings', (Base,), attr_dict)
 
 DATABASE_URL = os.getenv('DATABASE_URL')
+print('DATABASE_URL', DATABASE_URL)
+
 if not DATABASE_URL:
     engine = create_engine('sqlite:///data/database.db', echo=False)
 else:

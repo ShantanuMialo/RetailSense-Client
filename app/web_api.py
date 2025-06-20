@@ -496,6 +496,7 @@ def get_demographics(credentials):
 @app.route('/footfall_zone_log_sync', methods=['POST'])
 def footfall_zone_log_sync():
     try:
+        print('footfall_zone_log_sync api called')
         data = request.get_json()
         # data = json.loads(data)
         key = list(data.keys())[0]
@@ -537,11 +538,12 @@ def footfall_zone_log_sync():
 @app.route('/sync_image', methods=['POST'])
 def sync_image():
     try:
+        print('sync_image api called')
         data = request.get_json()
         data = json.loads(data)
         img = data['img']
         filename = data['name']
-
+        print('image sync - ', filename)
         # TODO Change to appropriate path
         path = filename
         with open(path, "wb") as fh:
@@ -550,6 +552,7 @@ def sync_image():
         return jsonify({'status': 1})
     except Exception as e:
         traceback.print_exc()
+        print('sync_image err', e)
         return jsonify({'status': 0, 'error': f'{e}'})
     
 @app.route('/')
@@ -591,33 +594,32 @@ def create_users(credentials):
     output = db.create_users(username, password, name, role_id, designation, session_time)
     return jsonify({'data': output})
 
-# @app.route('/loginCheck', methods=['POST'])
-# def login_check():
-#     token = None
-#     '''
-#     {"password":"admin@123",
-#     "username":"admin"
-#     }
-#     '''
-#     password = request.get_json().get('password')
-#     username = request.get_json().get('username')
-#     #print('login_check', username, password)
-
-#     data = db.get_user_details(username, password)
-#     #print('data', data)
-#     if data['user_id'] != -1:
-#         token = jwt.encode({'user_id': data['user_id'],
-#                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
-#                            app.config['SECRET_KEY'])
-#         response = jsonify({'type': 1, 'token': token.decode('UTF-8')})
-#         response.headers.add("Access-Control-Allow-Methods", "POST")
-#         response.headers.add("x-access-token", token.decode('UTF-8'))
+@app.route('/loginCheck', methods=['POST'])
+def login_check():
+    token = None
+    '''
+    {"password":"admin@123",
+    "username":"admin"
+    }
+    '''
+    password = request.get_json().get('password')
+    username = request.get_json().get('username')
+    print('login_check', username, password)
+    data = db.get_user_details(username, password)
+    #print('data', data)
+    if data['user_id'] != -1:
+        token = jwt.encode({'user_id': data['user_id'],
+                            'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
+                           app.config['SECRET_KEY'])
+        response = jsonify({'type': 1, 'token': token.decode('UTF-8')})
+        response.headers.add("Access-Control-Allow-Methods", "POST")
+        response.headers.add("x-access-token", token.decode('UTF-8'))
         
-#     else:
-#         result = {'type': 0, 'msg': 'Login failed'}
-#         response = jsonify({'result': result})
-#     #print('response', response)
-#     return response
+    else:
+        result = {'type': 0, 'msg': 'Login failed'}
+        response = jsonify({'result': result})
+    #print('response', response)
+    return response
 
 @app.route('/getAccessLevels', methods=['GET'])
 @token_required
@@ -3095,6 +3097,7 @@ def get_user_changes():
 
         timestamp_dt = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S.%f')
         flag, new_data, edit_data, deleted_ids = db.get_register_changes(timestamp_dt, store_id)
+        print('?user ', flag, len(new_data), len(edit_data), len(deleted_ids)) 
         current_time = str(datetime.datetime.now())
         if flag:
             return jsonify({
@@ -3115,12 +3118,13 @@ def get_user_changes():
                 'timestamp': current_time
             })
     except Exception as e:
-        logger.exception("Error in get_user_changes")
+        logger.exception(f"Error in get_user_changes-{e}")
         return jsonify({'status': 0, 'message': 'Internal Server Error', 'new': {}, 'edited': {}, 'deleted': [], 'timestamp': data.get(store_id, "")})
 
 
 
 ####### for testing purpose ########
+"""
 @app.route('/loginCheck', methods=['POST'])
 def login_check():
     password = request.get_json().get('password')
@@ -3138,7 +3142,7 @@ def login_check():
         response.headers.add("Access-Control-Allow-Methods", "POST")
 
     return response
-
+"""
 
 @app.route('/loginEntry', methods=['POST'])
 def login_entry():
