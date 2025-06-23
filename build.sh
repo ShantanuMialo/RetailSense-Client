@@ -1,4 +1,4 @@
 #!/bin/bash
 
-docker build -f Dockerfile.slim -t harristeeter/retailsense:client .
-# docker push harristeeter/retailsense:client
+docker build -f Dockerfile -t mialo/retailsense:client .
+docker push mialo/retailsense:client
