@@ -12,7 +12,15 @@ gunicorn==20.1.0
 numpy==1.24.4
 Pillow
 Werkzeug==2.2.2
-opencv-python
+opencv-python==4.4.0.40
 pandas
 openpyxl
 flask-sock
+onnxruntime==1.19.2
+scikit-image==0.21.0
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.0.1
+torchvision==0.15.2
+torchaudio==2.0.2
+

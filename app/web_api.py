@@ -496,7 +496,6 @@ def get_demographics(credentials):
 @app.route('/footfall_zone_log_sync', methods=['POST'])
 def footfall_zone_log_sync():
     try:
-        print('footfall_zone_log_sync api called')
         data = request.get_json()
         # data = json.loads(data)
         key = list(data.keys())[0]
@@ -538,12 +537,10 @@ def footfall_zone_log_sync():
 @app.route('/sync_image', methods=['POST'])
 def sync_image():
     try:
-        print('sync_image api called')
         data = request.get_json()
         data = json.loads(data)
         img = data['img']
         filename = data['name']
-        print('image sync - ', filename)
         # TODO Change to appropriate path
         path = filename
         with open(path, "wb") as fh:
@@ -552,7 +549,6 @@ def sync_image():
         return jsonify({'status': 1})
     except Exception as e:
         traceback.print_exc()
-        print('sync_image err', e)
         return jsonify({'status': 0, 'error': f'{e}'})
     
 @app.route('/')
@@ -604,9 +600,7 @@ def login_check():
     '''
     password = request.get_json().get('password')
     username = request.get_json().get('username')
-    print('login_check', username, password)
     data = db.get_user_details(username, password)
-    #print('data', data)
     if data['user_id'] != -1:
         token = jwt.encode({'user_id': data['user_id'],
                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
@@ -618,7 +612,6 @@ def login_check():
     else:
         result = {'type': 0, 'msg': 'Login failed'}
         response = jsonify({'result': result})
-    #print('response', response)
     return response
 
 @app.route('/getAccessLevels', methods=['GET'])
