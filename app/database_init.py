@@ -19,6 +19,11 @@ class Organizations(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
 
 
 class Stores(Base):
@@ -28,7 +33,11 @@ class Stores(Base):
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
     organization_id = Column(Integer, ForeignKey('organizations.id'))
-
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)
 
 class Devices(Base):
     __tablename__ = 'devices'
@@ -36,66 +45,113 @@ class Devices(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
-    device_key = Column(VARCHAR(500))
+    ip_address = Column(VARCHAR(500))
     store_id = Column(Integer, ForeignKey('stores.id'))
+    status = Column(Boolean, default=True)  # True for online, False for offline
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
+
 
 class Camera(Base):
     __tablename__ = 'camera'
     __table_args__ = {'extend_existing': True}
-    camera_id = Column(Integer, primary_key=True)
-    camera_name = Column(String)
-    camera_ip_address = Column(String)
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    ip_address = Column(String)
     device_id = Column(Integer, ForeignKey('devices.id')) #for syncing the camera details to the device
-    #need to check how to map the camera and device
-    username = Column(String)
-    password = Column(String)
-    rtsp_link = Column(String)
-    location = Column(String) #entry/exit/cash-counter
-    delete_status = Column(Boolean, default=False)
-    create_datetime = Column(DateTime, default=datetime.datetime.now)
-    last_updated_datetime = Column(DateTime, default=datetime.datetime.now)
+    rtsp_url = Column(String)
     store_id = Column(Integer, ForeignKey('stores.id'))
-    is_offline = Column(Boolean) #for alerts
-    offline_from = Column(DateTime) #for alerts
-    is_updated = Column(Boolean, default=False)#if True, then it needs to update to device
-
-class ZoneCategory(Base):
-    __tablename__ = 'zone_category'
-    __table_args__ = {'extend_existing': True}
-
-    zone_category_id = Column(Integer, primary_key=True)
-    zone_name = Column(VARCHAR(50))
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
     
     
 class Zone(Base):
     __tablename__ = 'zone'
     __table_args__ = {'extend_existing': True}
 
-    zone_id = Column(Integer, primary_key=True)
-    zone_name = Column(VARCHAR(50))
-    
-    zone_category_id = Column(Integer, ForeignKey('zone_category.zone_category_id'))
-    features_ids = Column(String)
-
+    id = Column(Integer, primary_key=True)
+    name = Column(VARCHAR(50))
     roi = Column(VARCHAR(50))
-    store_id = Column(Integer, ForeignKey('stores.id'))
-
     camera_id = Column(Integer, ForeignKey('camera.camera_id'))
-    delete_status = Column(Boolean, default=False)
-    is_updated = Column(Boolean, default=False)#if True, then it needs to update to device
-    create_datetime = Column(DateTime, default=datetime.datetime.now)
-    last_updated_datetime = Column(DateTime, default=datetime.datetime.now)
     created_by = Column(Integer, ForeignKey('user.user_id'))
-    updated_by = Column(Integer, ForeignKey('user.user_id'))
-    reference_id = Column(String) # used to find the same type of zones which are created together for different camera_ids
-    dwell_zone_minimum_time_threshold = Column(Integer)
-    dwell_zone_person_type = Column(String)
-    footfall_zone_people_counter_line = Column(String) # either it has single value or list, list tells the counter line
-    footfall_zone_point_for_count = Column(String) # either "bottom" or "center"
-    footfall_zone_detect_gender = Column(Boolean)
-    footfall_zone_detect_age = Column(Boolean)
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
 
-    dwell_zone_category_id = Column(Integer, ForeignKey('dwell_zone_category.id'))
+class ZoneBehaviours(Base):
+    __tablename__ = 'zone_behaviours'
+    __table_args__ = {'extend_existing': True}
+
+    id = Column(Integer, primary_key=True)
+    name = Column(VARCHAR(50))
+    code = Column(VARCHAR(50))
+
+
+class ZoneBehaviourAssignment(Base):
+    __tablename__ = 'zone_behaviour_assignment'
+    __table_args__ = {'extend_existing': True}
+
+    id = Column(Integer, primary_key=True)
+    zone_id = Column(Integer, ForeignKey('zone.id'))
+    behaviour_id = Column(Integer, ForeignKey('zone_behaviours.id'))
+    config = Column(JSONB)
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
+
+
+class ZoneTags(Base):
+    __tablename__ = 'zone_tags'
+    __table_args__ = {'extend_existing': True}
+
+    id = Column(Integer, primary_key=True)
+    name = Column(VARCHAR(50))
+    
+class ZoneTagAssignment(Base):
+    __tablename__ = 'zone_tag_assignment'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    zone_id = Column(Integer, ForeignKey('zone.id'))
+    tag_id = Column(Integer, ForeignKey('zone_tags.id'))
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
+
+
+class Events(Base):
+    __tablename__ = 'events'
+    __table_args__ = {'extend_existing': True}
+
+    id = Column(Integer, primary_key=True)
+    zone_id = Column(Integer, ForeignKey('zone.id'))
+    behaviour_id = Column(Integer, ForeignKey('zone_behaviours.id'))
+    track_id = Column(Integer)
+    event_type = Column(VARCHAR(50))  # e.g., 'entry', 'exit', 'dwell'
+    event_date = Column(DateTime, default=datetime.datetime.now)
+    event_time = Column(Time)
+    image_path = Column(String)
+    metadata = Column(JSONB)  # Additional metadata for the event
+    
+    name = Column(VARCHAR(50))
+    code = Column(VARCHAR(50))
+    description = Column(VARCHAR(500))
+    created_by = Column(Integer, ForeignKey('user.user_id'))
+    created_at = Column(DateTime, default=datetime.datetime.now)
+    modified_by = Column(Integer, ForeignKey('user.user_id'))
+    modified_at = Column(DateTime, default=datetime.datetime.now)
+    is_deleted = Column(Boolean, default=False)  # Soft delete flag
+
 
 class DwellZoneCategory(Base):
     __tablename__ = 'dwell_zone_category'
