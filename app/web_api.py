@@ -3153,3 +3153,559 @@ def login_entry():
     response.headers.add('Access-Control-Allow-Origin', '*')
     response.headers.add("Access-Control-Allow-Methods", "POST")
     return response
+
+# CRUD APIs for Organizations
+@app.route('/organizations', methods=['POST'])
+def create_organization(credentials):
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        created_by = data.get('created_by')
+        org_id = db.create_organization(name, created_by)
+        if org_id:
+            return jsonify({'id': org_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_organization')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/organizations/<int:org_id>', methods=['GET'])
+def get_organization(org_id):
+    try:
+        org = db.get_organization(org_id)
+        if org:
+            return jsonify({'id': org.id, 'name': org.name, 'created_by': org.created_by, 'created_at': org.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_organization')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/organizations/<int:org_id>', methods=['PUT'])
+def update_organization(org_id):
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        modified_by = data.get('modified_by')
+        success = db.update_organization(org_id, name, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_organization')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/organizations/<int:org_id>', methods=['DELETE'])
+def delete_organization(org_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_organization(org_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_organization')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for Stores
+@app.route('/stores', methods=['POST'])
+def create_store():
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        organization_id = data.get('organization_id')
+        created_by = data.get('created_by')
+        store_id = db.create_store(name, organization_id, created_by)
+        if store_id:
+            return jsonify({'id': store_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_store')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/stores/<int:store_id>', methods=['GET'])
+def get_store_by_id(store_id):
+    try:
+        store = db.get_store(store_id)
+        if store:
+            return jsonify({'id': store.id, 'name': store.name, 'organization_id': store.organization_id, 'created_by': store.created_by, 'created_at': store.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_store_by_id')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/stores/<int:store_id>', methods=['PUT'])
+def update_store(store_id):
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        modified_by = data.get('modified_by')
+        success = db.update_store(store_id, name, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_store')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/stores/<int:store_id>', methods=['DELETE'])
+def delete_store(store_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_store(store_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_store')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for Devices
+@app.route('/devices', methods=['POST'])
+def create_device():
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        ip_address = data.get('ip_address')
+        store_id = data.get('store_id')
+        status = data.get('status', True)
+        created_by = data.get('created_by')
+        device_id = db.create_device(name, ip_address, store_id, status, created_by)
+        if device_id:
+            return jsonify({'id': device_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_device')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/devices/<int:device_id>', methods=['GET'])
+def get_device(device_id):
+    try:
+        device = db.get_device(device_id)
+        if device:
+            return jsonify({'id': device.id, 'name': device.name, 'ip_address': device.ip_address, 'store_id': device.store_id, 'status': device.status, 'created_by': device.created_by, 'created_at': device.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_device')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/devices/<int:device_id>', methods=['PUT'])
+def update_device(device_id):
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        ip_address = data.get('ip_address')
+        status = data.get('status', True)
+        modified_by = data.get('modified_by')
+        success = db.update_device(device_id, name, ip_address, status, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_device')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/devices/<int:device_id>', methods=['DELETE'])
+def delete_device(device_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_device(device_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_device')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for Camera
+@app.route('/cameras', methods=['POST'])
+def create_camera():
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        ip_address = data.get('ip_address')
+        device_id = data.get('device_id')
+        rtsp_url = data.get('rtsp_url')
+        store_id = data.get('store_id')
+        created_by = data.get('created_by')
+        camera_id = db.create_camera(name, ip_address, device_id, rtsp_url, store_id, created_by)
+        if camera_id:
+            return jsonify({'id': camera_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_camera')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/cameras/<int:camera_id>', methods=['GET'])
+def get_camera(camera_id):
+    try:
+        camera = db.get_camera(camera_id)
+        if camera:
+            return jsonify({'id': camera.id, 'name': camera.name, 'ip_address': camera.ip_address, 'device_id': camera.device_id, 'rtsp_url': camera.rtsp_url, 'store_id': camera.store_id, 'created_by': camera.created_by, 'created_at': camera.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_camera')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/cameras/<int:camera_id>', methods=['PUT'])
+def update_camera(camera_id):
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        ip_address = data.get('ip_address')
+        rtsp_url = data.get('rtsp_url')
+        modified_by = data.get('modified_by')
+        success = db.update_camera(camera_id, name, ip_address, rtsp_url, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_camera')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/cameras/<int:camera_id>', methods=['DELETE'])
+def delete_camera(camera_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_camera(camera_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_camera')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for Zone
+@app.route('/zones', methods=['POST'])
+def create_zone():
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        roi = data.get('roi')
+        camera_id = data.get('camera_id')
+        created_by = data.get('created_by')
+        zone_id = db.create_zone(name, roi, camera_id, created_by)
+        if zone_id:
+            return jsonify({'id': zone_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_zone')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zones/<int:zone_id>', methods=['GET'])
+def get_zone(zone_id):
+    try:
+        zone = db.get_zone(zone_id)
+        if zone:
+            return jsonify({'id': zone.id, 'name': zone.name, 'roi': zone.roi, 'camera_id': zone.camera_id, 'created_by': zone.created_by, 'created_at': zone.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_zone')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zones/<int:zone_id>', methods=['PUT'])
+def update_zone(zone_id):
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        roi = data.get('roi')
+        modified_by = data.get('modified_by')
+        success = db.update_zone(zone_id, name, roi, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_zone')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zones/<int:zone_id>', methods=['DELETE'])
+def delete_zone(zone_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_zone(zone_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_zone')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for ZoneBehaviourAssignment
+@app.route('/zone_behaviour_assignments', methods=['POST'])
+def create_zone_behaviour_assignment():
+    try:
+        data = request.get_json()
+        zone_id = data.get('zone_id')
+        behaviour_id = data.get('behaviour_id')
+        config = data.get('config')
+        created_by = data.get('created_by')
+        zba_id = db.create_zone_behaviour_assignment(zone_id, behaviour_id, config, created_by)
+        if zba_id:
+            return jsonify({'id': zba_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_zone_behaviour_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zone_behaviour_assignments/<int:zba_id>', methods=['GET'])
+def get_zone_behaviour_assignment(zba_id):
+    try:
+        zba = db.get_zone_behaviour_assignment(zba_id)
+        if zba:
+            return jsonify({'id': zba.id, 'zone_id': zba.zone_id, 'behaviour_id': zba.behaviour_id, 'config': zba.config, 'created_by': zba.created_by, 'created_at': zba.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_zone_behaviour_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zone_behaviour_assignments/<int:zba_id>', methods=['PUT'])
+def update_zone_behaviour_assignment(zba_id):
+    try:
+        data = request.get_json()
+        config = data.get('config')
+        modified_by = data.get('modified_by')
+        success = db.update_zone_behaviour_assignment(zba_id, config, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_zone_behaviour_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zone_behaviour_assignments/<int:zba_id>', methods=['DELETE'])
+def delete_zone_behaviour_assignment(zba_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_zone_behaviour_assignment(zba_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_zone_behaviour_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for ZoneTagAssignment
+@app.route('/zone_tag_assignments', methods=['POST'])
+def create_zone_tag_assignment():
+    try:
+        data = request.get_json()
+        zone_id = data.get('zone_id')
+        tag_id = data.get('tag_id')
+        created_by = data.get('created_by')
+        zta_id = db.create_zone_tag_assignment(zone_id, tag_id, created_by)
+        if zta_id:
+            return jsonify({'id': zta_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_zone_tag_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zone_tag_assignments/<int:zta_id>', methods=['GET'])
+def get_zone_tag_assignment(zta_id):
+    try:
+        zta = db.get_zone_tag_assignment(zta_id)
+        if zta:
+            return jsonify({'id': zta.id, 'zone_id': zta.zone_id, 'tag_id': zta.tag_id, 'created_by': zta.created_by, 'created_at': zta.created_at, 'status': 1})
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_zone_tag_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zone_tag_assignments/<int:zta_id>', methods=['PUT'])
+def update_zone_tag_assignment(zta_id):
+    try:
+        data = request.get_json()
+        tag_id = data.get('tag_id')
+        modified_by = data.get('modified_by')
+        success = db.update_zone_tag_assignment(zta_id, tag_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in update_zone_tag_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/zone_tag_assignments/<int:zta_id>', methods=['DELETE'])
+def delete_zone_tag_assignment(zta_id):
+    try:
+        data = request.get_json()
+        modified_by = data.get('modified_by')
+        success = db.delete_zone_tag_assignment(zta_id, modified_by)
+        return jsonify({'status': 1 if success else 0})
+    except Exception as e:
+        logger.exception('Error in delete_zone_tag_assignment')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# CRUD APIs for Events
+@app.route('/events', methods=['POST'])
+def create_event():
+    try:
+        data = request.get_json()
+        event_id = db.create_event(
+            zone_id=data.get('zone_id'),
+            behaviour_id=data.get('behaviour_id'),
+            track_id=data.get('track_id'),
+            event_type=data.get('event_type'),
+            event_date=data.get('event_date'),
+            event_time=data.get('event_time'),
+            image_path=data.get('image_path'),
+            metadata=data.get('metadata'),
+            name=data.get('name'),
+            code=data.get('code'),
+            description=data.get('description'),
+            created_by=data.get('created_by')
+        )
+        if event_id:
+            return jsonify({'id': event_id, 'status': 1})
+        return jsonify({'status': 0}), 400
+    except Exception as e:
+        logger.exception('Error in create_event')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+@app.route('/events/<int:event_id>', methods=['GET'])
+def get_event(event_id):
+    try:
+        event = db.get_event(event_id)
+        if event:
+            return jsonify({
+                'id': event.id,
+                'zone_id': event.zone_id,
+                'behaviour_id': event.behaviour_id,
+                'track_id': event.track_id,
+                'event_type': event.event_type,
+                'event_date': event.event_date,
+                'event_time': event.event_time,
+                'image_path': event.image_path,
+                'metadata': event.metadata,
+                'name': event.name,
+                'code': event.code,
+                'description': event.description,
+                'created_by': event.created_by,
+                'created_at': event.created_at,
+                'modified_by': event.modified_by,
+                'modified_at': event.modified_at,
+                'status': 1
+            })
+        return jsonify({'status': 0}), 404
+    except Exception as e:
+        logger.exception('Error in get_event')
+        return jsonify({'status': 0, 'error': str(e)}), 500
+
+# GET APIs for ZoneBehaviours
+@app.route('/zone_behaviours', methods=['GET'])
+def get_zone_behaviours():
+    try:
+        behaviours = db.get_zone_behaviours()
+        result = [
+            {'id': b.id, 'name': b.name, 'code': b.code}
+            for b in behaviours
+        ]
+        return jsonify({'data': result, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_zone_behaviours')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# GET APIs for ZoneTags
+@app.route('/zone_tags', methods=['GET'])
+def get_zone_tags():
+    try:
+        tags = db.get_zone_tags()
+        result = [
+            {'id': t.id, 'name': t.name}
+            for t in tags
+        ]
+        return jsonify({'data': result, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_zone_tags')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all Organizations
+@app.route('/organizations/all', methods=['GET'])
+def get_all_organizations():
+    try:
+        orgs = db.get_all_organizations()
+        data = [
+            {'id': o.id, 'name': o.name, 'created_by': o.created_by, 'created_at': o.created_at, 'modified_by': o.modified_by, 'modified_at': o.modified_at}
+            for o in orgs
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_organizations')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all Stores
+@app.route('/stores/all', methods=['GET'])
+def get_all_stores():
+    try:
+        stores = db.get_all_stores()
+        data = [
+            {'id': s.id, 'name': s.name, 'organization_id': s.organization_id, 'created_by': s.created_by, 'created_at': s.created_at, 'modified_by': s.modified_by, 'modified_at': s.modified_at}
+            for s in stores
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_stores')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all Devices
+@app.route('/devices/all', methods=['GET'])
+def get_all_devices():
+    try:
+        devices = db.get_all_devices()
+        data = [
+            {'id': d.id, 'name': d.name, 'ip_address': d.ip_address, 'store_id': d.store_id, 'status': d.status, 'created_by': d.created_by, 'created_at': d.created_at, 'modified_by': d.modified_by, 'modified_at': d.modified_at}
+            for d in devices
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_devices')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all Cameras
+@app.route('/cameras/all', methods=['GET'])
+def get_all_cameras():
+    try:
+        cameras = db.get_all_cameras()
+        data = [
+            {'id': c.id, 'name': c.name, 'ip_address': c.ip_address, 'device_id': c.device_id, 'rtsp_url': c.rtsp_url, 'store_id': c.store_id, 'created_by': c.created_by, 'created_at': c.created_at, 'modified_by': c.modified_by, 'modified_at': c.modified_at}
+            for c in cameras
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_cameras')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all Zones
+@app.route('/zones/all', methods=['GET'])
+def get_all_zones():
+    try:
+        zones = db.get_all_zones()
+        data = [
+            {'id': z.id, 'name': z.name, 'roi': z.roi, 'camera_id': z.camera_id, 'created_by': z.created_by, 'created_at': z.created_at, 'modified_by': z.modified_by, 'modified_at': z.modified_at}
+            for z in zones
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_zones')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all ZoneBehaviourAssignments
+@app.route('/zone_behaviour_assignments/all', methods=['GET'])
+def get_all_zone_behaviour_assignments():
+    try:
+        zbas = db.get_all_zone_behaviour_assignments()
+        data = [
+            {'id': z.id, 'zone_id': z.zone_id, 'behaviour_id': z.behaviour_id, 'config': z.config, 'created_by': z.created_by, 'created_at': z.created_at, 'modified_by': z.modified_by, 'modified_at': z.modified_at}
+            for z in zbas
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_zone_behaviour_assignments')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all ZoneTagAssignments
+@app.route('/zone_tag_assignments/all', methods=['GET'])
+def get_all_zone_tag_assignments():
+    try:
+        ztas = db.get_all_zone_tag_assignments()
+        data = [
+            {'id': z.id, 'zone_id': z.zone_id, 'tag_id': z.tag_id, 'created_by': z.created_by, 'created_at': z.created_at, 'modified_by': z.modified_by, 'modified_at': z.modified_at}
+            for z in ztas
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_zone_tag_assignments')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})
+
+# Get all Events
+@app.route('/events/all', methods=['GET'])
+def get_all_events():
+    try:
+        events = db.get_all_events()
+        data = [
+            {'id': e.id, 'zone_id': e.zone_id, 'behaviour_id': e.behaviour_id, 'track_id': e.track_id, 'event_type': e.event_type, 'event_date': e.event_date, 'event_time': e.event_time, 'image_path': e.image_path, 'metadata': e.metadata, 'name': e.name, 'code': e.code, 'description': e.description, 'created_by': e.created_by, 'created_at': e.created_at, 'modified_by': e.modified_by, 'modified_at': e.modified_at}
+            for e in events
+        ]
+        return jsonify({'data': data, 'status': 1})
+    except Exception as e:
+        logger.exception('Error in get_all_events')
+        return jsonify({'data': [], 'status': 0, 'error': str(e)})

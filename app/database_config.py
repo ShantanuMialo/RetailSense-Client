@@ -30,6 +30,539 @@ logger = logging.getLogger(__name__)
 
 
 class Database:
+    def get_all_organizations(self):
+        session = self.Session()
+        try:
+            orgs = session.query(Organizations).filter_by(is_deleted=False).all()
+            return orgs
+        finally:
+            session.close()
+
+    def get_all_stores(self):
+        session = self.Session()
+        try:
+            stores = session.query(Stores).filter_by(is_deleted=False).all()
+            return stores
+        finally:
+            session.close()
+
+    def get_all_devices(self):
+        session = self.Session()
+        try:
+            devices = session.query(Devices).filter_by(is_deleted=False).all()
+            return devices
+        finally:
+            session.close()
+
+    def get_all_cameras(self):
+        session = self.Session()
+        try:
+            cameras = session.query(Camera).filter_by(is_deleted=False).all()
+            return cameras
+        finally:
+            session.close()
+
+    def get_all_zones(self):
+        session = self.Session()
+        try:
+            zones = session.query(Zone).filter_by(is_deleted=False).all()
+            return zones
+        finally:
+            session.close()
+
+    def get_all_zone_behaviour_assignments(self):
+        session = self.Session()
+        try:
+            zbas = session.query(ZoneBehaviourAssignment).filter_by(is_deleted=False).all()
+            return zbas
+        finally:
+            session.close()
+
+    def get_all_zone_tag_assignments(self):
+        session = self.Session()
+        try:
+            ztas = session.query(ZoneTagAssignment).filter_by(is_deleted=False).all()
+            return ztas
+        finally:
+            session.close()
+
+    def get_all_events(self):
+        session = self.Session()
+        try:
+            events = session.query(Events).filter_by(is_deleted=False).all()
+            return events
+        finally:
+            session.close()
+    # CRUD for Events
+    def create_event(self, zone_id, behaviour_id, track_id, event_type, event_date, event_time, image_path, metadata, name, code, description, created_by):
+        session = self.Session()
+        try:
+            event = Events(
+                zone_id=zone_id,
+                behaviour_id=behaviour_id,
+                track_id=track_id,
+                event_type=event_type,
+                event_date=event_date,
+                event_time=event_time,
+                image_path=image_path,
+                metadata=metadata,
+                name=name,
+                code=code,
+                description=description,
+                created_by=created_by
+            )
+            session.add(event)
+            session.commit()
+            return event.id
+        except Exception as e:
+            logger.exception('Failed to create event')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_event(self, event_id):
+        session = self.Session()
+        try:
+            event = session.query(Events).filter_by(id=event_id, is_deleted=False).first()
+            return event
+        finally:
+            session.close()
+
+    # GET for ZoneBehaviours
+    def get_zone_behaviours(self):
+        session = self.Session()
+        try:
+            behaviours = session.query(ZoneBehaviours).all()
+            return behaviours
+        finally:
+            session.close()
+
+    # GET for ZoneTags
+    def get_zone_tags(self):
+        session = self.Session()
+        try:
+            tags = session.query(ZoneTags).all()
+            return tags
+        finally:
+            session.close()
+    # CRUD for Organizations
+    def create_organization(self, name, created_by):
+        session = self.Session()
+        try:
+            org = Organizations(name=name, created_by=created_by)
+            session.add(org)
+            session.commit()
+            return org.id
+        except Exception as e:
+            logger.exception('Failed to create organization')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_organization(self, org_id):
+        session = self.Session()
+        try:
+            org = session.query(Organizations).filter_by(id=org_id, is_deleted=False).first()
+            return org
+        finally:
+            session.close()
+
+    def update_organization(self, org_id, name, modified_by):
+        session = self.Session()
+        try:
+            org = session.query(Organizations).filter_by(id=org_id, is_deleted=False).first()
+            if org:
+                org.name = name
+                org.modified_by = modified_by
+                org.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update organization')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_organization(self, org_id, modified_by):
+        session = self.Session()
+        try:
+            org = session.query(Organizations).filter_by(id=org_id, is_deleted=False).first()
+            if org:
+                org.is_deleted = True
+                org.modified_by = modified_by
+                org.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete organization')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    # CRUD for Stores
+    def create_store(self, name, organization_id, created_by):
+        session = self.Session()
+        try:
+            store = Stores(name=name, organization_id=organization_id, created_by=created_by)
+            session.add(store)
+            session.commit()
+            return store.id
+        except Exception as e:
+            logger.exception('Failed to create store')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_store(self, store_id):
+        session = self.Session()
+        try:
+            store = session.query(Stores).filter_by(id=store_id, is_deleted=False).first()
+            return store
+        finally:
+            session.close()
+
+    def update_store(self, store_id, name, modified_by):
+        session = self.Session()
+        try:
+            store = session.query(Stores).filter_by(id=store_id, is_deleted=False).first()
+            if store:
+                store.name = name
+                store.modified_by = modified_by
+                store.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update store')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_store(self, store_id, modified_by):
+        session = self.Session()
+        try:
+            store = session.query(Stores).filter_by(id=store_id, is_deleted=False).first()
+            if store:
+                store.is_deleted = True
+                store.modified_by = modified_by
+                store.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete store')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    # CRUD for Devices
+    def create_device(self, name, ip_address, store_id, status, created_by):
+        session = self.Session()
+        try:
+            device = Devices(name=name, ip_address=ip_address, store_id=store_id, status=status, created_by=created_by)
+            session.add(device)
+            session.commit()
+            return device.id
+        except Exception as e:
+            logger.exception('Failed to create device')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_device(self, device_id):
+        session = self.Session()
+        try:
+            device = session.query(Devices).filter_by(id=device_id, is_deleted=False).first()
+            return device
+        finally:
+            session.close()
+
+    def update_device(self, device_id, name, ip_address, status, modified_by):
+        session = self.Session()
+        try:
+            device = session.query(Devices).filter_by(id=device_id, is_deleted=False).first()
+            if device:
+                device.name = name
+                device.ip_address = ip_address
+                device.status = status
+                device.modified_by = modified_by
+                device.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update device')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_device(self, device_id, modified_by):
+        session = self.Session()
+        try:
+            device = session.query(Devices).filter_by(id=device_id, is_deleted=False).first()
+            if device:
+                device.is_deleted = True
+                device.modified_by = modified_by
+                device.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete device')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    # CRUD for Camera
+    def create_camera(self, name, ip_address, device_id, rtsp_url, store_id, created_by):
+        session = self.Session()
+        try:
+            camera = Camera(name=name, ip_address=ip_address, device_id=device_id, rtsp_url=rtsp_url, store_id=store_id, created_by=created_by)
+            session.add(camera)
+            session.commit()
+            return camera.id
+        except Exception as e:
+            logger.exception('Failed to create camera')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_camera(self, camera_id):
+        session = self.Session()
+        try:
+            camera = session.query(Camera).filter_by(id=camera_id, is_deleted=False).first()
+            return camera
+        finally:
+            session.close()
+
+    def update_camera(self, camera_id, name, ip_address, rtsp_url, modified_by):
+        session = self.Session()
+        try:
+            camera = session.query(Camera).filter_by(id=camera_id, is_deleted=False).first()
+            if camera:
+                camera.name = name
+                camera.ip_address = ip_address
+                camera.rtsp_url = rtsp_url
+                camera.modified_by = modified_by
+                camera.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update camera')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_camera(self, camera_id, modified_by):
+        session = self.Session()
+        try:
+            camera = session.query(Camera).filter_by(id=camera_id, is_deleted=False).first()
+            if camera:
+                camera.is_deleted = True
+                camera.modified_by = modified_by
+                camera.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete camera')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    # CRUD for Zone
+    def create_zone(self, name, roi, camera_id, created_by):
+        session = self.Session()
+        try:
+            zone = Zone(name=name, roi=roi, camera_id=camera_id, created_by=created_by)
+            session.add(zone)
+            session.commit()
+            return zone.id
+        except Exception as e:
+            logger.exception('Failed to create zone')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_zone(self, zone_id):
+        session = self.Session()
+        try:
+            zone = session.query(Zone).filter_by(id=zone_id, is_deleted=False).first()
+            return zone
+        finally:
+            session.close()
+
+    def update_zone(self, zone_id, name, roi, modified_by):
+        session = self.Session()
+        try:
+            zone = session.query(Zone).filter_by(id=zone_id, is_deleted=False).first()
+            if zone:
+                zone.name = name
+                zone.roi = roi
+                zone.modified_by = modified_by
+                zone.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update zone')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_zone(self, zone_id, modified_by):
+        session = self.Session()
+        try:
+            zone = session.query(Zone).filter_by(id=zone_id, is_deleted=False).first()
+            if zone:
+                zone.is_deleted = True
+                zone.modified_by = modified_by
+                zone.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete zone')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    # CRUD for ZoneBehaviourAssignment
+    def create_zone_behaviour_assignment(self, zone_id, behaviour_id, config, created_by):
+        session = self.Session()
+        try:
+            zba = ZoneBehaviourAssignment(zone_id=zone_id, behaviour_id=behaviour_id, config=config, created_by=created_by)
+            session.add(zba)
+            session.commit()
+            return zba.id
+        except Exception as e:
+            logger.exception('Failed to create zone behaviour assignment')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_zone_behaviour_assignment(self, zba_id):
+        session = self.Session()
+        try:
+            zba = session.query(ZoneBehaviourAssignment).filter_by(id=zba_id, is_deleted=False).first()
+            return zba
+        finally:
+            session.close()
+
+    def update_zone_behaviour_assignment(self, zba_id, config, modified_by):
+        session = self.Session()
+        try:
+            zba = session.query(ZoneBehaviourAssignment).filter_by(id=zba_id, is_deleted=False).first()
+            if zba:
+                zba.config = config
+                zba.modified_by = modified_by
+                zba.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update zone behaviour assignment')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_zone_behaviour_assignment(self, zba_id, modified_by):
+        session = self.Session()
+        try:
+            zba = session.query(ZoneBehaviourAssignment).filter_by(id=zba_id, is_deleted=False).first()
+            if zba:
+                zba.is_deleted = True
+                zba.modified_by = modified_by
+                zba.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete zone behaviour assignment')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    # CRUD for ZoneTagAssignment
+    def create_zone_tag_assignment(self, zone_id, tag_id, created_by):
+        session = self.Session()
+        try:
+            zta = ZoneTagAssignment(zone_id=zone_id, tag_id=tag_id, created_by=created_by)
+            session.add(zta)
+            session.commit()
+            return zta.id
+        except Exception as e:
+            logger.exception('Failed to create zone tag assignment')
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def get_zone_tag_assignment(self, zta_id):
+        session = self.Session()
+        try:
+            zta = session.query(ZoneTagAssignment).filter_by(id=zta_id, is_deleted=False).first()
+            return zta
+        finally:
+            session.close()
+
+    def update_zone_tag_assignment(self, zta_id, tag_id, modified_by):
+        session = self.Session()
+        try:
+            zta = session.query(ZoneTagAssignment).filter_by(id=zta_id, is_deleted=False).first()
+            if zta:
+                zta.tag_id = tag_id
+                zta.modified_by = modified_by
+                zta.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to update zone tag assignment')
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def delete_zone_tag_assignment(self, zta_id, modified_by):
+        session = self.Session()
+        try:
+            zta = session.query(ZoneTagAssignment).filter_by(id=zta_id, is_deleted=False).first()
+            if zta:
+                zta.is_deleted = True
+                zta.modified_by = modified_by
+                zta.modified_at = datetime.datetime.now()
+                session.commit()
+                return True
+            return False
+        except Exception as e:
+            logger.exception('Failed to delete zone tag assignment')
+            session.rollback()
+            return False
+        finally:
+            session.close()
     def __init__(self):
         session = sessionmaker(bind=engine)
         self.Session = scoped_session(session)
