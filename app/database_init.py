@@ -1,7 +1,7 @@
 import os
-
+import uuid
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time
+from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time, UUID
 from sqlalchemy import create_engine
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 import datetime
@@ -19,6 +19,7 @@ class Organizations(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
+    organization_key = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False)
     created_by = Column(Integer, ForeignKey('user.user_id'))
     created_at = Column(DateTime, default=datetime.datetime.now)
     modified_by = Column(Integer, ForeignKey('user.user_id'))
@@ -32,6 +33,7 @@ class Stores(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
+    store_key = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False)
     organization_id = Column(Integer, ForeignKey('organizations.id'))
     created_by = Column(Integer, ForeignKey('user.user_id'))
     created_at = Column(DateTime, default=datetime.datetime.now)
@@ -45,6 +47,7 @@ class Devices(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
+    device_key = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False)
     ip_address = Column(VARCHAR(500))
     store_id = Column(Integer, ForeignKey('stores.id'))
     status = Column(Boolean, default=True)  # True for online, False for offline
@@ -78,7 +81,7 @@ class Zone(Base):
     id = Column(Integer, primary_key=True)
     name = Column(VARCHAR(50))
     roi = Column(VARCHAR(50))
-    camera_id = Column(Integer, ForeignKey('camera.camera_id'))
+    camera_id = Column(Integer, ForeignKey('camera.id'))
     created_by = Column(Integer, ForeignKey('user.user_id'))
     created_at = Column(DateTime, default=datetime.datetime.now)
     modified_by = Column(Integer, ForeignKey('user.user_id'))
@@ -135,13 +138,15 @@ class Events(Base):
 
     id = Column(Integer, primary_key=True)
     zone_id = Column(Integer, ForeignKey('zone.id'))
+    store_id = Column(Integer, ForeignKey('stores.id'))
+    camera_id = Column(Integer, ForeignKey('camera.id'))
     behaviour_id = Column(Integer, ForeignKey('zone_behaviours.id'))
     track_id = Column(Integer)
     event_type = Column(VARCHAR(50))  # e.g., 'entry', 'exit', 'dwell'
     event_date = Column(DateTime, default=datetime.datetime.now)
     event_time = Column(Time)
     image_path = Column(String)
-    metadata = Column(JSONB)  # Additional metadata for the event
+    event_metadata = Column(JSONB)  # Additional metadata for the event
     
     name = Column(VARCHAR(50))
     code = Column(VARCHAR(50))
@@ -151,92 +156,6 @@ class Events(Base):
     modified_by = Column(Integer, ForeignKey('user.user_id'))
     modified_at = Column(DateTime, default=datetime.datetime.now)
     is_deleted = Column(Boolean, default=False)  # Soft delete flag
-
-
-class DwellZoneCategory(Base):
-    __tablename__ = 'dwell_zone_category'
-    __table_args__ = {'extend_existing': True}
-
-    id = Column(Integer, primary_key=True)
-    name = Column(VARCHAR(50))
-
-class DwellZoneLogs(Base):
-    __tablename__ = 'dwell_zone_logs'
-    __table_args__ = {'extend_existing': True}
-    
-    log_id = Column(Integer, primary_key=True)
-    
-    camera_id = Column(Integer)
-    zone_id = Column(Integer)
-    track_id = Column(Integer)
-    
-    timestamp = Column(DateTime)
-    start_times = Column(VARCHAR(None))
-    end_times = Column(VARCHAR(None))
-    duration = Column(Float)                # In seconds
-    
-    person_type = Column(VARCHAR(30))
-    image = Column(VARCHAR(30))
-    
-    sync_status = Column(Boolean, default=False)
-    img_sync_status = Column(Boolean, default=False)
-    
-class DwellZoneUnmannedLogs(Base):
-    __tablename__ = 'dwell_zone_unmanned_logs'
-    __table_args__ = {'extend_existing': True}
-    
-    log_id = Column(Integer, primary_key=True)
-    
-    camera_id = Column(Integer)
-    zone_id = Column(Integer)
-    
-    start_time = Column(DateTime)
-    end_time = Column(DateTime)
-    
-    person_type = Column(VARCHAR(30))
-    alert_type = Column(Integer)        # 0 - Unmanned, 1 - Customer unattended
-    
-    
-class MannedZoneLogs(Base):
-    __tablename__ = 'manned_zone_logs'
-    __table_args__ = {'extend_existing': True}
-    
-    log_id = Column(Integer, primary_key=True)
-    
-    camera_id = Column(Integer)
-    zone_id = Column(Integer)
-    
-    start_time = Column(DateTime)
-    end_time = Column(DateTime)
-
-
-class FootfallZoneLogs(Base):
-    __tablename__ = 'footfall_zone_logs'
-    __table_args__ = {'extend_existing': True}
-    log_id = Column(Integer, primary_key=True)
-    
-    camera_id = Column(Integer)
-    zone_id = Column(Integer)
-    track_id = Column(Integer)
-    
-    timestamp = Column(DateTime)
-    image_path = Column(String)
-    
-    age = Column(Integer)
-    gender = Column(Integer)                                # {0:"Male", 1:"Female"}
-    direction = Column(Integer)                             # 0=Entry, 1=Exit, -1=Unknown
-    
-    person_type = Column(String)                            # employee or customer
-    person_distance = Column(Float)
-
-    image = Column(VARCHAR(30))
-    sync_status = Column(Boolean, default=False)
-    img_sync_status = Column(Boolean, default=False)
-    
-    bbox = Column(String) # this bbox is the match for the best image selected for the log
-    user_id = Column(String)
-    user_name = Column(String)
-    is_allowed = Column(Boolean)
     
 
 class PersonType(Base):
@@ -289,101 +208,6 @@ class Access(Base):
                                 #multiple role_id may have access to same stores
     access_level = Column(ARRAY(Integer))#multiple access_levels_id
     permission = Column(ARRAY(Integer)) #0-all, 1-read, 2-write, 3-delete
-
-class MTMC(Base):
-    __tablename__ = 'mtmc'
-    __table_args__ = {'extend_existing': True}
-
-    id = Column(Integer, primary_key=True)
-    global_id = Column(Integer)
-    
-    start_time = Column(DateTime)
-    end_time = Column(DateTime)
-    cordinates = Column(ARRAY(Float))
-    image = Column(String)
-
-
-class CampaignManagement(Base):
-    __tablename__ = 'campaign_management'
-    __table_args__ = {'extend_existing': True}
-    campaign_id = Column(Integer, primary_key=True)
-    campaign_name = Column(String)
-    campaign_type = Column(String)
-    campaign_budget = Column(String)
-    start_date = Column(DateTime)
-    end_date = Column(DateTime)
-    campaign_description = Column(String)
-    store_ids = Column(ARRAY(Integer))
-    created_by = Column(Integer, ForeignKey('user.user_id'))
-    updated_by = Column(Integer, ForeignKey('user.user_id'))
-    created_datetime = Column(DateTime, default=datetime.datetime.now)
-    update_datetime = Column(DateTime)
-    delete_status = Column(Boolean, default=False)
-
-class FeaturesCategory(Base):
-    __tablename__ = 'features_category'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    name = Column(String)
-
-class UseCase(Base):
-    __tablename__ = 'usecase'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    #feature_category_id = Column(Integer, ForeignKey('features_category.id'))
-    name = Column(String)
-
-class Features(Base):
-    __tablename__ = 'features'
-    __table_args__ = {'extend_existing': True}
-    feature_id = Column(Integer, primary_key=True)
-    feature_name = Column(String)
-    feature_category_id = Column(Integer, ForeignKey('features_category.id'))
-    store_id = Column(Integer, ForeignKey('stores.id'))
-    description = Column(String)
-    use_case_ids = Column(String)
-    created_by = Column(Integer, ForeignKey('user.user_id'))
-    updated_by = Column(Integer, ForeignKey('user.user_id'))
-    created_datetime = Column(DateTime, default=datetime.datetime.now)
-    update_datetime = Column(DateTime)
-    delete_status = Column(Boolean, default=False)
-
-"""
-class FeedbackQuestions(Base):
-    __tablename__ = 'feedback_questions'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    question = Column(String)
-    store_id = Column(Integer, ForeignKey('stores.id'))
-
-class Feedbacks(Base):
-    __tablename__ = 'feedbacks'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    store_id = Column(Integer, ForeignKey('stores.id'))
-    username = Column(String)
-    user_id = Column(Integer, ForeignKey('user.user_id'))
-    question_ids = Column(ARRAY(Integer))
-    ratings = Column(ARRAY(Integer))
-    feedbacks = Column(ARRAY(String))
-    timestamp = Column(DateTime, default=datetime.datetime.now)
-"""
-
-class FeedbackQuestions(Base):
-    __tablename__ = 'feedback_questions'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    rating_id = Column(Integer)
-    question = Column(String)
-
-class FeedbackAnswers(Base):
-    __tablename__ = 'feedback_answers'
-    __table_args__ = {'extend_existing': True}
-    id = Column(Integer, primary_key=True)
-    store_id = Column(Integer, ForeignKey('stores.id'))
-    rating_id = Column(Integer)
-    question_ids = Column(String)
-    timestamp = Column(DateTime, default=datetime.datetime.now)
     
 ###############       Face Recognition Tables       ###############
 
@@ -420,38 +244,38 @@ for i in range(0, 512):
 
 Embeddings = type('embeddings', (Base,), attr_dict)
 
-DATABASE_URL = os.getenv('DATABASE_URL')
-print('DATABASE_URL', DATABASE_URL)
+# DATABASE_URL = os.getenv('DATABASE_URL')
+# print('DATABASE_URL', DATABASE_URL)
 
-if not DATABASE_URL:
-    engine = create_engine('sqlite:///data/database.db', echo=False)
-else:
-    engine = create_engine(DATABASE_URL, echo=False)
+# if not DATABASE_URL:
+#     engine = create_engine('sqlite:///data/database.db', echo=False)
+# else:
+#     engine = create_engine(DATABASE_URL, echo=False)
 
-# database_path = 'postgresql://user:pw@ip:5432/retailsense_client'
+database_path = 'postgresql://harristeeter:harristeeter123@192.168.20.135:5433/retailsense_server_new'
 
-# if database_path:
-#     # Parse DB URL
-#     url = make_url(database_path)
-#     db_name = url.database
-#     tmp_url = url.set(database='postgres')
+if database_path:
+    # Parse DB URL
+    url = make_url(database_path)
+    db_name = url.database
+    tmp_url = url.set(database='postgres')
 
-#     # Connect to default 'postgres' DB to check/create target DB
-#     conn = psycopg2.connect(
-#         dbname='postgres',
-#         user=url.username,
-#         password=url.password,
-#         host=url.host,
-#         port=url.port
-#     )
-#     conn.autocommit = True
-#     cur = conn.cursor()
-#     cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
-#     exists = cur.fetchone()
-#     if not exists:
-#         cur.execute(f'CREATE DATABASE "{db_name}"')
-#     cur.close()
-#     conn.close()
-#     engine = create_engine(database_path, echo=False)
+    # Connect to default 'postgres' DB to check/create target DB
+    conn = psycopg2.connect(
+        dbname='postgres',
+        user=url.username,
+        password=url.password,
+        host=url.host,
+        port=url.port
+    )
+    conn.autocommit = True
+    cur = conn.cursor()
+    cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
+    exists = cur.fetchone()
+    if not exists:
+        cur.execute(f'CREATE DATABASE "{db_name}"')
+    cur.close()
+    conn.close()
+    engine = create_engine(database_path, echo=False)
 
 Base.metadata.create_all(engine)
