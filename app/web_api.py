@@ -626,12 +626,21 @@ def remove_user(credentials):
 def get_user_changes():
     try:
         data = request.get_json()
-        store_id = list(data.keys())[0]
-        timestamp = data[store_id]
+        device_key = list(data.keys())[0]
+        logger.info(f"userSync - {device_key} is called")
+
+        device_info = db.authorize_device(device_key)
+        
+        if not device_info:
+            logger.warning(f"Unauthorized device: {device_key}")
+            return jsonify({'type': 0}), 403
+
+        timestamp = data[device_key]
+        store_id = device_info['store_id']
 
         timestamp_dt = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S.%f')
         flag, new_data, edit_data, deleted_ids = db.get_register_changes(timestamp_dt, store_id)
-        print('?user ', flag, len(new_data), len(edit_data), len(deleted_ids)) 
+        logger.info(f"?userSync response: {flag, len(new_data), len(edit_data), len(deleted_ids)}") 
         current_time = str(datetime.datetime.now())
         if flag:
             return jsonify({
