@@ -18,7 +18,7 @@ import traceback
 from PIL import Image, ImageDraw
 import pandas as pd
 from storage import Storage
-# import register_face as rf
+import register_face as rf
 storage = Storage()
 
 image_util = storage.storage_class()
