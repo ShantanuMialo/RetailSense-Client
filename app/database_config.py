@@ -629,7 +629,7 @@ class Database:
             #print(username, password)
             result = session.query(User).filter(User.username == username).first()
             result_dict = result.__dict__
-            print('result_dict', result_dict)
+
             if result_dict['username'] == username and sha256_crypt.verify(password, result_dict['password']):
                 user_id = result_dict["user_id"]
                 session_time = result_dict["session_time"]
@@ -1584,6 +1584,7 @@ class Database:
             event.event_type = behaviour_name
             image_name = payload.get("image")
             event.image_path = os.path.join("./data/img", image_name)
+            event.reference_no = payload.get("reference_no")
             
 
             ts = payload.get("event_timestamp")
@@ -1641,4 +1642,1017 @@ class Database:
         except Exception as e:
             logger.warning(f"Failed to decode/save image {filename}: {e}")
             return False
+        
+    def footfall_zone_wise_analysis1(self, store_id, from_date, to_date, zone_id=0):
+        session = self.Session()
+        try:
+            # Use SQL date() on Events.event_date so we compare dates only.
+            # Note: func.date is SQLAlchemy func - assumed available in your project imports.
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 1,
+                Events.is_deleted == False,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date
+            )
 
+            if zone_id and zone_id != 0:
+                q = q.filter(Events.zone_id == zone_id)
+
+            events = q.all()
+
+            # fetch zone names for zones present in events (single query)
+            zone_ids = {e.zone_id for e in events if e.zone_id is not None}
+            zones_map = {}
+            if zone_ids:
+                zones = session.query(Zone.id, Zone.name).filter(Zone.id.in_(list(zone_ids))).all()
+                zones_map = {z.id: (z.name or f"Zone {z.id}") for z in zones}
+
+            # accumulate counts
+            zone_counts = {}
+
+            for ev in events:
+                zid = ev.zone_id
+                zone_name = zones_map.get(zid, f"Zone {zid}" if zid is not None else "Unknown Zone")
+                if zone_name not in zone_counts:
+                    zone_counts[zone_name] = {'entry_count': 0, 'exit_count': 0}
+
+                # normalize event_metadata -> dict
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                # read direction field (support 'direction' and 'dir')
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+
+                # convert to entry/exit
+                direction_label = None
+                if direction_val is not None:
+                    try:
+                        d = int(direction_val)
+                        if d == 0:
+                            direction_label = 'entry'
+                        elif d == 1:
+                            direction_label = 'exit'
+                    except Exception:
+                        direction_label = None
+
+                # count only when direction known
+                if direction_label == 'entry':
+                    zone_counts[zone_name]['entry_count'] += 1
+                elif direction_label == 'exit':
+                    zone_counts[zone_name]['exit_count'] += 1
+                else:
+                    # unknown direction -> skip event
+                    continue
+
+            return {'data': zone_counts, 'msg': '', 'type': 1}
+
+        except Exception as e:
+            logger.exception('Failed to compute footfall_zone_wise_analysis1')
+            session.rollback()
+            return {'data': {}, 'msg': 'internal error', 'type': 0}
+        finally:
+            session.close()
+            
+    def footfall_zone_summary(self, store_id, from_date, to_date, zone_id=0):
+        
+        session = self.Session()
+        try:
+            # --- base events query for current period (compare dates only) ---
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.is_deleted == False,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date
+            )
+            if zone_id and zone_id != 0:
+                q = q.filter(Events.zone_id == zone_id)
+
+            # load all events for this period (we will filter by behaviour/direction in Python)
+            events = q.all()
+
+            # --- total_visit (entries) and exit_count (exits) for behaviour_id == 1 ---
+            entry_count = 0
+            exit_count = 0
+
+            # also collect entry events for peak hour calculation
+            entry_hours = {}  # hour (0-23) -> count
+
+            for ev in events:
+                # we only consider behaviour_id == 1 for entry/exit counting
+                if ev.behaviour_id != 1:
+                    continue
+
+                # normalize event_metadata
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                # read direction (support 'direction' and 'dir'), direction: 0 entry, 1 exit
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+                    elif 'dir' in meta:
+                        direction_val = meta.get('dir')
+
+                dir_label = None
+                if direction_val is not None:
+                    try:
+                        d = int(direction_val)
+                        if d == 0:
+                            dir_label = 'entry'
+                        elif d == 1:
+                            dir_label = 'exit'
+                    except Exception:
+                        dir_label = None
+
+                if dir_label == 'entry':
+                    entry_count += 1
+                    # use event_time if available else derive from event_date
+                    hour = None
+                    if ev.event_time:
+                        try:
+                            hour = ev.event_time.hour
+                        except Exception:
+                            hour = None
+                    if hour is None and ev.event_date:
+                        try:
+                            hour = ev.event_date.hour
+                        except Exception:
+                            hour = None
+                    if hour is not None:
+                        entry_hours[hour] = entry_hours.get(hour, 0) + 1
+
+                elif dir_label == 'exit':
+                    exit_count += 1
+                else:
+                    # direction unknown -> ignore for entry/exit counts
+                    continue
+
+            # --- growth percentage: compare entry_count with previous period of same length ---
+            # compute previous period date range
+            period_days = (to_date - from_date).days + 1
+            prev_to = from_date - datetime.timedelta(days=1)
+            prev_from = prev_to - datetime.timedelta(days=period_days - 1)
+
+            q_prev = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.is_deleted == False,
+                func.date(Events.event_date) >= prev_from,
+                func.date(Events.event_date) <= prev_to
+            )
+            if zone_id and zone_id != 0:
+                q_prev = q_prev.filter(Events.zone_id == zone_id)
+
+            prev_events = q_prev.all()
+
+            prev_entry_count = 0
+            for ev in prev_events:
+                if ev.behaviour_id != 1:
+                    continue
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+                    elif 'dir' in meta:
+                        direction_val = meta.get('dir')
+                if direction_val is not None:
+                    try:
+                        d = int(direction_val)
+                        if d == 0:
+                            prev_entry_count += 1
+                    except Exception:
+                        pass
+
+            # compute growth_percentage string with one decimal place; handle division by zero
+            growth_percentage = "0.0"
+            try:
+                if prev_entry_count == 0:
+                    # if prev is 0 and current > 0, define growth as 100 * (current) (or choose a convention)
+                    # to avoid misleading huge percentages, we'll show "100.0" if prev==0 and current>0, else "0.0"
+                    growth_percentage = "100.0" if entry_count > 0 else "0.0"
+                else:
+                    gp = ((entry_count - prev_entry_count) / prev_entry_count) * 100.0
+                    growth_percentage = f"{gp:.1f}"
+            except Exception:
+                growth_percentage = "0.0"
+
+            # --- peak hour calculation ---
+            if entry_hours:
+                peak_hour, peak_count = max(entry_hours.items(), key=lambda x: x[1])
+                # format "11 AM TO 12 PM"
+                def _format_hour_range(h):
+                    start = h
+                    end = (h + 1) % 24
+                    def to_ampm(x):
+                        suffix = "AM" if x < 12 else "PM"
+                        hour12 = x % 12
+                        if hour12 == 0:
+                            hour12 = 12
+                        return f"{hour12} {suffix}"
+                    return f"{to_ampm(start)} TO {to_ampm(end)}"
+                peak_time_range = _format_hour_range(peak_hour)
+                peak_visitor_count = peak_count
+            else:
+                peak_time_range = ""
+                peak_visitor_count = 0
+
+            # --- employee_count: unique reference_no where any record for that reference_no
+            #     has behaviour_id == 3 and event_metadata.employee_id is not null ---
+            # collect reference_nos from events in the current filter (to limit scope)
+            reference_nos = {ev.reference_no for ev in events if ev.reference_no}
+            employee_refs = set()
+            if reference_nos:
+                # query events that have those reference_nos and behaviour_id == 3
+                q_emp = session.query(Events).filter(
+                    Events.store_id == store_id,
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 3,
+                    Events.reference_no.in_(list(reference_nos)),
+                    func.date(Events.event_date) >= from_date,
+                    func.date(Events.event_date) <= to_date
+                )
+                if zone_id and zone_id != 0:
+                    q_emp = q_emp.filter(Events.zone_id == zone_id)
+
+                emp_events = q_emp.all()
+                for ev in emp_events:
+                    meta = {}
+                    if ev.event_metadata:
+                        if isinstance(ev.event_metadata, dict):
+                            meta = ev.event_metadata
+                        elif isinstance(ev.event_metadata, str):
+                            try:
+                                meta = json.loads(ev.event_metadata)
+                            except Exception:
+                                meta = {}
+                    # employee_id present and not null -> count this reference_no
+                    emp_id = meta.get('employee_id') if isinstance(meta, dict) else None
+                    if emp_id:
+                        if ev.reference_no:
+                            employee_refs.add(ev.reference_no)
+
+            employee_count = len(employee_refs)
+
+            # --- assemble response ---
+            response = {
+                "employee_count": employee_count,
+                "exit_count": exit_count,
+                "msg": "",
+                "total_visit": {
+                    "count": entry_count,
+                    "growth_percentage": growth_percentage
+                },
+                "total_visit_peak_hour": {
+                    "time_range": peak_time_range,
+                    "visitor_count": peak_visitor_count
+                },
+                "type": 1
+            }
+            return response
+
+        except Exception as e:
+            logger.exception('Failed to compute footfall_zone_summary')
+            session.rollback()
+            return {"employee_count": 0, "exit_count": 0, "msg": "internal error", "total_visit": {"count": 0, "growth_percentage": "0.0"}, "total_visit_peak_hour": {"time_range": "", "visitor_count": 0}, "type": 0}
+        finally:
+            session.close()
+
+
+    def footfall_hourly_count(self, date_str, store_id, zone_id=0):
+        """
+        date_str: 'YYYY-MM-DD' (string)
+        store_id: int
+        zone_id: int (0 means all)
+
+        Returns tuple: (data_dict, first_entry_time_str, last_exit_time_str)
+        - data_dict: keys "0".."23" each -> {"Female":int,"Male":int,"Total":int}
+        - first_entry_time_str: "HH:MM:SS" or "" if none
+        - last_exit_time_str: "HH:MM:SS" or "" if none
+
+        Logic:
+        - Find all Events for the given store and date (compare DATE portion of event_date).
+        - Determine reference_nos that have behaviour_id == 1 (these are footfall references).
+        - From behaviour_id == 5 events whose reference_no is in that set, read event_metadata['gender']
+            where gender == 0 => Female, 1 => Male. Count by event_time hour (fallback to event_date hour).
+        - Determine first_entry_time as earliest time among behaviour_id == 1 events where
+            event_metadata['direction'] == 0 (entry).
+        - Determine last_exit_time as latest time among behaviour_id == 1 events where
+            event_metadata['direction'] == 1 (exit).
+        """
+        session = self.Session()
+        try:
+            # parse date
+            try:
+                target_date = datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
+            except Exception:
+                # invalid date, return empty structure
+                data_zero = {str(h): {"Female": 0, "Male": 0, "Total": 0} for h in range(24)}
+                return data_zero, "", ""
+
+            # base filter for events on that date and store
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.is_deleted == False,
+                func.date(Events.event_date) == target_date
+            )
+            if zone_id and zone_id != 0:
+                q = q.filter(Events.zone_id == zone_id)
+
+            # fetch relevant events (we need behaviour 1 and 5 at least)
+            events = q.filter(Events.behaviour_id.in_([1, 5])).all()
+
+            # 1) collect reference_nos that have behaviour_id == 1 (footfall)
+            footfall_refs = set()
+            for ev in events:
+                if ev.behaviour_id == 1 and ev.reference_no:
+                    footfall_refs.add(ev.reference_no)
+
+            # prepare hourly buckets 0..23 as strings
+            hourly = {str(h): {"Female": 0, "Male": 0, "Total": 0} for h in range(24)}
+
+            # 2) from behaviour == 5 events, count gender only if reference_no is in footfall_refs
+            for ev in events:
+                if ev.behaviour_id != 5:
+                    continue
+                if not ev.reference_no or ev.reference_no not in footfall_refs:
+                    continue
+
+                # normalize metadata
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                # extract gender (expect 0 or 1)
+                gender_val = None
+                if isinstance(meta, dict):
+                    gender_val = meta.get('gender')
+
+                try:
+                    if gender_val is not None:
+                        gender_int = int(gender_val)
+                    else:
+                        continue
+                except Exception:
+                    continue
+
+                # determine hour: prefer event_time column (Time), fallback to event_date's hour
+                hour = None
+                if ev.event_time:
+                    try:
+                        hour = ev.event_time.hour
+                    except Exception:
+                        hour = None
+                if hour is None and ev.event_date:
+                    try:
+                        hour = ev.event_date.hour
+                    except Exception:
+                        hour = None
+                if hour is None:
+                    continue
+                hour_key = str(int(hour))  # convert to string key
+
+                if gender_int == 1:
+                    hourly[hour_key]["Female"] += 1
+                elif gender_int == 0:
+                    hourly[hour_key]["Male"] += 1
+                else:
+                    # unknown gender value -> skip
+                    continue
+                hourly[hour_key]["Total"] = hourly[hour_key]["Female"] + hourly[hour_key]["Male"]
+
+            # 3) compute first_entry_time and last_exit_time from behaviour_id == 1 events
+            first_entry_dt = None
+            last_exit_dt = None
+
+            # For events list we already have behaviour 1 events included; iterate to find times.
+            for ev in events:
+                if ev.behaviour_id != 1:
+                    continue
+
+                # parse metadata for direction
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+                    elif 'dir' in meta:
+                        direction_val = meta.get('dir')
+
+                try:
+                    dir_int = int(direction_val) if direction_val is not None else None
+                except Exception:
+                    dir_int = None
+
+                # determine actual timestamp for comparison: prefer event_time + event_date, but event_time is Time only.
+                # Construct a datetime by combining event_date.date() and event_time if event_time present,
+                # otherwise use event_date (which is a datetime).
+                event_dt = None
+                try:
+                    if ev.event_time and ev.event_date:
+                        # combine date from event_date and time from event_time
+                        dt_date = ev.event_date.date() if isinstance(ev.event_date, datetime.datetime) else ev.event_date
+                        event_dt = datetime.datetime.combine(dt_date, ev.event_time)
+                    elif ev.event_date:
+                        event_dt = ev.event_date if isinstance(ev.event_date, datetime.datetime) else datetime.datetime.combine(ev.event_date, datetime.time())
+                except Exception:
+                    event_dt = None
+
+                if dir_int == 0:
+                    # entry
+                    if event_dt:
+                        if first_entry_dt is None or event_dt < first_entry_dt:
+                            first_entry_dt = event_dt
+                elif dir_int == 1:
+                    # exit
+                    if event_dt:
+                        if last_exit_dt is None or event_dt > last_exit_dt:
+                            last_exit_dt = event_dt
+                else:
+                    # unknown direction -> skip
+                    continue
+
+            first_entry_time = first_entry_dt.time().strftime('%H:%M:%S') if first_entry_dt else ""
+            last_exit_time = last_exit_dt.time().strftime('%H:%M:%S') if last_exit_dt else ""
+
+            return hourly, first_entry_time, last_exit_time
+
+        except Exception as e:
+            logger.exception("Failed in footfall_hourly_count")
+            # on error return zeroed structure
+            data_zero = {str(h): {"Female": 0, "Male": 0, "Total": 0} for h in range(24)}
+            return data_zero, "", ""
+        finally:
+            session.close()
+            
+    def footfall_monthly_analysis(self, store_id, date, zone_id=0):
+        """
+        date: python.date (any day in the target month)
+        Returns:
+        {'data': { 'YYYY-MM-DD': count, ... }, 'msg': '', 'type': 1}
+
+        Logic:
+        - Counts visits per-day for Events.behaviour_id == 1 (entry_exit)
+        - Uses event_metadata['direction'] (0 => entry) to consider only entries as visits
+        - Filters by store_id and by month derived from `date`
+        - Optional zone_id filter when zone_id != 0
+        - Returns 0 for days with no visits
+        """
+        import calendar
+        session = self.Session()
+        try:
+            # determine month start and end dates
+            year = date.year
+            month = date.month
+            first_day = datetime.date(year, month, 1)
+            last_day_num = calendar.monthrange(year, month)[1]
+            last_day = datetime.date(year, month, last_day_num)
+
+            # prepare result dict with all days of month initialized to 0
+            result = {}
+            cur = first_day
+            while cur <= last_day:
+                result[cur.strftime('%Y-%m-%d')] = 0
+                cur += datetime.timedelta(days=1)
+
+            # build base query: Events in the month, store, behaviour_id == 1
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 1,
+                Events.is_deleted == False,
+                func.date(Events.event_date) >= first_day,
+                func.date(Events.event_date) <= last_day
+            )
+            if zone_id and zone_id != 0:
+                q = q.filter(Events.zone_id == zone_id)
+
+            events = q.all()
+
+            # iterate events and count only those where event_metadata.direction == 0 (entry)
+            for ev in events:
+                # normalize metadata
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                # check direction key(s) - prefer 'direction', fallback to 'dir'
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+                    elif 'dir' in meta:
+                        direction_val = meta.get('dir')
+
+                try:
+                    if direction_val is None:
+                        continue
+                    d = int(direction_val)
+                except Exception:
+                    continue
+
+                # only count entries (direction == 0)
+                if d != 0:
+                    continue
+
+                # determine event date (date portion)
+                try:
+                    ev_date = None
+                    if isinstance(ev.event_date, datetime.datetime):
+                        ev_date = ev.event_date.date()
+                    elif isinstance(ev.event_date, datetime.date):
+                        ev_date = ev.event_date
+                    else:
+                        # fallback: skip if not parseable
+                        continue
+                    ev_date_str = ev_date.strftime('%Y-%m-%d')
+                    # increment if within our result keys (should be)
+                    if ev_date_str in result:
+                        result[ev_date_str] += 1
+                except Exception:
+                    # skip this event on error
+                    continue
+
+            return {'data': result, 'msg': '', 'type': 1}
+
+        except Exception as e:
+            logger.exception('Failed to compute footfall_monthly_analysis')
+            session.rollback()
+            # return empty month mapping on error
+            empty_result = {}
+            cur = first_day
+            while cur <= last_day:
+                empty_result[cur.strftime('%Y-%m-%d')] = 0
+                cur += datetime.timedelta(days=1)
+            return {'data': empty_result, 'msg': 'internal error', 'type': 0}
+        finally:
+            session.close()
+            
+
+    def footfall_weekly_analysis(self, store_id, date, zone_id=0):
+        """
+        Returns counts for the 7-day week starting Saturday and ending Friday that contains `date`.
+        - date: python.date
+        - store_id: int
+        - zone_id: int (0 => all zones)
+
+        Response format:
+        {
+        'data': { 'count': [c0..c6], 'day': ['Sat','Sun',...,'Fri'] },
+        'max_count_date': '<day_abbrev>',
+        'msg': '',
+        'type': 1
+        }
+        """
+        session = self.Session()
+        try:
+            # compute saturday of the week containing `date`
+            # Python weekday(): Monday=0 .. Sunday=6 ; Saturday => 5
+            weekday = date.weekday()
+            days_to_subtract = (weekday - 5) % 7
+            saturday = date - datetime.timedelta(days=days_to_subtract)
+
+            # build list of 7 dates from Saturday -> Friday
+            week_dates = [saturday + datetime.timedelta(days=i) for i in range(7)]
+
+            # prepare counts dict keyed by date string 'YYYY-MM-DD'
+            counts_by_date = {d.strftime('%Y-%m-%d'): 0 for d in week_dates}
+
+            # query events in the full week range (compare DATE portion of event_date)
+            start_date = week_dates[0]
+            end_date = week_dates[-1]
+
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 1,         # footfall entries/exits behaviour
+                Events.is_deleted == False,
+                func.date(Events.event_date) >= start_date,
+                func.date(Events.event_date) <= end_date
+            )
+            if zone_id and zone_id != 0:
+                q = q.filter(Events.zone_id == zone_id)
+
+            events = q.all()
+
+            # Count visits: treat entry only (direction == 0 in event_metadata) as a visit
+            for ev in events:
+                # normalize metadata
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+                    elif 'dir' in meta:
+                        direction_val = meta.get('dir')
+
+                try:
+                    if direction_val is None:
+                        continue
+                    d = int(direction_val)
+                except Exception:
+                    continue
+
+                # count only entries (direction == 0)
+                if d != 0:
+                    continue
+
+                # determine date string for the event (event_date's date portion)
+                try:
+                    if isinstance(ev.event_date, datetime.datetime):
+                        ev_date = ev.event_date.date()
+                    elif isinstance(ev.event_date, datetime.date):
+                        ev_date = ev.event_date
+                    else:
+                        continue
+                    ev_date_str = ev_date.strftime('%Y-%m-%d')
+                except Exception:
+                    continue
+
+                if ev_date_str in counts_by_date:
+                    counts_by_date[ev_date_str] += 1
+
+            # prepare ordered lists: Saturday -> Friday
+            counts_list = [counts_by_date[d.strftime('%Y-%m-%d')] for d in week_dates]
+            days_list = [d.strftime('%a') for d in week_dates]  # 'Sat','Sun',...
+
+            # determine max_count_date as day abbrev of the day with maximum count
+            if counts_list:
+                max_idx = int(max(range(len(counts_list)), key=lambda i: counts_list[i]))
+                max_day_abbr = days_list[max_idx]
+            else:
+                max_day_abbr = ""
+
+            response = {
+                'data': {
+                    'count': counts_list,
+                    'day': days_list
+                },
+                'max_count_date': max_day_abbr,
+                'msg': '',
+                'type': 1
+            }
+            return response
+
+        except Exception as e:
+            logger.exception('Failed to compute footfall_weekly_analysis')
+            session.rollback()
+            return {'data': {'count': [0]*7, 'day': ['Sat','Sun','Mon','Tue','Wed','Thu','Fri']}, 'max_count_date': '', 'msg': 'internal error', 'type': 0}
+        finally:
+            session.close()
+
+
+    def age_gender_distribution(self, store_id, from_date, to_date, zone_id=0):
+        """
+        Helper to compute age-group & gender distribution.
+
+        Returns:
+        {'Data': {'age': {bucket: {Female, Male, Total}}, 'gender': {'Female':int,'Male':int}}, 'type':1}
+        """
+        session = self.Session()
+        try:
+            # --- Step 1: find reference_no values which have behaviour_id == 1 in the date range ---
+            q_refs = session.query(Events.reference_no).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 1,
+                Events.is_deleted == False,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date
+            )
+            if zone_id and zone_id != 0:
+                q_refs = q_refs.filter(Events.zone_id == zone_id)
+
+            refs_rows = q_refs.distinct().all()
+            footfall_refs = {r.reference_no for r in refs_rows if r.reference_no}
+
+            # If none, return zeroed structure
+            buckets = [
+                "Child", "Teen", "Young Adult", "Adult", "Middle Aged", "Senior"
+            ]
+            age_map = {b: {"Female": 0, "Male": 0, "Total": 0} for b in buckets}
+            gender_totals = {"Female": 0, "Male": 0}
+
+            if not footfall_refs:
+                return {'Data': {'age': age_map, 'gender': gender_totals}, 'type': 1}
+
+            # --- Step 2: fetch behaviour_id == 5 events whose reference_no is in footfall_refs ---
+            q_age = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 5,
+                Events.is_deleted == False,
+                Events.reference_no.in_(list(footfall_refs)),
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date
+            )
+            if zone_id and zone_id != 0:
+                q_age = q_age.filter(Events.zone_id == zone_id)
+
+            age_events = q_age.all()
+
+            # helper: determine bucket from age value
+            def _bucket_from_age(age_val):
+                try:
+                    a = int(age_val)
+                except Exception:
+                    return None
+                if a <= 12:
+                    return "Child"
+                if 13 <= a <= 17:
+                    return "Teen"
+                if 18 <= a <= 24:
+                    return "Young Adult"
+                if 25 <= a <= 44:
+                    return "Adult"
+                if 45 <= a <= 64:
+                    return "Middle Aged"
+                if a >= 65:
+                    return "Senior"
+                return None
+
+            # iterate and populate counts
+            for ev in age_events:
+                # parse event_metadata
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                # age: prefer 'age' then 'age_average'
+                age_val = None
+                if isinstance(meta, dict):
+                    if 'age' in meta and meta.get('age') is not None:
+                        age_val = meta.get('age')
+                    elif 'age_average' in meta and meta.get('age_average') is not None:
+                        age_val = meta.get('age_average')
+
+                bucket = _bucket_from_age(age_val)
+                if not bucket:
+                    # skip if age not parseable
+                    continue
+
+                # gender: expect 0 => Female, 1 => Male
+                gender_val = None
+                if isinstance(meta, dict):
+                    gender_val = meta.get('gender')
+
+                try:
+                    gender_int = int(gender_val) if gender_val is not None else None
+                except Exception:
+                    gender_int = None
+
+                if gender_int == 1:
+                    age_map[bucket]["Female"] += 1
+                    age_map[bucket]["Total"] += 1
+                    gender_totals["Female"] += 1
+                elif gender_int == 0:
+                    age_map[bucket]["Male"] += 1
+                    age_map[bucket]["Total"] += 1
+                    gender_totals["Male"] += 1
+                else:
+                    # unknown gender -> skip
+                    continue
+
+            return {'Data': {'age': age_map, 'gender': gender_totals}, 'type': 1}
+
+        except Exception as e:
+            logger.exception('Failed to compute age_gender_distribution')
+            session.rollback()
+            # return zeroed structure on error
+            buckets = [
+                "Child", "Teen", "Young Adult", "Adult", "Middle Aged", "Senior"
+            ]
+            age_map = {b: {"Female": 0, "Male": 0, "Total": 0} for b in buckets}
+            gender_totals = {"Female": 0, "Male": 0}
+            return {'Data': {'age': age_map, 'gender': gender_totals}, 'type': 0, 'msg': 'internal error'}
+        finally:
+            session.close()
+
+
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=0, page_limit=10):
+        """
+        Fetch latest visitor logs from Events.
+        Logic:
+        - Uses Events.behaviour_id == 1 (entry_exit) for direction.
+        - Gets age & gender from behaviour_id == 5 events for the same reference_no.
+        - Checks if employee using behaviour_id == 3 and event_metadata['employee_id'] != null.
+        - Filters by store_id and optional from_date/to_date (compare DATE portion of event_date).
+        - Sort by Events.event_date DESC then event_time DESC (latest first).
+        - Paginate using page_no/page_limit.
+        """
+        session = self.Session()
+        try:
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 1,
+                Events.is_deleted == False
+            )
+
+            if from_date:
+                q = q.filter(func.date(Events.event_date) >= from_date)
+            if to_date:
+                q = q.filter(func.date(Events.event_date) <= to_date)
+
+            total_count = q.count()
+
+            # order by latest events and paginate
+            offset_val = page_no * page_limit
+            events = (
+                q.order_by(Events.event_date.desc(), Events.event_time.desc())
+                .offset(offset_val)
+                .limit(page_limit)
+                .all()
+            )
+
+            if not events:
+                return {"count": 0, "data": [], "type": 1}
+
+            data_list = []
+            ref_nos = {ev.reference_no for ev in events if ev.reference_no}
+            zone_map = {}
+            # prefetch zones
+            zone_ids = {ev.zone_id for ev in events if ev.zone_id}
+            if zone_ids:
+                zones = session.query(Zone.id, Zone.name).filter(Zone.id.in_(list(zone_ids))).all()
+                zone_map = {z.id: z.name for z in zones}
+
+            # fetch related behaviour_id == 5 and 3 events for those reference_nos
+            age_gender_events = []
+            emp_events = []
+            if ref_nos:
+                age_gender_events = (
+                    session.query(Events)
+                    .filter(
+                        Events.reference_no.in_(list(ref_nos)),
+                        Events.behaviour_id == 5,
+                        Events.is_deleted == False,
+                    )
+                    .all()
+                )
+                emp_events = (
+                    session.query(Events)
+                    .filter(
+                        Events.reference_no.in_(list(ref_nos)),
+                        Events.behaviour_id == 3,
+                        Events.is_deleted == False,
+                    )
+                    .all()
+                )
+
+            # map reference_no -> metadata for faster lookup
+            ag_map = {}
+            for e in age_gender_events:
+                meta = e.event_metadata if isinstance(e.event_metadata, dict) else {}
+                if isinstance(e.event_metadata, str):
+                    try:
+                        meta = json.loads(e.event_metadata)
+                    except Exception:
+                        meta = {}
+                ag_map[e.reference_no] = meta
+
+            emp_map = {}
+            for e in emp_events:
+                meta = e.event_metadata if isinstance(e.event_metadata, dict) else {}
+                if isinstance(e.event_metadata, str):
+                    try:
+                        meta = json.loads(e.event_metadata)
+                    except Exception:
+                        meta = {}
+                emp_map[e.reference_no] = meta
+
+            # helper for age bucket
+            def _age_bucket(age_val):
+                try:
+                    a = int(age_val)
+                except Exception:
+                    return None
+                if a <= 12:
+                    return "Child"
+                if 13 <= a <= 17:
+                    return "Teen"
+                if 18 <= a <= 24:
+                    return "Young Adult"
+                if 25 <= a <= 44:
+                    return "Adult"
+                if 45 <= a <= 64:
+                    return "Middle Aged"
+                if a >= 65:
+                    return "Senior"
+                return None
+
+            # parse events
+            for ev in events:
+                meta = ev.event_metadata if isinstance(ev.event_metadata, dict) else {}
+                if isinstance(ev.event_metadata, str):
+                    try:
+                        meta = json.loads(ev.event_metadata)
+                    except Exception:
+                        meta = {}
+
+                direction_val = meta.get("direction", meta.get("dir"))
+                try:
+                    dir_int = int(direction_val)
+                except Exception:
+                    dir_int = None
+
+                direction = "Entry" if dir_int == 0 else "Exit" if dir_int == 1 else ""
+
+                ag_meta = ag_map.get(ev.reference_no, {})
+                gender_val = ag_meta.get("gender")
+                gender = "Female" if gender_val == 0 else "Male" if gender_val == 1 else ""
+                age_val = ag_meta.get("age") or ag_meta.get("age_average")
+                age_bucket = _age_bucket(age_val) or ""
+
+                emp_meta = emp_map.get(ev.reference_no, {})
+                emp_id = emp_meta.get("employee_id") if isinstance(emp_meta, dict) else None
+                is_employee = bool(emp_id)
+
+                zone_name = zone_map.get(ev.zone_id, "")
+
+                date_str = (
+                    ev.event_date.strftime("%Y-%m-%d")
+                    if isinstance(ev.event_date, (datetime.date, datetime.datetime))
+                    else ""
+                )
+                time_str = ev.event_time.strftime("%H:%M:%S") if ev.event_time else ""
+
+                record = {
+                    "log_id": ev.id,
+                    "zone_name": zone_name,
+                    "date": date_str,
+                    "time": time_str,
+                    "direction": direction,
+                    "gender": gender,
+                    "age": age_bucket,
+                    "image": ev.image_path or "",
+                    "image_thumbnail": "",  # no separate thumbnail in schema
+                    "is_employee": is_employee,
+                }
+                data_list.append(record)
+
+            return {"count": total_count, "data": data_list, "type": 1}
+
+        except Exception as e:
+            logger.exception("Failed to compute footfall_logs")
+            session.rollback()
+            return {"count": 0, "data": [], "type": 0, "msg": "internal error"}
+        finally:
+            session.close()

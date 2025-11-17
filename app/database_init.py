@@ -147,6 +147,7 @@ class Events(Base):
     event_time = Column(Time)
     image_path = Column(String)
     event_metadata = Column(JSONB)  # Additional metadata for the event
+    reference_no = Column(String)
     
     name = Column(VARCHAR(50))
     code = Column(VARCHAR(50))

@@ -155,9 +155,9 @@ def login_check():
         token = jwt.encode({'user_id': data['user_id'],
                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
                            app.config['SECRET_KEY'])
-        response = jsonify({'type': 1, 'token': token.decode('UTF-8')})
+        response = jsonify({'type': 1, 'token': token})
         response.headers.add("Access-Control-Allow-Methods", "POST")
-        response.headers.add("x-access-token", token.decode('UTF-8'))
+        response.headers.add("x-access-token", token)
         
     else:
         result = {'type': 0, 'msg': 'Login failed'}
@@ -1305,7 +1305,8 @@ def event_log_sync():
                 "event_type": record.get("behaviour_code"),
                 "event_timestamp": record.get("event_timestamp"),
                 "image": record.get("image_path"),
-                "metadata_json": record.get("metadata_json") or {}
+                "metadata_json": record.get("metadata_json") or {},
+                "reference_no": record.get("reference_id"),
             }
 
             flag = db.add_event(store_id, ev_payload)
@@ -1349,5 +1350,477 @@ def sync_images():
     except Exception:
         logger.exception("sync_images FAILED")
         return jsonify({'status': 0}), 500
+
+@app.route('/footfall_zone_wise_analysis1', methods=['GET'])
+@token_required
+def footfall_zone_wise_analysis1(credentials):
+    try:
+        store_id_raw = request.args.get('store_id')
+        if not store_id_raw:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        try:
+            store_id = int(store_id_raw)
+        except Exception:
+            return jsonify({'type': 0, 'msg': 'invalid store_id'}), 400
+
+        from_date_arg = request.args.get('from_date')  # expected YYYY-MM-DD or None
+        to_date_arg = request.args.get('to_date')      # expected YYYY-MM-DD or None
+        zone_id_raw = request.args.get('zone_id', '0')
+        try:
+            zone_id = int(zone_id_raw)
+        except Exception:
+            zone_id = 0
+
+        # permission checks (keeps your original logic)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse from_date / to_date as DATE objects (no time appended)
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format, expected YYYY-MM-DD'}), 400
+        else:
+            from_date = datetime.date.today()
+
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+        else:
+            to_date = datetime.date.today()
+
+        # call DB helper and return response as-is
+        result = db.footfall_zone_wise_analysis1(store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id)
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception('Error in footfall_zone_wise_analysis1')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
+    
+    
+@app.route('/getEntryExitCount', methods=['GET'])
+@token_required
+def getEntryExitCount(credentials):
+
+    try:
+        store_id_raw = request.args.get('store_id')
+        if not store_id_raw:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        try:
+            store_id = int(store_id_raw)
+        except ValueError:
+            return jsonify({'type': 0, 'msg': 'invalid store_id'}), 400
+
+        from_date_arg = request.args.get('from_date')  # YYYY-MM-DD or None
+        to_date_arg = request.args.get('to_date')      # YYYY-MM-DD or None
+        zone_id_raw = request.args.get('zone_id', '0')
+        try:
+            zone_id = int(zone_id_raw)
+        except ValueError:
+            zone_id = 0
+
+        # permissions (keeps original behaviour)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse dates as date objects (no time appended)
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format, expected YYYY-MM-DD'}), 400
+        else:
+            from_date = datetime.date.today()
+
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+        else:
+            to_date = datetime.date.today()
+
+        # call DB helper
+        result = db.footfall_zone_summary(
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id
+        )
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception('Error in footfall_zone_summary')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
+    
+    
+@app.route('/getHourlyFootfall', methods=['GET'])
+@token_required
+def get_hourly_footfall(credentials):
+    """
+    Returns hourly gender-wise footfall for a given date, store and optional zone.
+    - date (optional, YYYY-MM-DD). Defaults to today.
+    - store_id (required)
+    - zone_id (optional, default 0 = all zones)
+
+    Uses:
+      - behaviour_id == 1 (entry_exit) to identify reference_no of visitors (footfall)
+      - behaviour_id == 5 (age/gender) to get gender info from event_metadata['gender']
+        (assumes gender: 0 => Female, 1 => Male)
+    Response format (example):
+    {
+      "Data": { "0": {"Female":0,"Male":0,"Total":0}, ..., "23": {...} },
+      "first_entry_time": "09:13:34",
+      "last_exit_time": "20:25:09",
+      "type": 1
+    }
+    """
+    up_result = {"type": 1}
+    try:
+        date_str = request.args.get('date', None)
+        store_id_raw = request.args.get('store_id')
+        zone_id_raw = request.args.get('zone_id', '0')
+
+        if not store_id_raw:
+            up_result["type"] = 0
+            up_result["msg"] = "store_id is required"
+            return jsonify(up_result), 400
+
+        try:
+            store_id = int(store_id_raw)
+        except Exception:
+            up_result["type"] = 0
+            up_result["msg"] = "invalid store_id"
+            return jsonify(up_result), 400
+
+        try:
+            zone_id = int(zone_id_raw)
+        except Exception:
+            zone_id = 0
+
+        # permission checks (same logic as your original code)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'})
+
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'})
+
+        # default date to today if not provided
+        if not date_str:
+            date_str = datetime.datetime.now().date().strftime('%Y-%m-%d')
+
+        if date_str == '':
+            up_result["type"] = 0
+            return jsonify(up_result)
+
+        data, first_entry_time, last_exit_time = db.footfall_hourly_count(date_str, store_id, zone_id)
+
+        up_result["Data"] = data
+        up_result["first_entry_time"] = first_entry_time
+        up_result["last_exit_time"] = last_exit_time
+        return jsonify(up_result)
+
+    except Exception as e:
+        logger.exception("getHourlyfootfall FAILED")
+        up_result["type"] = 0
+        up_result["msg"] = str(e)
+        return jsonify(up_result)
+
+
+@app.route('/footfall_monthly_analysis', methods=['GET'])
+@token_required
+def footfall_monthly_analysis(credentials):
+    """
+    Returns daily visit counts for the month of the provided date.
+    Query params:
+      - store_id (required)
+      - date (optional, YYYY-MM-DD) -> month to analyze, defaults to today
+      - zone_id (optional, default 0 = all zones)
+
+    Response:
+      {
+        "data": {
+          "2025-10-16": 4,
+          ...
+        },
+        "msg": "",
+        "type": 1
+      }
+    """
+    try:
+        store_id_raw = request.args.get('store_id')
+        if not store_id_raw:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        try:
+            store_id = int(store_id_raw)
+        except ValueError:
+            return jsonify({'type': 0, 'msg': 'invalid store_id'}), 400
+
+        date_str = request.args.get('date', None)
+        zone_id_raw = request.args.get('zone_id', '0')
+        try:
+            zone_id = int(zone_id_raw)
+        except Exception:
+            zone_id = 0
+
+        # permission checks (same as your existing pattern)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse date (YYYY-MM-DD) -> use its month
+        if date_str:
+            try:
+                input_date = datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid date format, expected YYYY-MM-DD'}), 400
+        else:
+            input_date = datetime.date.today()
+
+        # call DB helper
+        result = db.footfall_monthly_analysis(store_id=store_id, date=input_date, zone_id=zone_id)
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception('Error in footfall_monthly_analysis')
+        return jsonify({'data': {}, 'msg': str(e), 'type': 0}), 500
+
+
+@app.route('/footfall_weekly_analysis', methods=['GET'])
+@token_required
+def footfall_weekly_analysis(credentials):
+    """
+    Weekly footfall analysis for the week containing `date`.
+    Query params:
+      - store_id (required, int)
+      - date (optional, YYYY-MM-DD) -> any date within the desired week; defaults to today
+      - zone_id (optional, int, default 0 = all zones)
+
+    Response:
+    {
+      "data": { "count": [...7 values...], "day": ["Sat","Sun",...,"Fri"] },
+      "max_count_date": "<day_abbrev>",
+      "msg": "",
+      "type": 1
+    }
+    """
+    try:
+        store_id_raw = request.args.get('store_id')
+        if not store_id_raw:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        try:
+            store_id = int(store_id_raw)
+        except ValueError:
+            return jsonify({'type': 0, 'msg': 'invalid store_id'}), 400
+
+        date_str = request.args.get('date', None)
+        zone_id_raw = request.args.get('zone_id', '0')
+        try:
+            zone_id = int(zone_id_raw)
+        except Exception:
+            zone_id = 0
+
+        # permission checks (same pattern as your other endpoints)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse input date (YYYY-MM-DD) or default to today
+        if date_str:
+            try:
+                input_date = datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid date format, expected YYYY-MM-DD'}), 400
+        else:
+            input_date = datetime.date.today()
+
+        result = db.footfall_weekly_analysis(store_id=store_id, date=input_date, zone_id=zone_id)
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception('Error in footfall_weekly_analysis')
+        return jsonify({'data': {'count': [], 'day': []}, 'max_count_date': '', 'msg': str(e), 'type': 0}), 500
+
+
+@app.route('/getDemographics', methods=['GET'])
+@token_required
+def age_gender_distribution(credentials):
+    """
+    Returns age-group and gender distribution for visitors.
+    Query params:
+      - store_id (required, int)
+      - from_date (optional, YYYY-MM-DD) - compares DATE portion of Events.event_date
+      - to_date   (optional, YYYY-MM-DD)
+      - zone_id   (optional, int, default 0 = all zones)
+
+    Notes:
+      - We consider behaviour_id == 5 (age/gender) events for counting.
+      - Only counts reference_no values that also have a behaviour_id == 1 record in the same date range
+        (i.e., ensure the person is a valid footfall reference).
+      - Age is read from event_metadata['age'] (fallback to 'age_average').
+      - Gender is read from event_metadata['gender'] where 0 => Female, 1 => Male.
+      - Age buckets:
+          Child: 0-12
+          Teen: 13-17
+          Young Adult: 18-24
+          Adult: 25-44
+          Middle Aged: 45-64
+          Senior: 65+
+    Response format:
+      {
+        "Data": {
+          "age": { "<Bucket>": {"Female":int,"Male":int,"Total":int}, ... },
+          "gender": { "Female": int, "Male": int }
+        },
+        "type": 1
+      }
+    """
+    try:
+        store_id_raw = request.args.get('store_id')
+        if not store_id_raw:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        try:
+            store_id = int(store_id_raw)
+        except ValueError:
+            return jsonify({'type': 0, 'msg': 'invalid store_id'}), 400
+
+        from_date_arg = request.args.get('from_date')
+        to_date_arg = request.args.get('to_date')
+        zone_id_raw = request.args.get('zone_id', '0')
+        try:
+            zone_id = int(zone_id_raw)
+        except Exception:
+            zone_id = 0
+
+        # permission checks (same pattern as your other endpoints)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse from_date / to_date as date objects (compare by DATE portion)
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format, expected YYYY-MM-DD'}), 400
+        else:
+            from_date = datetime.date.today()
+
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+        else:
+            to_date = datetime.date.today()
+
+        result = db.age_gender_distribution(
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id
+        )
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception('Error in age_gender_distribution')
+        return jsonify({'Data': {'age': {}, 'gender': {'Female': 0, 'Male': 0}}, 'type': 0, 'msg': str(e)}), 500
+
+@app.route('/raw_logs_footfall_zone', methods=['GET'])
+@token_required
+def footfall_logs(credentials):
+    try:
+        store_id_raw = request.args.get('store_id', '0')
+        try:
+            store_id = int(store_id_raw)
+        except Exception:
+            return jsonify({'type': 0, 'msg': 'Invalid store_id'}), 400
+        if store_id == 0:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+
+        from_date_arg = request.args.get('from_date')
+        to_date_arg = request.args.get('to_date')
+        page_no = int(request.args.get('page_no', 0))
+        page_limit = int(request.args.get('page_limit', 10))
+
+        # permission checks
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse date filters
+        from_date = None
+        to_date = None
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format, expected YYYY-MM-DD'}), 400
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+
+        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit)
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception('Error in footfall_logs')
+        return jsonify({'count': 0, 'data': [], 'type': 0, 'msg': str(e)}), 500
+
 
 
