@@ -155,10 +155,13 @@ def login_check():
         token = jwt.encode({'user_id': data['user_id'],
                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
                            app.config['SECRET_KEY'])
-        print('token', type(token), token.decode('utf-8'))
-        response = jsonify({'type': 1, 'token': token.decode('utf-8')})
+        
+        if isinstance(token, bytes):
+            token = token.decode('utf-8')
+
+        response = jsonify({'type': 1, 'token': token})
         response.headers.add("Access-Control-Allow-Methods", "POST")
-        response.headers.add("x-access-token", token.decode('utf-8'))
+        response.headers.add("x-access-token", token)
         
     else:
         result = {'type': 0, 'msg': 'Login failed'}
