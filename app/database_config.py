@@ -2643,8 +2643,8 @@ class Database:
                     "direction": direction,
                     "gender": gender,
                     "age": age_bucket,
-                    "image": ev.image_path or "",
-                    "image_thumbnail": "",  # no separate thumbnail in schema
+                    "image": image_util.get_image_url(ev.image_path[2:], thumbnail=False) or "",
+                    "image_thumbnail": image_util.get_image_url(ev.image_path[2:], thumbnail=True),  # no separate thumbnail in schema
                     "is_employee": is_employee,
                 }
                 data_list.append(record)
@@ -3166,8 +3166,8 @@ class Database:
                     'end_time': end_time,
                     'duration': duration,
                     'zone_name': result.Zone.name,
-                    'image': image_util.get_image_url(dwell_event.image_path, thumbnail=False),
-                    'image_thumbnail': image_util.get_image_url(dwell_event.image_path, thumbnail=True),
+                    'image': image_util.get_image_url(dwell_event.image_path[2:], thumbnail=False),
+                    'image_thumbnail': image_util.get_image_url(dwell_event.image_path[2:], thumbnail=True),
                     'emotion_duration_percentage': emotion_duration_percentage,
                     'emotion_engagement': emotion_engagement,
                 })
