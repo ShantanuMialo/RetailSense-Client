@@ -90,7 +90,7 @@ class AWS():
 class Local():
 
     def __init__(self):
-        self.img_path = "/img/data/img/"
+        self.img_path = ""
         self.live_img_path = "/img/data/live_snapshot/"
 
     def get_image_url(self, image_name, thumbnail = True, plate=False):

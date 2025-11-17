@@ -155,9 +155,10 @@ def login_check():
         token = jwt.encode({'user_id': data['user_id'],
                             'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=data['session_time'])},
                            app.config['SECRET_KEY'])
-        response = jsonify({'type': 1, 'token': token})
+        print('token', type(token), token.decode('utf-8'))
+        response = jsonify({'type': 1, 'token': token.decode('utf-8')})
         response.headers.add("Access-Control-Allow-Methods", "POST")
-        response.headers.add("x-access-token", token)
+        response.headers.add("x-access-token", token.decode('utf-8'))
         
     else:
         result = {'type': 0, 'msg': 'Login failed'}
@@ -1831,5 +1832,159 @@ def footfall_logs(credentials):
         logger.exception('Error in footfall_logs')
         return jsonify({'count': 0, 'data': [], 'type': 0, 'msg': str(e)}), 500
 
+@app.route('/average_dwellzone_chart', methods=['GET'])
+@token_required
+def average_dwellzone_chart(credentials):
+    store_id = int(request.args.get('store_id'))
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    # flag, zone_details = db.dwell_zone_details(store_id, dwell_zone_category_id)
+    zone_details = []
+    data = db.average_dwellzone_chart(store_id, from_date, to_date, zone_details, zone_id)
+    return jsonify(data)
+
+@app.route('/dwell_zone_cards', methods=['GET'])
+@token_required
+def dwell_zone_cards(credentials):
+    store_id = int(request.args.get('store_id'))
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    # flag, zone_details = db.dwell_zone_details(store_id, dwell_zone_category_id)
+    zone_details = []
+    average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage = db.dwell_zone_cards(store_id, from_date, to_date, zone_details, zone_id)
+    return jsonify({'average_dwell_time_data':average_dwell_time_data, 'total_dwell_time':total_dwell_time,
+        'total_visitors':total_visitors, 'peak_hour_data':peak_hour_data,
+        'average_dwell_time_data_zone':average_dwell_time_data_zone,
+        'growth_percentage':growth_percentage,
+        'type':1,
+        })
+
+@app.route('/dwellzone_customer_hr_count_graph', methods=['GET'])
+@token_required
+def dwellzone_customer_hr_count_graph(credentials):
+    store_id = int(request.args.get('store_id'))
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    zone_id = int(request.args.get('zone_id', 0))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    # flag, zone_details = db.dwell_zone_details(store_id, dwell_zone_category_id)
+    zone_details = []
+    data = db.dwellzone_customer_hr_count_graph(store_id, from_date, to_date, zone_details, zone_id)
+    return jsonify({'type':1, 'data':data})
+
+@app.route('/raw_logs_dwell_zone', methods=['GET'])
+@token_required
+def raw_logs_dwell_zone(credentials):
+    store_id = int(request.args.get('store_id', 0))
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    page_no = int(request.args.get('page_no', 0))
+    page_limit = int(request.args.get('page_limit', 10))
+    dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+        if not credentials['access_level_data']['Analytics']:
+            return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
+    count, data = db.raw_logs_dwell_zone_with_emotion_data(page_no-1, page_limit, store_id, from_date, to_date, dwell_zone_category_id)
+    return jsonify({'type':1, 'data':data, 'count':count})

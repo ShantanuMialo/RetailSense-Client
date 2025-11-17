@@ -10,7 +10,9 @@ from typing import Optional
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy.exc import SQLAlchemyError
 import datetime
-from sqlalchemy import func, text
+from sqlalchemy import func, text, cast, Float, and_
+from sqlalchemy.types import Date, Time, DateTime
+
 from database_init import *
 from passlib.hash import sha256_crypt
 import datetime
@@ -18,7 +20,7 @@ import traceback
 from PIL import Image, ImageDraw
 import pandas as pd
 from storage import Storage
-import register_face as rf
+# import register_face as rf
 storage = Storage()
 
 image_util = storage.storage_class()
@@ -1369,7 +1371,6 @@ class Database:
                 .filter(Embeddings.register_id == RegisteredUsers.register_id) \
                 .filter(RegisteredUsers.store_id == store_id)
 
-
             for row in result:
                 register_id = row[0].register_id
                 delete_status = row[0].delete_status
@@ -2656,3 +2657,524 @@ class Database:
             return {"count": 0, "data": [], "type": 0, "msg": "internal error"}
         finally:
             session.close()
+
+    def dwell_zone_details(self,store_id,dwell_zone_category_id=None):
+        session = self.Session()
+        data = []
+        flag = True
+        try:
+            zone_category_id = session.query(ZoneCategory.zone_category_id) \
+                            .filter(func.lower((ZoneCategory.zone_name)) == "dwell_zone").all()
+            
+            result = session.query(Zone.zone_name,Zone.zone_id) \
+                            .filter(Zone.zone_category_id == zone_category_id[0][0],Zone.store_id == store_id)
+            if dwell_zone_category_id:
+                result = result.filter(Zone.dwell_zone_category_id==dwell_zone_category_id)
+
+            result = result.all()
+
+            for label,value in result:
+                data.append({"zone_name":label,"zone_id":value})
+
+        except Exception as e:
+            logger.exception(f"Failed to get dwell zone details {e}")
+            session.rollback()
+            flag = False
+
+        finally:
+            session.close()
+            return flag, data
+
+    def average_dwellzone_chart(self, store_id, from_dt, to_dt, zone_details, zone_id):
+        session = self.Session()
+        data = {'data': {}, 'type': 0, 'msg': ''}
+
+        try:
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
+
+            full_event_ts = cast(Events.event_date, DateTime) + cast(Events.event_time, Time)
+
+            results = (
+                session.query(
+                    Zone.name,
+                    func.count(Events.id).label('total_customers'),
+                    func.avg(cast(Events.event_metadata['duration'], Float)),
+                    func.sum(cast(Events.event_metadata['duration'], Float))
+                )
+                .outerjoin(Zone, Zone.id == Events.zone_id)
+                .filter(
+                    Events.behaviour_id == 2,
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    full_event_ts.between(from_dt, to_dt),
+                    Events.is_deleted == False
+                )
+                .group_by(Zone.name)
+                .all()
+            )
+
+            for result in results:
+                zone_name = result[0]
+                avg_sec = result[2] or 0
+                total_sec = result[3] or 0
+
+                # String formats
+                hours = int(avg_sec // 3600)
+                minutes = int((avg_sec % 3600) // 60)
+                average_dwell_time_str = f"{hours}hr {minutes}mins" if hours else f"{minutes}mins"
+
+                hours = int(total_sec // 3600)
+                minutes = int((total_sec % 3600) // 60)
+                total_dwell_time_str = f"{hours}hr {minutes}mins" if hours else f"{minutes}mins"
+
+                # Calculations
+                total_dwell_time_in_mins = round(total_sec / 60, 2)
+                total_dwell_time_in_hr = round(total_sec / 3600, 2)
+
+                if total_dwell_time_in_mins > 60:
+                    total_dwell_time_unit = 'hr'
+                    total_dwell_time = total_dwell_time_in_hr
+                else:
+                    total_dwell_time_unit = 'mins'
+                    total_dwell_time = total_dwell_time_in_mins
+
+                average_dwell_time_in_mins = round(avg_sec / 60, 2)
+                average_dwell_time_in_hr = round(avg_sec / 3600, 2)
+
+                if average_dwell_time_in_mins > 60:
+                    average_dwell_time = average_dwell_time_in_hr
+                    average_dwell_time_unit = 'hr'
+                else:
+                    average_dwell_time = average_dwell_time_in_mins
+                    average_dwell_time_unit = 'mins'
+
+                data['data'][zone_name] = {
+                    'total_visitor': result[1],
+                    'average_dwell_time': average_dwell_time,
+                    'average_dwell_time_unit': average_dwell_time_unit,
+                    'average_dwell_time_in_mins': average_dwell_time_in_mins,
+                    'average_dwell_time_in_hr': average_dwell_time_in_hr,
+                    'total_dwell_time_in_mins': total_dwell_time_in_mins,
+                    'total_dwell_time_in_hr': total_dwell_time_in_hr,
+                    'total_dwell_time': total_dwell_time,
+                    'total_dwell_time_unit': total_dwell_time_unit,
+                    'average_dwell_time_str': average_dwell_time_str,
+                    'total_dwell_time_str': total_dwell_time_str
+                }
+
+            data['type'] = 1
+
+        except Exception as e:
+            data['msg'] = 'Average Dwell Zone chart is not Generated'
+            logger.exception(f"error to average_dwellzone_chart {e}")
+
+        finally:
+            session.close()
+
+        return data
+
+    def convert_to_12hr_format(self, hour_24):
+        # Ensure hour is within the valid 24-hour range (0-23)
+        if not (0 <= hour_24 <= 23):
+            return "Invalid hour"
+
+        # Determine the 12-hour format and AM/PM
+        if hour_24 == 0:
+            hour_12 = 12
+            period = "AM"
+        elif hour_24 == 12:
+            hour_12 = 12
+            period = "PM"
+        elif hour_24 > 12:
+            hour_12 = hour_24 - 12
+            period = "PM"
+        else:
+            hour_12 = hour_24
+            period = "AM"
+
+        # Return the time in 12-hour format as a string
+        return f"{hour_12} {period}"
+
+    def dwell_zone_cards(self, store_id, from_date, to_date, zone_details, zone_id):
+        try:
+            session = self.Session()
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
+
+            average_dwell_time_data_zone = {}
+            average_dwell_time_data = ''
+            total_dwell_time = 0
+            total_visitors = 0
+            peak_hour_data = {'peak_hour':'', 'total_visitors_at_peak_hour':0}
+
+            # Query for average dwell time per zone per day
+            result = session.query(
+                    Zone.name.label('zone_name'),
+                    func.date(Events.event_date).label('date'),
+                    func.avg(
+                        func.cast(Events.event_metadata['duration'].astext, Float)
+                    ).label('average_dwell_time')
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,  # Dwell zone behaviour
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date
+                ) \
+                .group_by(Zone.name, func.date(Events.event_date)) \
+                .all()
+
+            for zone_name, date, avg_dwell_time in result:
+                if zone_name not in average_dwell_time_data_zone:
+                    average_dwell_time_data_zone[zone_name] = {}
+                if avg_dwell_time:
+                    average_dwell_time_data_zone[zone_name][str(date)] = round(avg_dwell_time/60, 2)  # in minutes
+            
+            average_dwell_time_data_zone['unit'] = 'mins'
+
+            # Query for overall average dwell time
+            average_dwell_time_data = session.query(
+                    func.avg(
+                        func.cast(Events.event_metadata['duration'].astext, Float)
+                    ).label('average_dwell_time')
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date
+                ) \
+                .scalar()
+
+            if average_dwell_time_data:
+                hours_ = int(average_dwell_time_data // 3600)
+                minutes_ = int((average_dwell_time_data % 3600) // 60)
+                remaining_seconds_ = int(average_dwell_time_data % 60)
+            
+                if hours_:
+                    average_dwell_time_data = str(hours_)+'hr ' + str(minutes_)+'mins'
+                else:
+                    average_dwell_time_data = str(minutes_)+'mins'
+            else:
+                average_dwell_time_data = ''
+
+            # Query for total dwell time and visitor count
+            total_dwell_time_results = session.query(
+                    Zone,
+                    Events,
+                    func.cast(Events.event_metadata['duration'].astext, Float).label('duration')
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date
+                ) \
+                .all()
+
+            total_dwell_time_sec = 0
+            for result_row in total_dwell_time_results:
+                if result_row.duration:
+                    total_dwell_time_sec += result_row.duration
+
+            total_dwell_time_sec_org = total_dwell_time_sec
+            hours = int(total_dwell_time_sec // 3600)
+            minutes = int((total_dwell_time_sec % 3600) // 60)
+            remaining_seconds = int(total_dwell_time_sec % 60)
+            
+            if hours:
+                total_dwell_time = str(hours)+'hr '+str(minutes)+'mins'
+            else:
+                total_dwell_time = str(minutes)+'mins'
+
+            # Total visitors (count of dwell events)
+            total_visitors = len(total_dwell_time_results)
+
+            # Query for peak hour
+            hr_result = session.query(
+                    func.extract('hour', Events.event_time).label('h'),
+                    func.count(Events.id).label('count')
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date
+                ) \
+                .group_by(func.extract('hour', Events.event_time)) \
+                .order_by(func.count(Events.id).desc()) \
+                .limit(1) \
+                .first()
+
+            if hr_result:
+                peak_hour_data['peak_hour'] = self.convert_to_12hr_format(hr_result[0]) + ' TO ' + self.convert_to_12hr_format(hr_result[0]+1)
+                peak_hour_data['total_visitors_at_peak_hour'] = hr_result[1]
+
+            # Calculate growth percentage compared to previous day
+            previous_day_from_date = from_date - datetime.timedelta(days=1)
+            previous_day_to_date = to_date - datetime.timedelta(days=1)
+
+            previous_day_total_dwell_time_data = session.query(
+                    func.sum(
+                        func.cast(Events.event_metadata['duration'].astext, Float)
+                    )
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,
+                    Events.is_deleted == False,
+                    Events.event_date >= previous_day_from_date,
+                    Events.event_date <= previous_day_to_date
+                ) \
+                .scalar()
+
+            if previous_day_total_dwell_time_data:
+                growth_percentage = ((total_dwell_time_sec_org - previous_day_total_dwell_time_data) / previous_day_total_dwell_time_data) * 100
+            elif total_visitors:
+                growth_percentage = 100
+            else:
+                growth_percentage = 0
+            
+            growth_percentage = str(round(growth_percentage, 2))
+
+        except Exception as e:
+            logger.exception(f"error to dwell_zone_cards {e}")
+
+        finally:
+            session.close()
+            return average_dwell_time_data, total_dwell_time, total_visitors, peak_hour_data, average_dwell_time_data_zone, growth_percentage
+
+    def dwellzone_customer_hr_count_graph(self, store_id, from_date, to_date, zone_details, zone_id):
+        session = self.Session()
+        try:
+            data = {}
+            zone_ids = []
+            for zone in zone_details:
+                if zone_id and zone["zone_id"] == zone_id:
+                    zone_ids.append(zone["zone_id"])
+                elif not zone_id:
+                    zone_ids.append(zone["zone_id"])
+
+            # Query for hourly visitor count and total dwell time per zone
+            results = session.query(
+                    Zone.name.label('zone_name'),
+                    func.extract("hour", Events.event_time).label('hour'),
+                    func.count(Events.id).label('visitor_count'),
+                    func.sum(
+                        func.cast(Events.event_metadata['duration'].astext, Float)
+                    ).label('total_duration')
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,  # Dwell zone behaviour
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date
+                ) \
+                .group_by(Zone.name, func.extract("hour", Events.event_time)) \
+                .all()
+
+            for result in results:
+                zone_name_ = result.zone_name
+                if zone_name_ not in data:
+                    data[zone_name_] = {}
+                
+                data_hr = int(result.hour)
+                if data_hr not in data[zone_name_]:
+                    data[zone_name_][data_hr] = {'total_visitor': 0, 'total_dwell_time': 0, 'total_dwell_time_str': ''}
+
+                data[zone_name_][data_hr]['total_visitor'] += result.visitor_count
+                if result.total_duration:
+                    data[zone_name_][data_hr]['total_dwell_time'] += result.total_duration
+
+            # Fill in missing hours and format time strings
+            for key in data:
+                for hr in range(24):
+                    if hr not in data[key]:
+                        data[key][hr] = {'total_visitor': 0, 'total_dwell_time': 0, 'total_dwell_time_str': ''}
+                    else:
+                        hours = int(data[key][hr]['total_dwell_time'] // 3600)
+                        minutes = int((data[key][hr]['total_dwell_time'] % 3600) // 60)
+                        remaining_seconds = int(data[key][hr]['total_dwell_time'] % 60)
+                        
+                        if hours:
+                            data[key][hr]['total_dwell_time_str'] = str(hours) + 'hr ' + str(minutes) + 'mins'
+                        else:
+                            data[key][hr]['total_dwell_time_str'] = str(minutes) + 'mins'
+                        
+                        data[key][hr]['total_dwell_time'] = round(data[key][hr]['total_dwell_time'] / 60, 2)
+                        data[key][hr]['total_dwell_time_unit'] = 'mins'
+
+        except Exception as e:
+            logger.exception(f"error to dwellzone_customer_hr_count_graph {e}")
+
+        finally:
+            session.close()
+            return data
+
+    def raw_logs_dwell_zone_with_emotion_data(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
+        session = self.Session()
+        try:
+            data = []
+            count = 0
+
+            if page_no < 0:
+                page_no = 0
+
+            page_limit = 10
+            starting = int(page_no) * int(page_limit)
+
+            # Subquery to get emotion data for each dwell event by reference_no
+            emotion_subquery = session.query(
+                Events.reference_no,
+                Events.event_metadata['emotion_durations'].label('emotion_durations'),
+                Events.event_metadata['emotion_engagement'].label('emotion_engagement'),
+                Events.id.label('emotion_event_id')
+            ).filter(
+                Events.behaviour_id == 4,
+                Events.is_deleted == False
+            ).subquery()
+
+            # Main query for dwell events with emotion data joined
+            results = session.query(
+                    Events,
+                    Zone,
+                    Stores,
+                    emotion_subquery.c.emotion_durations,
+                    emotion_subquery.c.emotion_engagement,
+                    emotion_subquery.c.emotion_event_id
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .join(Stores, Stores.id == Events.store_id) \
+                .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no) \
+                .filter(
+                    Events.behaviour_id == 2,  # Dwell events
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.store_id == store_id
+                )
+            
+            if dwell_zone_category_id:
+                # Filter by zone_id if category is provided (assuming category maps to zone)
+                results = results.filter(Events.zone_id == dwell_zone_category_id)
+
+            count = results.count()
+            results = results.order_by(Events.id.desc()).limit(page_limit).offset(starting)
+            
+            for result in results:
+                dwell_event = result.Events
+                
+                # Extract duration from event_metadata
+                duration_seconds = 0
+                from_time_str = ''
+                to_time_str = ''
+                
+                if dwell_event.event_metadata:
+                    duration_seconds = dwell_event.event_metadata.get('duration', 0)
+                    from_time_str = dwell_event.event_metadata.get('from_time', '')
+                    to_time_str = dwell_event.event_metadata.get('to_time', '')
+                
+                # Format duration
+                hours = int(duration_seconds // 3600)
+                minutes = int((duration_seconds % 3600) // 60)
+                seconds = duration_seconds % 60
+                
+                if hours:
+                    duration = f'{hours}H {minutes}M {seconds:.1f}S'
+                elif minutes:
+                    duration = f'{minutes}M {seconds:.1f}S'
+                else:
+                    duration = f'{seconds:.1f}S'
+                
+                # Parse start and end times from metadata
+                start_date = ''
+                start_time = ''
+                end_date = ''
+                end_time = ''
+                
+                if from_time_str:
+                    try:
+                        from_datetime = datetime.datetime.fromisoformat(from_time_str)
+                        start_date = from_datetime.strftime('%Y-%m-%d')
+                        start_time = from_datetime.strftime('%H:%M:%S')
+                    except:
+                        start_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
+                        start_time = str(dwell_event.event_time) if dwell_event.event_time else ''
+                
+                if to_time_str:
+                    try:
+                        to_datetime = datetime.datetime.fromisoformat(to_time_str)
+                        end_date = to_datetime.strftime('%Y-%m-%d')
+                        end_time = to_datetime.strftime('%H:%M:%S')
+                    except:
+                        end_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
+                        end_time = str(dwell_event.event_time) if dwell_event.event_time else ''
+                
+                # Process emotion data
+                emotion_durations = {}
+                emotion_engagement = None
+                emotion_duration_percentage = {}
+                emotion_log_id = result.emotion_event_id
+                
+                if result.emotion_durations:
+                    # emotion_durations is already a dict from JSONB
+                    if isinstance(result.emotion_durations, str):
+                        emotion_durations = eval(result.emotion_durations)
+                    else:
+                        emotion_durations = result.emotion_durations
+                    
+                    emotion_engagement = result.emotion_engagement
+                    
+                    if emotion_durations:
+                        total_duration = sum(emotion_durations.values())
+                        if total_duration > 0:
+                            for emo, ts in emotion_durations.items():
+                                emotion_duration_percentage[emo] = str(round(ts / total_duration * 100, 2)) + '%'
+
+                data.append({
+                    'dwell_zone_log_id': dwell_event.id,
+                    'emotion_log_id': emotion_log_id,
+                    'start_date': start_date,
+                    'start_time': start_time,
+                    'end_date': end_date,
+                    'end_time': end_time,
+                    'duration': duration,
+                    'zone_name': result.Zone.name,
+                    'image': image_util.get_image_url(dwell_event.image_path, thumbnail=False),
+                    'image_thumbnail': image_util.get_image_url(dwell_event.image_path, thumbnail=True),
+                    'emotion_duration_percentage': emotion_duration_percentage,
+                    'emotion_engagement': emotion_engagement,
+                })
+
+        except Exception as e:
+            logger.exception(f'error in raw_logs_dwell_zone_with_emotion_data - {e}')
+
+        finally:
+            session.close()
+            return count, data
