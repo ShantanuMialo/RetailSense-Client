@@ -640,7 +640,7 @@ def get_user_changes():
 
         timestamp_dt = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S.%f')
         flag, new_data, edit_data, deleted_ids = db.get_register_changes(timestamp_dt, store_id)
-        logger.info(f"?userSync response: {flag, len(new_data), len(edit_data), len(deleted_ids)}") 
+        logger.info(f"userSync response: {flag, len(new_data), len(edit_data), len(deleted_ids)}") 
         current_time = str(datetime.datetime.now())
         if flag:
             return jsonify({

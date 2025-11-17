@@ -1404,7 +1404,7 @@ class Database:
                     embedding_class = row[1].embedding_class
                     edit_data[register_id]['embeddings'][embedding_class] = embeddings.tolist()
 
-                flag = True
+            flag = True
                 
         except Exception as e:
             logger.exception(f'Error in get_register_changes - {e}')
