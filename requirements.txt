@@ -1,5 +1,4 @@
 blinker==1.9.0
-certifi @ file:///croot/certifi_1754570635119/work/certifi
 charset-normalizer==2.1.1
 click==8.1.8
 cmake==3.25.0
@@ -39,9 +38,6 @@ six==1.17.0
 SQLAlchemy==2.0.43
 sympy==1.13.3
 tifffile==2024.8.30
-torch==2.0.1+cu118
-torchaudio==2.0.2+cu118
-torchvision==0.15.2+cu118
 triton==2.0.0
 typing_extensions==4.12.2
 tzdata==2025.2
