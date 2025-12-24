@@ -2196,30 +2196,27 @@ def get_all_feedbacks(credentials):
 
 def get_embeddings_person_types(image_folder):
     data = {}
-    flag = False
     try:
         for filename in os.listdir(image_folder):
             logger.info(f"processing - {os.path.join(image_folder, filename)}")
             img = cv2.imread(os.path.join(image_folder, filename))
             persons = torchreid_obj.crop_persons_from_image(img)
             if len(persons) > 1 or len(persons) == 0:
-                flag = False
                 logger.info(f"More than one person or no person detected in the image - {len(persons)}")
             else:
                 # cv2.imwrite('cropped_person.jpg', persons[0])
                 embeddings = torchreid_obj.get_embeddings(persons[0])
                 if embeddings is not None:
                     data[os.path.join(image_folder, filename)] = embeddings[0].tolist()
-                    flag = True
                 else:
                     logger.info(f"No embeddings found - {os.path.join(image_folder, filename)}")
 
-        return flag, data
+        return data
     except Exception as e:
         # print('err', e)
         logger.exception(f"get_embeddings error: {os.path.join(image_folder, filename)} - {e}")
-        return flag, data
+        return data
 
 if __name__ == '__main__':
-    flag, data = get_embeddings_person_types('tom')
-    print(flag, data)
+    data = get_embeddings_person_types('tom')
+    print(data)
