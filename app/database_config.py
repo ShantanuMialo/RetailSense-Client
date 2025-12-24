@@ -3241,24 +3241,6 @@ class Database:
             session.close()
             return feedback_id
 
-    def get_feedback_questions(self):
-        try:
-            questions = {}
-            session = self.Session()
-            results = session.query(FeedbackQuestions).all()
-            for result in results:
-                if result.rating_id not in questions:
-                    questions[result.rating_id] = {}
-                
-                questions[result.rating_id][result.id] = result.question
-
-        except Exception as e:
-            logger.exception(f'error in get_feedback_questions - {e}')
-
-        finally:
-            session.close()
-            return questions
-
     def get_feedback_cards_1(self, store_id, from_date, to_date):
         try:
             data = {
@@ -3298,37 +3280,6 @@ class Database:
         finally:
             session.close()
             return data
-
-@app.route('/get_feedback_charts_1', methods=['GET'])
-@token_required
-def get_feedback_charts_1(credentials):
-    from_date = request.args.get('from_date', None)
-    to_date = request.args.get('to_date', None)
-    store_id = int(request.args.get('store_id'))
-
-    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
-    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
-
-    if user_organization_id != None:
-        if user_store_permission:
-            user_stores = list(user_store_permission.keys())
-            if store_id not in user_stores:
-                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
-
-        else:
-            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
-
-    if from_date:
-        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
-    else:
-        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    if to_date:
-        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
-    else:
-        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
-
-    data = db.get_feedback_charts_1(store_id, from_date, to_date)
-    return jsonify(data)
 
     def get_feedback_charts_1(self, store_id, from_date, to_date):
         try:

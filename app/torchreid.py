@@ -128,7 +128,7 @@ if __name__ == '__main__':
     for filename in os.listdir(image_path):
         img = cv2.imread(os.path.join(image_path, filename))
         persons = obj.crop_persons_from_image(img)
-        if len(persons) > 1 and len(persons):
+        if len(persons) > 1 or len(persons) == 0:
             print('only one person should be in the image')
         else:
             cv2.imwrite('cropped_person.jpg', persons[0])

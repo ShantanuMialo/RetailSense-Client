@@ -14,7 +14,7 @@ import cv2
 import time
 from typing import List
 from storage import Storage
-
+import torchreid as torchreid_person_types
 
 storage = Storage()
 image_util = storage.storage_class()
@@ -25,6 +25,8 @@ app = Flask(__name__)
 CORS(app)
 
 db = Database()
+
+torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
 
@@ -2068,28 +2070,6 @@ def add_feedbacks(credentials):
     else:
         return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
 
-@app.route('/get_feedback_questions', methods=['GET'])
-@token_required
-def get_feedback_questions(credentials):
-    store_id = int(request.args.get('store_id'))
-
-    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
-    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
-
-    if user_organization_id != None:
-        if user_store_permission:
-            user_stores = list(user_store_permission.keys())
-            if store_id not in user_stores:
-                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
-        else:
-            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
-
-    questions = db.get_feedback_questions()
-    if questions:
-        return jsonify({'type':1, 'data': {'questions':questions}})
-    else:
-        return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
-
 @app.route('/get_feedback_cards_1', methods=['GET'])
 @token_required
 def get_feedback_cards_1(credentials):
@@ -2153,6 +2133,37 @@ def get_feedback_graphs_1(credentials):
     data = db.get_feedback_graphs_1(store_id, from_date, to_date)
     return jsonify(data)
 
+@app.route('/get_feedback_charts_1', methods=['GET'])
+@token_required
+def get_feedback_charts_1(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_charts_1(store_id, from_date, to_date)
+    return jsonify(data)
+
 @app.route('/get_all_feedbacks', methods=['GET'])
 @token_required
 def get_all_feedbacks(credentials):
@@ -2182,3 +2193,33 @@ def get_all_feedbacks(credentials):
 
     data = db.get_all_feedbacks(store_id, from_date, to_date)
     return jsonify(data)
+
+def get_embeddings_person_types(image_folder):
+    data = {}
+    flag = False
+    try:
+        for filename in os.listdir(image_folder):
+            logger.info(f"processing - {os.path.join(image_folder, filename)}")
+            img = cv2.imread(os.path.join(image_folder, filename))
+            persons = torchreid_obj.crop_persons_from_image(img)
+            if len(persons) > 1 or len(persons) == 0:
+                flag = False
+                logger.info(f"More than one person or no person detected in the image - {len(persons)}")
+            else:
+                # cv2.imwrite('cropped_person.jpg', persons[0])
+                embeddings = torchreid_obj.get_embeddings(persons[0])
+                if embeddings is not None:
+                    data[os.path.join(image_folder, filename)] = embeddings[0].tolist()
+                    flag = True
+                else:
+                    logger.info(f"No embeddings found - {os.path.join(image_folder, filename)}")
+
+        return flag, data
+    except Exception as e:
+        # print('err', e)
+        logger.exception(f"get_embeddings error: {os.path.join(image_folder, filename)} - {e}")
+        return flag, data
+
+if __name__ == '__main__':
+    flag, data = get_embeddings_person_types('tom')
+    print(flag, data)
