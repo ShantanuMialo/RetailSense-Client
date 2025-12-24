@@ -245,6 +245,23 @@ for i in range(0, 512):
 
 Embeddings = type('embeddings', (Base,), attr_dict)
 
+class FeedbackQuestions(Base):
+    __tablename__ = 'feedback_questions'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    rating_id = Column(Integer)
+    question = Column(String)
+
+class FeedbackAnswers(Base):
+    __tablename__ = 'feedback_answers'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    store_id = Column(Integer, ForeignKey('stores.id'))
+    rating_id = Column(Integer)
+    question_ids = Column(String)
+    timestamp = Column(DateTime, default=datetime.datetime.now)
+    customer_feedback = Column(String, default=None)
+
 # DATABASE_URL = os.getenv('DATABASE_URL')
 # print('DATABASE_URL', DATABASE_URL)
 

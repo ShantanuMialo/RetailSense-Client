@@ -86,7 +86,6 @@ def token_required(f):
 
     return decorated
 
-
 @app.route('/sync_image', methods=['POST'])
 def sync_image():
     try:
@@ -1991,3 +1990,195 @@ def raw_logs_dwell_zone(credentials):
 
     count, data = db.raw_logs_dwell_zone_with_emotion_data(page_no-1, page_limit, store_id, from_date, to_date, dwell_zone_category_id)
     return jsonify({'type':1, 'data':data, 'count':count})
+
+@app.route('/getStore',methods=['GET'])
+@token_required
+def get_store(credentials):
+    try:
+    
+        user_id = credentials['user_id']
+        #!user_organization_id, user_store_permission = db.check_user_permission(user_id, 0)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+        up_result = {"status":1}
+        data = db.get_store_details(user_organization_id)
+
+        up_result["Data"] = data
+        return jsonify(up_result)
+    
+    except Exception as e:
+        logger.exception(f"getStore FAILED {e}")
+        up_result["status"] = 0
+        return jsonify(up_result)
+
+@app.route('/get_feedback_questions', methods=['GET'])
+@token_required
+def get_feedback_questions(credentials):
+    store_id = int(request.args.get('store_id'))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    questions = db.get_feedback_questions()
+    if questions:
+        return jsonify({'type':1, 'data': {'questions':questions}})
+    else:
+        return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
+
+@app.route('/add_feedbacks', methods=['POST'])
+@token_required
+def add_feedbacks(credentials):
+    data = request.get_json()
+    '''
+    {
+        "store_id": 1,
+        "rating_id": 1,
+        "question_ids": "1,2,3"
+    }
+    '''
+
+    store_id = data['store_id']
+    rating_id = data['rating_id']
+    question_ids = None
+    if 'question_ids' in data:
+        question_ids = data['question_ids']
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    feedback_id = db.add_feedbacks(store_id, question_ids, rating_id)
+    if feedback_id:
+        return jsonify({'type':1, 'feedback_id': feedback_id})
+    else:
+        return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
+
+@app.route('/get_feedback_questions', methods=['GET'])
+@token_required
+def get_feedback_questions(credentials):
+    store_id = int(request.args.get('store_id'))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    questions = db.get_feedback_questions()
+    if questions:
+        return jsonify({'type':1, 'data': {'questions':questions}})
+    else:
+        return jsonify({'type':0, 'msg': 'Fetching Questions is not success'})
+
+@app.route('/get_feedback_cards_1', methods=['GET'])
+@token_required
+def get_feedback_cards_1(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_cards_1(store_id, from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_feedback_graphs_1', methods=['GET'])
+@token_required
+def get_feedback_graphs_1(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now()-datetime.timedelta(days=6)
+        from_date = from_date.replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date+ '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_feedback_graphs_1(store_id, from_date, to_date)
+    return jsonify(data)
+
+@app.route('/get_all_feedbacks', methods=['GET'])
+@token_required
+def get_all_feedbacks(credentials):
+    from_date = request.args.get('from_date', None)
+    to_date = request.args.get('to_date', None)
+    store_id = int(request.args.get('store_id'))
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    if from_date:
+        from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+    else:
+        from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if to_date:
+        to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+    else:
+        to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+    data = db.get_all_feedbacks(store_id, from_date, to_date)
+    return jsonify(data)
