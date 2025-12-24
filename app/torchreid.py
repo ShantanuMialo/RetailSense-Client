@@ -1,5 +1,5 @@
 import time
-
+import os
 from scipy.spatial.distance import cdist
 
 import onnxruntime as rt
@@ -91,7 +91,7 @@ class Person:
         crops = []
 
         # Run prediction (no verbose printing)
-        results = model.predict(img, verbose=False)[0]
+        results = self.model.predict(img, verbose=False)[0]
 
         # Loop through detected boxes
         for box, cls, conf in zip(results.boxes.xyxy, results.boxes.cls, results.boxes.conf):
@@ -114,8 +114,8 @@ class Person:
         return crops
 
     def get_embeddings(self, person_img):
-        person_img = [person_img[:, :, ::-1]]
-        embeddings, _ = self.person_reid.get_embeddings(images)
+        person_imgs = [person_img[:, :, ::-1]]
+        embeddings, _ = self.person_reid.get_embeddings(person_imgs)
         return embeddings
 
 if __name__ == '__main__':
@@ -124,13 +124,15 @@ if __name__ == '__main__':
 
     obj = Person(detection_model, PERSON_REID)
 
-    image_path = ''
+    image_path = './tom'
     for filename in os.listdir(image_path):
         img = cv2.imread(os.path.join(image_path, filename))
         persons = obj.crop_persons_from_image(img)
         if len(persons) > 1 and len(persons):
             print('only one person should be in the image')
         else:
+            cv2.imwrite('cropped_person.jpg', persons[0])
             embeddings = obj.get_embeddings(persons[0])
             print('?', type(embeddings))
             print('?', embeddings.shape)
+            print('?', embeddings)
