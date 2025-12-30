@@ -551,6 +551,48 @@ def get_embeddings_person_types(image_folder):
         logger.exception(f"get_embeddings error in {image_folder}: {e}")
         return data
 
+# --- Helper Function to Split Base64 Images ---
+def split_base64_images(images_str):
+    """
+    Correctly split a string containing one or more base64-encoded images.
+    Handles Data URI format: 'data:image/png;base64,DATA' or raw base64 strings.
+    Multiple images can be separated by commas if they are Data URIs.
+    
+    Returns a list of base64 strings (without the data URI prefix).
+    """
+    if not images_str:
+        return []
+    
+    # Check if the string contains Data URI scheme
+    if images_str.startswith('data:'):
+        # Split by 'data:' to find multiple Data URIs
+        parts = images_str.split('data:')
+        image_list = []
+        
+        for part in parts:
+            if not part.strip():
+                continue
+            
+            # Each part should be like "image/png;base64,ACTUALDATA" or "image/png;base64,ACTUALDATA,data:..."
+            # Find the base64 data after the comma
+            if ',' in part:
+                # Split only on the first comma (separates metadata from data)
+                prefix, data = part.split(',', 1)
+                
+                # The data might have trailing ",data:" if there's another image
+                # We need to handle this by finding where the next image starts
+                if ',data:' in data:
+                    # Extract only the base64 part before the next data URI
+                    data = data.split(',data:')[0]
+                
+                image_list.append(data.strip())
+        
+        return image_list
+    else:
+        # If no Data URI scheme, assume it's raw base64 (possibly comma-separated)
+        # This is the old format - just split by comma
+        return [img.strip() for img in images_str.split(',') if img.strip()]
+
 # --- API Route ---
 @app.route('/personType', methods=['POST'])
 # @token_required
@@ -562,16 +604,18 @@ def add_person_type():
 
         if not person_type_name or not images:
             return jsonify({'status': 0, 'message': 'Missing usertype or images'})
+           
 
         # 1. Process and Save Images
         saved_file_paths = [] # Keep track of every file we save
         save_directory = f'./data/person_types/{person_type_name}/'
         os.makedirs(save_directory, exist_ok=True)
+        
+        # Use the helper function to correctly split images
+        image_list = split_base64_images(images)
+        
 
-        for i, img_b64 in enumerate(images):
-            if ',' in img_b64:
-                img_b64 = img_b64.split(',')[-1]
-            
+        for i, img_b64 in enumerate(image_list):
             filename = f'{person_type_name}_{i}.png'
             file_path = os.path.join(save_directory, filename)
 
