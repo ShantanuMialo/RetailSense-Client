@@ -3396,3 +3396,65 @@ class Database:
             session.close()
             return data
 
+
+    def add_person_type(self, name, embedding_data):
+        session = self.Session()
+        try:
+            saved_data = []
+            
+            for filename, embedding_list in embedding_data.items():
+                
+                # CRITICAL LINE: This turns [] into the string "[]"
+                # If this line is missing, the DB might save NULL or crash.
+                embedding_str = json.dumps(embedding_list) 
+                
+                new_person = PersonType(
+                    person_type_name=name,
+                    embedding=embedding_str, # Saves "[]" if empty
+                    image_path=filename
+                )
+                session.add(new_person)
+                saved_data.append({'name': name, 'image': filename, 'embedding': embedding_list})
+            
+            session.commit()
+            return True, "Person type added successfully", saved_data
+            
+        except Exception as e:
+            logger.exception(f'Failed to add person type: {e}')
+            session.rollback()
+            return False, f"Failed to add person type: {str(e)}", []
+        finally:
+            session.close()
+
+
+    def get_all_person_types(self):
+        session = self.Session()
+        try:
+            # 1. Update SQL to select 'embedding' (Index 3)
+            from sqlalchemy import text
+            result = session.execute(text("SELECT id, person_type_name, image_path, embedding FROM person_type"))
+            rows = result.fetchall()
+            
+            data = []
+            for row in rows:
+                # Convert the stored string "[]" back into a real list []
+                # If the DB has NULL, default to empty list
+                emb_str = row[3] if row[3] else "[]"
+                try:
+                    emb_list = json.loads(emb_str)
+                except:
+                    emb_list = []
+
+                data.append({
+                    'id': row[0],
+                    'usertype': row[1],
+                    'image_path': row[2],
+                    'embedding': emb_list  # <--- Added this field
+                })
+            return True, "Data fetched", data
+            
+        except Exception as e:
+            logger.exception(f"Fetch error: {e}")
+            return False, str(e), []
+        finally:
+            session.close()

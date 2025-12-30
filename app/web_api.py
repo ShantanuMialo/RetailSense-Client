@@ -26,7 +26,7 @@ CORS(app)
 
 db = Database()
 
-torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
+torchreid_obj = torchreid_person_types.Person( "./app/frozen_models/yolo11n.pt", './app/frozen_models/osnet_ain_x1_0_imagenet.onnx')
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
 
@@ -500,6 +500,175 @@ insert into dwell_zone_category(name) values('Shopping Area');
 insert into dwell_zone_category(name) values('Tables');
 '''
 
+# --- Helper Function (Updated to return Full Paths) ---
+def get_embeddings_person_types(image_folder):
+    data = {}
+    try:
+        # Check if folder exists
+        if not os.path.exists(image_folder):
+            logger.error(f"Directory not found: {image_folder}")
+            return {}
+
+        for filename in os.listdir(image_folder):
+            logger.info(f"processing - {os.path.join(image_folder, filename)}")
+            
+            # Construct the full path
+            full_path = os.path.join(image_folder, filename)
+            
+            # --- CRITICAL FIX: Normalize path to match API ---
+            clean_path = full_path.replace('\\', '/')
+            # -------------------------------------------------
+
+            img = cv2.imread(clean_path)
+            if img is None:
+                continue
+
+            # Detect and crop
+            persons = torchreid_obj.crop_persons_from_image(img)
+            
+            if len(persons) > 1 or len(persons) == 0:
+                logger.info(f"More than one person or no person detected in the image - {len(persons)}")
+            else:
+                # Generate embedding for the detected person
+                embeddings = torchreid_obj.get_embeddings(persons[0])
+                
+                if embeddings is not None:
+                    # Handle Tuple return (embedding, time) if your library does that
+                    if isinstance(embeddings, tuple):
+                        embeddings = embeddings[0]
+
+                    # Convert to list
+                    embedding_list = embeddings[0].tolist() if hasattr(embeddings[0], 'tolist') else embeddings[0]
+
+                    # Use the CLEAN PATH as the key
+                    data[clean_path] = embedding_list
+                else:
+                    logger.info(f"No embeddings found - {clean_path}")
+
+        return data
+
+    except Exception as e:
+        logger.exception(f"get_embeddings error in {image_folder}: {e}")
+        return data
+
+# --- API Route ---
+@app.route('/personType', methods=['POST'])
+# @token_required
+def add_person_type():
+    try:
+        data = request.get_json()
+        person_type_name = data.get('usertype')
+        images = data.get('images')
+
+        if not person_type_name or not images:
+            return jsonify({'status': 0, 'message': 'Missing usertype or images'})
+
+        # 1. Process and Save Images
+        saved_file_paths = [] # Keep track of every file we save
+        save_directory = f'./data/person_types/{person_type_name}/'
+        os.makedirs(save_directory, exist_ok=True)
+
+        for i, img_b64 in enumerate(images):
+            if ',' in img_b64:
+                img_b64 = img_b64.split(',')[-1]
+            
+            filename = f'{person_type_name}_{i}.png'
+            file_path = os.path.join(save_directory, filename)
+
+            try:
+                with open(file_path, "wb") as fh:
+                    fh.write(base64.b64decode(img_b64))
+                
+                # Standardize path (replace backslashes) to match what embedding function does
+                clean_path = file_path.replace('\\', '/')
+                saved_file_paths.append(clean_path)
+                
+            except Exception as file_error:
+                logger.error(f"Failed to save file {filename}: {file_error}")
+
+        # 2. Generate Embeddings (Attempt)
+        # This returns a dict: {'path/to/img': [embedding...]}
+        # It ONLY contains images where a person was detected.
+        ai_results = get_embeddings_person_types(save_directory)
+
+        # 3. PREPARE DATA FOR DB (The Fix)
+        # We create a new dictionary that includes ALL saved files.
+        # If AI result is missing, we use an empty list [].
+        final_db_data = {}
+        
+        for path in saved_file_paths:
+            # Get embedding if it exists, otherwise use empty list []
+            embedding_vector = ai_results.get(path, [])
+            final_db_data[path] = embedding_vector
+
+        # 4. Save to Database
+        # Now we pass 'final_db_data' which is GUARANTEED to have keys for every image.
+        status, message, saved_data = db.add_person_type(name=person_type_name, embedding_data=final_db_data)
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        return jsonify({
+            'status': 1, 
+            'message': message, # Will say "Success"
+            'data': saved_data
+        })
+
+    except Exception as e:
+        logger.exception("Error in add_person_type")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+    from flask import send_from_directory
+
+# ... existing imports ...
+
+# NEW ROUTE: This serves the actual image files
+@app.route('/images/<path:filename>')
+def serve_image(filename):
+    # This tells Flask to look inside the "./data" folder
+    return send_from_directory('./data', filename)
+
+@app.route('/personType', methods=['GET'])
+# @token_required
+def get_person_types():
+    try:
+        # 1. Fetch raw data (now includes embeddings)
+        status, message, data = db.get_all_person_types()
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        base_url = request.host_url
+        
+        frontend_data = []
+        for row in data:
+            # ... (Your existing URL cleaning logic) ...
+            raw_path = row['image_path']
+            if raw_path.startswith('./data/'):
+                clean_path = raw_path.replace('./data/', '', 1)
+            elif raw_path.startswith('data/'):
+                clean_path = raw_path.replace('data/', '', 1)
+            else:
+                clean_path = raw_path
+
+            full_url = f"{base_url}images/{clean_path}"
+            
+            frontend_data.append({
+                'id': row['id'],
+                'usertype': row['usertype'],
+                'image_url': full_url,
+                
+                # 2. Pass the embedding field to the final JSON
+                'embedding': row['embedding'] 
+            })
+
+        return jsonify({'status': 1, 'data': frontend_data})
+
+    except Exception as e:
+        logger.exception("Error in get_person_types")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+    
 ############    Face Recognition API    ############
 
 @app.route('/registerUser', methods=['POST'])
