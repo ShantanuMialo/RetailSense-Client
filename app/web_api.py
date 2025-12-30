@@ -684,9 +684,11 @@ def get_person_types():
         
         base_url = request.host_url
         
-        frontend_data = []
+        # Group images by usertype
+        grouped_data = {}
+        
         for row in data:
-            # ... (Your existing URL cleaning logic) ...
+            # Clean the image path
             raw_path = row['image_path']
             if raw_path.startswith('./data/'):
                 clean_path = raw_path.replace('./data/', '', 1)
@@ -697,16 +699,23 @@ def get_person_types():
 
             full_url = f"{base_url}images/{clean_path}"
             
-            frontend_data.append({
+            usertype = row['usertype']
+            
+            # Create the image object
+            image_obj = {
                 'id': row['id'],
-                'usertype': row['usertype'],
+                'usertype': usertype,
                 'image_url': full_url,
-                
-                # 2. Pass the embedding field to the final JSON
-                'embedding': row['embedding'] 
-            })
+                'embedding': row['embedding']
+            }
+            
+            # Add to grouped data
+            if usertype not in grouped_data:
+                grouped_data[usertype] = []
+            
+            grouped_data[usertype].append(image_obj)
 
-        return jsonify({'status': 1, 'data': frontend_data})
+        return jsonify({'status': 1, 'data': grouped_data})
 
     except Exception as e:
         logger.exception("Error in get_person_types")
@@ -756,6 +765,121 @@ def delete_person_type():
     
     except Exception as e:
         logger.exception("Error in delete_person_type")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+@app.route('/personType', methods=['PUT'])
+# @token_required
+def update_person_type():
+    """
+    Update a person type with support for:
+    - Renaming: {"old_name": "employee", "new_name": "staff"}
+    - Adding images: {"old_name": "employee", "add_images": "data:image/png;base64,..."}
+    - Removing images: {"old_name": "employee", "remove_image_ids": [5, 7]}
+    
+    Can combine all operations in one request.
+    """
+    try:
+        data = request.get_json()
+        old_name = data.get('old_name')
+        new_name = data.get('new_name')
+        add_images_str = data.get('add_images')
+        remove_image_ids = data.get('remove_image_ids')
+        
+        if not old_name:
+            return jsonify({'status': 0, 'message': 'Missing old_name parameter'})
+        
+        # Validate at least one operation is requested
+        if not new_name and not add_images_str and not remove_image_ids:
+            return jsonify({'status': 0, 'message': 'No update operation specified'})
+        
+        # 1. HANDLE ADDING NEW IMAGES (if requested)
+        embedding_data = {}
+        if add_images_str:
+            # Determine the target directory name
+            # If renaming, save to new directory; otherwise use old name
+            target_name = new_name if new_name else old_name
+            save_directory = f'./data/person_types/{target_name}/'
+            os.makedirs(save_directory, exist_ok=True)
+            
+            # Split and save images
+            image_list = split_base64_images(add_images_str)
+            saved_file_paths = []
+            
+            # Get existing image count to continue numbering
+            existing_count = len(os.listdir(save_directory)) if os.path.exists(save_directory) else 0
+            
+            for i, img_b64 in enumerate(image_list):
+                filename = f'{target_name}_{existing_count + i}.png'
+                file_path = os.path.join(save_directory, filename)
+                
+                try:
+                    with open(file_path, "wb") as fh:
+                        fh.write(base64.b64decode(img_b64))
+                    
+                    clean_path = file_path.replace('\\', '/')
+                    saved_file_paths.append(clean_path)
+                except Exception as file_error:
+                    logger.error(f"Failed to save file {filename}: {file_error}")
+            
+            # Generate embeddings for new images
+            ai_results = get_embeddings_person_types(save_directory)
+            
+            # Prepare embedding data for database
+            for path in saved_file_paths:
+                embedding_vector = ai_results.get(path, [])
+                embedding_data[path] = embedding_vector
+        
+        # 2. CALL DATABASE UPDATE METHOD
+        status, message, result = db.update_person_type(
+            old_name=old_name,
+            new_name=new_name,
+            embedding_data=embedding_data if embedding_data else None,
+            remove_image_ids=remove_image_ids
+        )
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        # 3. HANDLE FILESYSTEM OPERATIONS
+        import shutil
+        
+        # 3a. Rename directory if needed
+        if result.get('renamed') and result.get('old_directory') and result.get('new_directory'):
+            old_dir = result['old_directory']
+            new_dir = result['new_directory']
+            
+            try:
+                if os.path.exists(old_dir):
+                    os.makedirs(os.path.dirname(new_dir), exist_ok=True)
+                    shutil.move(old_dir, new_dir)
+                    logger.info(f"Renamed directory: {old_dir} -> {new_dir}")
+            except Exception as rename_error:
+                logger.error(f"Failed to rename directory: {rename_error}")
+        
+        # 3b. Delete specific image files if needed
+        if result.get('removed_paths'):
+            for img_path in result['removed_paths']:
+                try:
+                    if os.path.exists(img_path):
+                        os.remove(img_path)
+                        logger.info(f"Deleted file: {img_path}")
+                except Exception as del_error:
+                    logger.error(f"Failed to delete file {img_path}: {del_error}")
+        
+        return jsonify({
+            'status': 1,
+            'message': message,
+            'result': {
+                'renamed': result.get('renamed', False),
+                'old_name': result.get('old_name'),
+                'new_name': result.get('new_name'),
+                'added_count': result.get('added_count', 0),
+                'removed_count': result.get('removed_count', 0)
+            }
+        })
+    
+    except Exception as e:
+        logger.exception("Error in update_person_type")
         return jsonify({'status': 0, 'message': 'Internal Server Error'})
 
     

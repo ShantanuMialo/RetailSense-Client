@@ -3491,3 +3491,124 @@ class Database:
             return False, f"Failed to delete person type: {str(e)}", None, []
         finally:
             session.close()
+
+    def update_person_type(self, old_name, new_name=None, embedding_data=None, remove_image_ids=None):
+        """
+        Update a person type with support for:
+        - Renaming (old_name -> new_name)
+        - Adding new images (embedding_data)
+        - Removing specific images (remove_image_ids)
+        
+        Returns: (status, message, result_dict)
+        result_dict contains: {
+            'renamed': bool,
+            'old_name': str,
+            'new_name': str,
+            'old_directory': str,  # for filesystem rename
+            'new_directory': str,  # for filesystem rename
+            'added_count': int,
+            'removed_count': int,
+            'removed_paths': [str]  # for filesystem deletion
+        }
+        """
+        session = self.Session()
+        try:
+            # Validate that the person type exists
+            existing = session.query(PersonType).filter(
+                PersonType.person_type_name == old_name
+            ).first()
+            
+            if not existing:
+                return False, f"Person type '{old_name}' not found", {}
+            
+            result = {
+                'renamed': False,
+                'old_name': old_name,
+                'new_name': old_name,
+                'old_directory': None,
+                'new_directory': None,
+                'added_count': 0,
+                'removed_count': 0,
+                'removed_paths': []
+            }
+            
+            # 1. REMOVE IMAGES (if requested)
+            if remove_image_ids and len(remove_image_ids) > 0:
+                records_to_remove = session.query(PersonType).filter(
+                    PersonType.id.in_(remove_image_ids),
+                    PersonType.person_type_name == old_name
+                ).all()
+                
+                if records_to_remove:
+                    removed_paths = [record.image_path for record in records_to_remove]
+                    for record in records_to_remove:
+                        session.delete(record)
+                    
+                    result['removed_count'] = len(removed_paths)
+                    result['removed_paths'] = removed_paths
+            
+            # 2. RENAME (if requested)
+            if new_name and new_name != old_name:
+                # Check if new_name already exists
+                conflict = session.query(PersonType).filter(
+                    PersonType.person_type_name == new_name
+                ).first()
+                
+                if conflict:
+                    session.rollback()
+                    return False, f"Person type '{new_name}' already exists", {}
+                
+                # Update all records with the old name
+                records_to_rename = session.query(PersonType).filter(
+                    PersonType.person_type_name == old_name
+                ).all()
+                
+                for record in records_to_rename:
+                    record.person_type_name = new_name
+                    # Update image path to reflect new directory
+                    old_path = record.image_path
+                    new_path = old_path.replace(f'/person_types/{old_name}/', f'/person_types/{new_name}/')
+                    record.image_path = new_path
+                
+                result['renamed'] = True
+                result['new_name'] = new_name
+                result['old_directory'] = f'./data/person_types/{old_name}/'
+                result['new_directory'] = f'./data/person_types/{new_name}/'
+            
+            # 3. ADD IMAGES (if requested)
+            if embedding_data and len(embedding_data) > 0:
+                # Use new_name if renamed, otherwise use old_name
+                target_name = new_name if (new_name and new_name != old_name) else old_name
+                
+                for filename, embedding_list in embedding_data.items():
+                    embedding_str = json.dumps(embedding_list)
+                    
+                    new_person = PersonType(
+                        person_type_name=target_name,
+                        embedding=embedding_str,
+                        image_path=filename
+                    )
+                    session.add(new_person)
+                    result['added_count'] += 1
+            
+            session.commit()
+            
+            # Build success message
+            operations = []
+            if result['renamed']:
+                operations.append(f"renamed to '{new_name}'")
+            if result['added_count'] > 0:
+                operations.append(f"added {result['added_count']} image(s)")
+            if result['removed_count'] > 0:
+                operations.append(f"removed {result['removed_count']} image(s)")
+            
+            message = f"Person type updated: {', '.join(operations)}" if operations else "No changes made"
+            
+            return True, message, result
+            
+        except Exception as e:
+            logger.exception(f"Failed to update person type: {e}")
+            session.rollback()
+            return False, f"Failed to update person type: {str(e)}", {}
+        finally:
+            session.close()
