@@ -3458,3 +3458,36 @@ class Database:
             return False, str(e), []
         finally:
             session.close()
+
+    def delete_person_type(self, person_type_name):
+        """
+        Delete all person_type records matching the given name.
+        Returns: (status, message, person_type_name, image_paths)
+        """
+        session = self.Session()
+        try:
+            # Query all records with this person_type_name
+            records = session.query(PersonType).filter(
+                PersonType.person_type_name == person_type_name
+            ).all()
+            
+            if not records:
+                return False, f"Person type '{person_type_name}' not found", None, []
+            
+            # Collect all image paths for filesystem cleanup
+            image_paths = [record.image_path for record in records]
+            
+            # Delete all records
+            for record in records:
+                session.delete(record)
+            
+            session.commit()
+            
+            return True, f"Person type '{person_type_name}' deleted successfully", person_type_name, image_paths
+            
+        except Exception as e:
+            logger.exception(f"Failed to delete person type: {e}")
+            session.rollback()
+            return False, f"Failed to delete person type: {str(e)}", None, []
+        finally:
+            session.close()

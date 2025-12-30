@@ -712,6 +712,52 @@ def get_person_types():
         logger.exception("Error in get_person_types")
         return jsonify({'status': 0, 'message': 'Internal Server Error'})
 
+@app.route('/personType', methods=['DELETE'])
+# @token_required
+def delete_person_type():
+    """
+    Delete a person type and all associated images.
+    Request JSON format: {"person_type_name": "employee"}
+    """
+    try:
+        data = request.get_json()
+        person_type_name = data.get('person_type_name') or data.get('usertype')
+        
+        if not person_type_name:
+            return jsonify({'status': 0, 'message': 'Missing person_type_name or usertype parameter'})
+        
+        # 1. Delete from database
+        status, message, deleted_name, image_paths = db.delete_person_type(person_type_name)
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        # 2. Delete filesystem directory
+        import shutil
+        directory_path = f'./data/person_types/{person_type_name}/'
+        
+        try:
+            if os.path.exists(directory_path):
+                shutil.rmtree(directory_path)
+                logger.info(f"Deleted directory: {directory_path}")
+            else:
+                logger.warning(f"Directory not found: {directory_path}")
+        except Exception as fs_error:
+            logger.error(f"Failed to delete directory {directory_path}: {fs_error}")
+            # Don't fail the request if filesystem deletion fails
+            # Database deletion already succeeded
+        
+        return jsonify({
+            'status': 1,
+            'message': message,
+            'deleted_person_type': deleted_name,
+            'deleted_images_count': len(image_paths)
+        })
+    
+    except Exception as e:
+        logger.exception("Error in delete_person_type")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
     
 ############    Face Recognition API    ############
 
