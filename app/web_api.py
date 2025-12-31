@@ -594,6 +594,7 @@ def split_base64_images(images_str):
         return [img.strip() for img in images_str.split(',') if img.strip()]
 
 # --- API Route ---
+#'PUT'
 @app.route('/personType', methods=['POST'])
 # @token_required
 def add_person_type():
@@ -704,9 +705,9 @@ def get_person_types():
             # Create the image object
             image_obj = {
                 'id': row['id'],
-                'usertype': usertype,
+                # 'usertype': usertype,
                 'image_url': full_url,
-                'embedding': row['embedding']
+                # 'embedding': row['embedding']
             }
             
             # Add to grouped data
