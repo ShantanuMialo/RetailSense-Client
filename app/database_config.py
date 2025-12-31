@@ -3374,10 +3374,10 @@ class Database:
             for question in questions:
                 data['question_data'][question.id] = question.question
 
-            results = session.query(Feedbacks)\
-                    .filter(Feedbacks.store_id==store_id)\
-                    .filter(func.date(Feedbacks.timestamp)>=from_date)\
-                    .filter(func.date(Feedbacks.timestamp)<=to_date)\
+            results = session.query(FeedbackAnswers)\
+                    .filter(FeedbackAnswers.store_id==store_id)\
+                    .filter(func.date(FeedbackAnswers.timestamp)>=from_date)\
+                    .filter(func.date(FeedbackAnswers.timestamp)<=to_date)\
                     .all()
 
             for result in results:
@@ -3613,3 +3613,61 @@ class Database:
             return False, f"Failed to update person type: {str(e)}", {}
         finally:
             session.close()
+
+    def add_open_feedbacks(self, store_id, feedback_data, feedback_summary, feedback_sentiment):
+        try:
+            feedback_id = None
+            session = self.Session()
+            feedback = FeedbackAnswers(store_id=store_id, 
+                    is_open_feedback=True, customer_feedback=feedback_data, 
+                    customer_feedback_summary=feedback_summary, customer_feedback_sentiment=feedback_sentiment
+                    )
+
+            session.add(feedback)
+            session.commit()
+            feedback_id = feedback.id
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'error in add_open_feedbacks - {e}')
+
+        finally:
+            session.close()
+            return feedback_id
+
+    def get_open_feedbacks(self, store_id, page_no, page_limit, rating):
+        try:
+            session = self.Session()
+
+            data = {'type':0, 'data':{}, 'total_count':0}
+
+            data['question_data'] = {}
+            answers = session.query(FeedbackAnswers).filter(FeedbackAnswers.store_id==store_id)\
+                        .filter(FeedbackAnswers.is_open_feedback==True)
+
+            if rating:
+                answers = answers.filter(FeedbackAnswers.customer_feedback_sentiment==rating)
+
+            data['total_count'] = answers.count()
+
+            answers = answers.order_by(FeedbackAnswers.id.desc()).limit(page_limit).offset(page_no*page_limit).all()
+
+            for answer in answers:
+
+                if answer.customer_feedback_sentiment not in data:
+                    data[answer.customer_feedback_sentiment] = {}
+
+                data[answer.customer_feedback_sentiment][answer.id] = {"summary": answer.customer_feedback_summary,
+                                                                        "timestamp": answer.timestamp,
+                }
+
+            data['type'] = 1
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'error in get_open_feedbacks - {e}')
+
+        finally:
+            session.close()
+            return data
+

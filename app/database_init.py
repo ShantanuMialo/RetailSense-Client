@@ -263,17 +263,21 @@ class FeedbackAnswers(Base):
     rating_id = Column(Integer)
     question_ids = Column(String)
     timestamp = Column(DateTime, default=datetime.datetime.now)
-    customer_feedback = Column(String, default=None)
+    
+    is_open_feedback = Column(Boolean, default=False)
+    customer_feedback = Column(String, default=None) # full text feedback from customer
+    customer_feedback_summary = Column(String, default=None) # summary of the feedback from llm
+    customer_feedback_sentiment = Column(Integer, default=None) # star rating out of 5 stars from llm
 
-# DATABASE_URL = os.getenv('DATABASE_URL')
+DATABASE_URL = os.getenv('DATABASE_URL')
 # print('DATABASE_URL', DATABASE_URL)
 
-# if not DATABASE_URL:
-#     engine = create_engine('sqlite:///data/database.db', echo=False)
-# else:
-#     engine = create_engine(DATABASE_URL, echo=False)
+if not DATABASE_URL:
+    engine = create_engine('sqlite:///data/database.db', echo=False)
+else:
+    engine = create_engine(DATABASE_URL, echo=False)
 
-database_path = 'postgresql://harristeeter:harristeeter123@192.168.20.135:5433/retailsense_server_new'
+# database_path = 'postgresql://harristeeter:harristeeter123@192.168.20.135:5433/retailsense_server_new'
 
 if database_path:
     # Parse DB URL

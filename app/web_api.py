@@ -30,6 +30,7 @@ CORS(app)
 db = Database()
 
 torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
+LLM_API_URL = os.getenv('LLM_API_URL')
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
 
@@ -2602,6 +2603,104 @@ def get_embeddings_person_types(image_folder):
         # print('err', e)
         logger.exception(f"get_embeddings error: {os.path.join(image_folder, filename)} - {e}")
         return data
+
+@app.route('/add_open_feedbacks', methods=['POST'])
+@token_required
+def add_open_feedbacks(credentials):
+    data = request.get_json()
+    '''
+    {
+        "store_id": 1,
+        "feedback": "...",
+    }
+    '''
+
+    store_id = data['store_id']
+    feedback_data = data['feedback']
+    logger.info(f"LLM feedback_data: {feedback_data}")
+
+    if not feedback_data or feedback_data.strip() == '':
+        return jsonify({'type':0, 'msg':'Feedback text is empty'})
+
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+    payload = {
+    "model": "llama3.1:8b",
+    "messages": [
+        {
+        "role": "system",
+        "content": """You are the text sentiment prediction and summary expert. Your task is to provide the summary for the given text, 
+            and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
+            Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
+            Format the output as: {'summary': <summary_text>, 'sentiment': <number_of_stars>}.
+            """
+        },
+        {
+        "role": "user",
+        "content": "*** "+ feedback_data + " ***"
+        }
+    ],
+    "stream": False
+    }
+
+    feedback_summary, feedback_sentiment = None, None
+
+    try:
+        r = requests.post(LLM_API_URL, json=payload, verify=False, timeout=60)
+        r.raise_for_status()
+        if r.status_code == requests.codes.ok:
+            r_data = r.json()
+            
+            output = r_data['choices'][0]['message']['content']
+            logger.info(f"LLM output: {output}")
+
+            output = eval(output)
+            if 'summary' in output:
+                feedback_summary = output['summary']
+
+            if 'sentiment' in output:
+                feedback_sentiment = output['sentiment']
+
+    except Exception as e:
+        logger.exception(f"add_open_feedbacks llm error: {e}")
+
+    feedback_id = db.add_open_feedbacks(store_id, feedback_data, feedback_summary, feedback_sentiment)
+    if feedback_id:
+        return jsonify({'type':1, 'feedback_id': feedback_id})
+    else:
+        return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
+
+@app.route('/get_open_feedbacks', methods=['GET'])
+@token_required
+def get_open_feedbacks(credentials):
+    store_id = int(request.args.get('store_id'))
+    page_no = int(request.values.get('page_no', 0))
+    page_limit = int(request.values.get('page_limit', 0))
+    rating = int(request.values.get('rating', 0))
+
+    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+    if user_organization_id != None:
+        if user_store_permission:
+            user_stores = list(user_store_permission.keys())
+            if store_id not in user_stores:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+        else:
+            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+
+    data = db.get_open_feedbacks(store_id, page_no, page_limit, rating)
+    return jsonify(data)
 
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')
