@@ -16,6 +16,9 @@ from typing import List
 from storage import Storage
 import torchreid as torchreid_person_types
 
+
+import shutil
+
 storage = Storage()
 image_util = storage.storage_class()
 ssl._create_default_https_context = ssl._create_unverified_context
@@ -26,7 +29,7 @@ CORS(app)
 
 db = Database()
 
-torchreid_obj = torchreid_person_types.Person( "./app/frozen_models/yolo11n.pt", './app/frozen_models/osnet_ain_x1_0_imagenet.onnx')
+torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
 
@@ -663,7 +666,6 @@ def add_person_type():
         logger.exception("Error in add_person_type")
         return jsonify({'status': 0, 'message': 'Internal Server Error'})
 
-    from flask import send_from_directory
 
 # ... existing imports ...
 
@@ -743,7 +745,7 @@ def delete_person_type():
             return jsonify({'status': 0, 'message': message})
         
         # 2. Delete filesystem directory
-        import shutil
+        
         directory_path = f'./data/person_types/{person_type_name}/'
         
         try:

@@ -13,6 +13,8 @@ import datetime
 from sqlalchemy import func, text, cast, Float, and_
 from sqlalchemy.types import Date, Time, DateTime
 
+
+
 from database_init import *
 from passlib.hash import sha256_crypt
 import datetime
@@ -3431,7 +3433,6 @@ class Database:
         session = self.Session()
         try:
             # 1. Update SQL to select 'embedding' (Index 3)
-            from sqlalchemy import text
             result = session.execute(text("SELECT id, person_type_name, image_path, embedding FROM person_type"))
             rows = result.fetchall()
             
