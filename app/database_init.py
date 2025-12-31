@@ -279,28 +279,28 @@ else:
 
 # database_path = 'postgresql://harristeeter:harristeeter123@192.168.20.135:5433/retailsense_server_new'
 
-if database_path:
-    # Parse DB URL
-    url = make_url(database_path)
-    db_name = url.database
-    tmp_url = url.set(database='postgres')
+# if database_path:
+#     # Parse DB URL
+#     url = make_url(database_path)
+#     db_name = url.database
+#     tmp_url = url.set(database='postgres')
 
-    # Connect to default 'postgres' DB to check/create target DB
-    conn = psycopg2.connect(
-        dbname='postgres',
-        user=url.username,
-        password=url.password,
-        host=url.host,
-        port=url.port
-    )
-    conn.autocommit = True
-    cur = conn.cursor()
-    cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
-    exists = cur.fetchone()
-    if not exists:
-        cur.execute(f'CREATE DATABASE "{db_name}"')
-    cur.close()
-    conn.close()
-    engine = create_engine(database_path, echo=False)
+#     # Connect to default 'postgres' DB to check/create target DB
+#     conn = psycopg2.connect(
+#         dbname='postgres',
+#         user=url.username,
+#         password=url.password,
+#         host=url.host,
+#         port=url.port
+#     )
+#     conn.autocommit = True
+#     cur = conn.cursor()
+#     cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (db_name,))
+#     exists = cur.fetchone()
+#     if not exists:
+#         cur.execute(f'CREATE DATABASE "{db_name}"')
+#     cur.close()
+#     conn.close()
+#     engine = create_engine(database_path, echo=False)
 
 Base.metadata.create_all(engine)

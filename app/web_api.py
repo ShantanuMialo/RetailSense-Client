@@ -15,8 +15,7 @@ import time
 from typing import List
 from storage import Storage
 import torchreid as torchreid_person_types
-
-
+import requests
 import shutil
 
 storage = Storage()
@@ -2683,7 +2682,7 @@ def add_open_feedbacks(credentials):
 def get_open_feedbacks(credentials):
     store_id = int(request.args.get('store_id'))
     page_no = int(request.values.get('page_no', 0))
-    page_limit = int(request.values.get('page_limit', 0))
+    page_limit = int(request.values.get('page_limit', 10))
     rating = int(request.values.get('rating', 0))
 
     #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
@@ -2698,8 +2697,8 @@ def get_open_feedbacks(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-
     data = db.get_open_feedbacks(store_id, page_no, page_limit, rating)
+    print(data)
     return jsonify(data)
 
 if __name__ == '__main__':

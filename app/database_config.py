@@ -3370,23 +3370,26 @@ class Database:
             data = {'type':0, 'data':{}, 'question_data':{}}
 
             data['question_data'] = {}
-            questions = session.query(FeedbackQuestions).filter(FeedbackQuestions.store_id==store_id).all()
+            questions = session.query(FeedbackQuestions).all()
             for question in questions:
                 data['question_data'][question.id] = question.question
 
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
+                    .filter(FeedbackAnswers.is_open_feedback==False)\
                     .filter(func.date(FeedbackAnswers.timestamp)>=from_date)\
                     .filter(func.date(FeedbackAnswers.timestamp)<=to_date)\
                     .all()
 
             for result in results:
-                data['data'][result.id] = {'timestamp':result.timestamp, 'feedbacks':[], 'username':result.username, 'user_id':result.user_id}
+                if result.rating_id not in data['data']:
+                    data['data'][result.rating_id] = []
+                
+                feedbacks = []
+                for question_id in result.question_ids.split(','):
+                    feedbacks.append(data['question_data'][int(question_id)])
 
-                for question_id, rating, feedbacks in zip(result.question_ids, result.ratings, result.feedbacks):
-                    data['data'][result.id]['feedbacks'].append(
-                        {'quesiton_id':question_id, 'rating':rating, 'feedbacks':feedbacks}
-                    )
+                data['data'][result.rating_id].append({'timestamp':result.timestamp, 'feedbacks':feedbacks})
 
             data['type'] = 1
 
@@ -3641,7 +3644,6 @@ class Database:
 
             data = {'type':0, 'data':{}, 'total_count':0}
 
-            data['question_data'] = {}
             answers = session.query(FeedbackAnswers).filter(FeedbackAnswers.store_id==store_id)\
                         .filter(FeedbackAnswers.is_open_feedback==True)
 
@@ -3655,10 +3657,10 @@ class Database:
             for answer in answers:
 
                 if answer.customer_feedback_sentiment not in data:
-                    data[answer.customer_feedback_sentiment] = {}
+                    data['data'][answer.customer_feedback_sentiment] = {}
 
-                data[answer.customer_feedback_sentiment][answer.id] = {"summary": answer.customer_feedback_summary,
-                                                                        "timestamp": answer.timestamp,
+                data['data'][answer.customer_feedback_sentiment][answer.id] = {"summary": answer.customer_feedback_summary,
+                                                                        "timestamp": answer.timestamp.isoformat(),
                 }
 
             data['type'] = 1
