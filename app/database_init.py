@@ -166,7 +166,10 @@ class PersonType(Base):
     
     person_type_name = Column(String)
     embedding = Column(String)
+    image_path = Column(String)
+
     
+
 class User(Base):
     __tablename__ = 'user'
     __table_args__ = {'extend_existing': True}

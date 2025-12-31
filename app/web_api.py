@@ -16,6 +16,9 @@ from typing import List
 from storage import Storage
 import torchreid as torchreid_person_types
 
+
+import shutil
+
 storage = Storage()
 image_util = storage.storage_class()
 ssl._create_default_https_context = ssl._create_unverified_context
@@ -500,6 +503,389 @@ insert into dwell_zone_category(name) values('Shopping Area');
 insert into dwell_zone_category(name) values('Tables');
 '''
 
+# --- Helper Function (Updated to return Full Paths) ---
+def get_embeddings_person_types(image_folder):
+    data = {}
+    try:
+        # Check if folder exists
+        if not os.path.exists(image_folder):
+            logger.error(f"Directory not found: {image_folder}")
+            return {}
+
+        for filename in os.listdir(image_folder):
+            logger.info(f"processing - {os.path.join(image_folder, filename)}")
+            
+            # Construct the full path
+            full_path = os.path.join(image_folder, filename)
+            
+            # --- CRITICAL FIX: Normalize path to match API ---
+            clean_path = full_path.replace('\\', '/')
+            # -------------------------------------------------
+
+            img = cv2.imread(clean_path)
+            if img is None:
+                continue
+
+            # Detect and crop
+            persons = torchreid_obj.crop_persons_from_image(img)
+            
+            if len(persons) > 1 or len(persons) == 0:
+                logger.info(f"More than one person or no person detected in the image - {len(persons)}")
+            else:
+                # Generate embedding for the detected person
+                embeddings = torchreid_obj.get_embeddings(persons[0])
+                
+                if embeddings is not None:
+                    # Handle Tuple return (embedding, time) if your library does that
+                    if isinstance(embeddings, tuple):
+                        embeddings = embeddings[0]
+
+                    # Convert to list
+                    embedding_list = embeddings[0].tolist() if hasattr(embeddings[0], 'tolist') else embeddings[0]
+
+                    # Use the CLEAN PATH as the key
+                    data[clean_path] = embedding_list
+                else:
+                    logger.info(f"No embeddings found - {clean_path}")
+
+        return data
+
+    except Exception as e:
+        logger.exception(f"get_embeddings error in {image_folder}: {e}")
+        return data
+
+# --- Helper Function to Split Base64 Images ---
+def split_base64_images(images_str):
+    """
+    Correctly split a string containing one or more base64-encoded images.
+    Handles Data URI format: 'data:image/png;base64,DATA' or raw base64 strings.
+    Multiple images can be separated by commas if they are Data URIs.
+    
+    Returns a list of base64 strings (without the data URI prefix).
+    """
+    if not images_str:
+        return []
+    
+    # Check if the string contains Data URI scheme
+    if images_str.startswith('data:'):
+        # Split by 'data:' to find multiple Data URIs
+        parts = images_str.split('data:')
+        image_list = []
+        
+        for part in parts:
+            if not part.strip():
+                continue
+            
+            # Each part should be like "image/png;base64,ACTUALDATA" or "image/png;base64,ACTUALDATA,data:..."
+            # Find the base64 data after the comma
+            if ',' in part:
+                # Split only on the first comma (separates metadata from data)
+                prefix, data = part.split(',', 1)
+                
+                # The data might have trailing ",data:" if there's another image
+                # We need to handle this by finding where the next image starts
+                if ',data:' in data:
+                    # Extract only the base64 part before the next data URI
+                    data = data.split(',data:')[0]
+                
+                image_list.append(data.strip())
+        
+        return image_list
+    else:
+        # If no Data URI scheme, assume it's raw base64 (possibly comma-separated)
+        # This is the old format - just split by comma
+        return [img.strip() for img in images_str.split(',') if img.strip()]
+
+# --- API Route ---
+#'PUT'
+@app.route('/personType', methods=['POST'])
+# @token_required
+def add_person_type():
+    try:
+        data = request.get_json()
+        person_type_name = data.get('usertype')
+        images = data.get('images')
+
+        if not person_type_name or not images:
+            return jsonify({'status': 0, 'message': 'Missing usertype or images'})
+           
+
+        # 1. Process and Save Images
+        saved_file_paths = [] # Keep track of every file we save
+        save_directory = f'./data/person_types/{person_type_name}/'
+        os.makedirs(save_directory, exist_ok=True)
+        
+        # Use the helper function to correctly split images
+        image_list = split_base64_images(images)
+        
+
+        for i, img_b64 in enumerate(image_list):
+            filename = f'{person_type_name}_{i}.png'
+            file_path = os.path.join(save_directory, filename)
+
+            try:
+                with open(file_path, "wb") as fh:
+                    fh.write(base64.b64decode(img_b64))
+                
+                # Standardize path (replace backslashes) to match what embedding function does
+                clean_path = file_path.replace('\\', '/')
+                saved_file_paths.append(clean_path)
+                
+            except Exception as file_error:
+                logger.error(f"Failed to save file {filename}: {file_error}")
+
+        # 2. Generate Embeddings (Attempt)
+        # This returns a dict: {'path/to/img': [embedding...]}
+        # It ONLY contains images where a person was detected.
+        ai_results = get_embeddings_person_types(save_directory)
+
+        # 3. PREPARE DATA FOR DB (The Fix)
+        # We create a new dictionary that includes ALL saved files.
+        # If AI result is missing, we use an empty list [].
+        final_db_data = {}
+        
+        for path in saved_file_paths:
+            # Get embedding if it exists, otherwise use empty list []
+            embedding_vector = ai_results.get(path, [])
+            final_db_data[path] = embedding_vector
+
+        # 4. Save to Database
+        # Now we pass 'final_db_data' which is GUARANTEED to have keys for every image.
+        status, message, saved_data = db.add_person_type(name=person_type_name, embedding_data=final_db_data)
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        return jsonify({
+            'status': 1, 
+            'message': message, # Will say "Success"
+            'data': saved_data
+        })
+
+    except Exception as e:
+        logger.exception("Error in add_person_type")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+
+# ... existing imports ...
+
+# NEW ROUTE: This serves the actual image files
+@app.route('/images/<path:filename>')
+def serve_image(filename):
+    # This tells Flask to look inside the "./data" folder
+    return send_from_directory('./data', filename)
+
+@app.route('/personType', methods=['GET'])
+# @token_required
+def get_person_types():
+    try:
+        # 1. Fetch raw data (now includes embeddings)
+        status, message, data = db.get_all_person_types()
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        base_url = request.host_url
+        
+        # Group images by usertype
+        grouped_data = {}
+        
+        for row in data:
+            # Clean the image path
+            raw_path = row['image_path']
+            if raw_path.startswith('./data/'):
+                clean_path = raw_path.replace('./data/', '', 1)
+            elif raw_path.startswith('data/'):
+                clean_path = raw_path.replace('data/', '', 1)
+            else:
+                clean_path = raw_path
+
+            full_url = f"{base_url}images/{clean_path}"
+            
+            usertype = row['usertype']
+            
+            # Create the image object
+            image_obj = {
+                'id': row['id'],
+                # 'usertype': usertype,
+                'image_url': full_url,
+                # 'embedding': row['embedding']
+            }
+            
+            # Add to grouped data
+            if usertype not in grouped_data:
+                grouped_data[usertype] = []
+            
+            grouped_data[usertype].append(image_obj)
+
+        return jsonify({'status': 1, 'data': grouped_data})
+
+    except Exception as e:
+        logger.exception("Error in get_person_types")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+@app.route('/personType', methods=['DELETE'])
+# @token_required
+def delete_person_type():
+    """
+    Delete a person type and all associated images.
+    Request JSON format: {"person_type_name": "employee"}
+    """
+    try:
+        data = request.get_json()
+        person_type_name = data.get('person_type_name') or data.get('usertype')
+        
+        if not person_type_name:
+            return jsonify({'status': 0, 'message': 'Missing person_type_name or usertype parameter'})
+        
+        # 1. Delete from database
+        status, message, deleted_name, image_paths = db.delete_person_type(person_type_name)
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        # 2. Delete filesystem directory
+        
+        directory_path = f'./data/person_types/{person_type_name}/'
+        
+        try:
+            if os.path.exists(directory_path):
+                shutil.rmtree(directory_path)
+                logger.info(f"Deleted directory: {directory_path}")
+            else:
+                logger.warning(f"Directory not found: {directory_path}")
+        except Exception as fs_error:
+            logger.error(f"Failed to delete directory {directory_path}: {fs_error}")
+            # Don't fail the request if filesystem deletion fails
+            # Database deletion already succeeded
+        
+        return jsonify({
+            'status': 1,
+            'message': message,
+            'deleted_person_type': deleted_name,
+            'deleted_images_count': len(image_paths)
+        })
+    
+    except Exception as e:
+        logger.exception("Error in delete_person_type")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+@app.route('/personType', methods=['PUT'])
+# @token_required
+def update_person_type():
+    """
+    Update a person type with support for:
+    - Renaming: {"old_name": "employee", "new_name": "staff"}
+    - Adding images: {"old_name": "employee", "add_images": "data:image/png;base64,..."}
+    - Removing images: {"old_name": "employee", "remove_image_ids": [5, 7]}
+    
+    Can combine all operations in one request.
+    """
+    try:
+        data = request.get_json()
+        old_name = data.get('old_name')
+        new_name = data.get('new_name')
+        add_images_str = data.get('add_images')
+        remove_image_ids = data.get('remove_image_ids')
+        
+        if not old_name:
+            return jsonify({'status': 0, 'message': 'Missing old_name parameter'})
+        
+        # Validate at least one operation is requested
+        if not new_name and not add_images_str and not remove_image_ids:
+            return jsonify({'status': 0, 'message': 'No update operation specified'})
+        
+        # 1. HANDLE ADDING NEW IMAGES (if requested)
+        embedding_data = {}
+        if add_images_str:
+            # Determine the target directory name
+            # If renaming, save to new directory; otherwise use old name
+            target_name = new_name if new_name else old_name
+            save_directory = f'./data/person_types/{target_name}/'
+            os.makedirs(save_directory, exist_ok=True)
+            
+            # Split and save images
+            image_list = split_base64_images(add_images_str)
+            saved_file_paths = []
+            
+            # Get existing image count to continue numbering
+            existing_count = len(os.listdir(save_directory)) if os.path.exists(save_directory) else 0
+            
+            for i, img_b64 in enumerate(image_list):
+                filename = f'{target_name}_{existing_count + i}.png'
+                file_path = os.path.join(save_directory, filename)
+                
+                try:
+                    with open(file_path, "wb") as fh:
+                        fh.write(base64.b64decode(img_b64))
+                    
+                    clean_path = file_path.replace('\\', '/')
+                    saved_file_paths.append(clean_path)
+                except Exception as file_error:
+                    logger.error(f"Failed to save file {filename}: {file_error}")
+            
+            # Generate embeddings for new images
+            ai_results = get_embeddings_person_types(save_directory)
+            
+            # Prepare embedding data for database
+            for path in saved_file_paths:
+                embedding_vector = ai_results.get(path, [])
+                embedding_data[path] = embedding_vector
+        
+        # 2. CALL DATABASE UPDATE METHOD
+        status, message, result = db.update_person_type(
+            old_name=old_name,
+            new_name=new_name,
+            embedding_data=embedding_data if embedding_data else None,
+            remove_image_ids=remove_image_ids
+        )
+        
+        if not status:
+            return jsonify({'status': 0, 'message': message})
+        
+        # 3. HANDLE FILESYSTEM OPERATIONS
+        import shutil
+        
+        # 3a. Rename directory if needed
+        if result.get('renamed') and result.get('old_directory') and result.get('new_directory'):
+            old_dir = result['old_directory']
+            new_dir = result['new_directory']
+            
+            try:
+                if os.path.exists(old_dir):
+                    os.makedirs(os.path.dirname(new_dir), exist_ok=True)
+                    shutil.move(old_dir, new_dir)
+                    logger.info(f"Renamed directory: {old_dir} -> {new_dir}")
+            except Exception as rename_error:
+                logger.error(f"Failed to rename directory: {rename_error}")
+        
+        # 3b. Delete specific image files if needed
+        if result.get('removed_paths'):
+            for img_path in result['removed_paths']:
+                try:
+                    if os.path.exists(img_path):
+                        os.remove(img_path)
+                        logger.info(f"Deleted file: {img_path}")
+                except Exception as del_error:
+                    logger.error(f"Failed to delete file {img_path}: {del_error}")
+        
+        return jsonify({
+            'status': 1,
+            'message': message,
+            'result': {
+                'renamed': result.get('renamed', False),
+                'old_name': result.get('old_name'),
+                'new_name': result.get('new_name'),
+                'added_count': result.get('added_count', 0),
+                'removed_count': result.get('removed_count', 0)
+            }
+        })
+    
+    except Exception as e:
+        logger.exception("Error in update_person_type")
+        return jsonify({'status': 0, 'message': 'Internal Server Error'})
+
+    
 ############    Face Recognition API    ############
 
 @app.route('/registerUser', methods=['POST'])
