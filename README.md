@@ -82,3 +82,39 @@ insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('
 
 
 ```
+
+For adding feedback question in the database-
+
+```
+
+insert into feedback_questions(rating_id,question) values(1, 'The staff is not cooperative');
+insert into feedback_questions(rating_id,question) values(1, 'The store layout is confusing');
+insert into feedback_questions(rating_id,question) values(1, 'Product availability is limited');
+insert into feedback_questions(rating_id,question) values(1, 'Prices are too high for the quality');
+insert into feedback_questions(rating_id,question) values(1, 'The checkout process is slow and inefficient');
+
+insert into feedback_questions(rating_id,question) values(2, 'The staff was unhelpful');
+insert into feedback_questions(rating_id,question) values(2, 'The environment was uncomfortable');
+insert into feedback_questions(rating_id,question) values(2, 'Limited product variety');
+insert into feedback_questions(rating_id,question) values(2, 'Checkout process was slow');
+insert into feedback_questions(rating_id,question) values(2, 'Pricing did not match the quality');
+
+insert into feedback_questions(rating_id,question) values(3, 'It was average');
+insert into feedback_questions(rating_id,question) values(3, 'Nothing stood out');
+insert into feedback_questions(rating_id,question) values(3, 'Just okay, nothing remarkable');
+insert into feedback_questions(rating_id,question) values(3, 'Neither good nor bad');
+insert into feedback_questions(rating_id,question) values(3, 'Indifferent experience');
+
+insert into feedback_questions(rating_id,question) values(4, 'Helpful staff');
+insert into feedback_questions(rating_id,question) values(4, 'Good product variety');
+insert into feedback_questions(rating_id,question) values(4, 'Reasonable prices');
+insert into feedback_questions(rating_id,question) values(4, 'Comfortable environment');
+insert into feedback_questions(rating_id,question) values(4, 'Efficient checkout process');
+
+insert into feedback_questions(rating_id,question) values(5, 'Excellent customer service');
+insert into feedback_questions(rating_id,question) values(5, 'Wide variety of products');
+insert into feedback_questions(rating_id,question) values(5, 'Great value for the price');
+insert into feedback_questions(rating_id,question) values(5, 'Clean and organized store');
+insert into feedback_questions(rating_id,question) values(5, 'Fast and smooth checkout');
+
+```
