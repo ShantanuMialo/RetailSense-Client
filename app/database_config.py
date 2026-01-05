@@ -3325,7 +3325,8 @@ class Database:
                     data['all_ratings'][str(result.rating_id)] += 1
 
                     if result.question_ids:
-                        question_ids = result.question_ids.split(',')
+                        question_ids = result.question_ids.replace(' ','')
+                        question_ids = question_ids.split(',')
 
                         for question_id in question_ids:
                             if question_id not in data['feedback_counts']:
@@ -3338,7 +3339,8 @@ class Database:
 
                     if result.question_ids:
 
-                        question_ids = result.question_ids.split(',')
+                        question_ids = result.question_ids.replace(' ','')
+                        question_ids = question_ids.split(',')
 
                         for question_id in question_ids:
                             if question_id not in data['feedback_counts']:
