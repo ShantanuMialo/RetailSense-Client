@@ -81,6 +81,12 @@ insert into zone_category(zone_name) values('footfall_zone');
 insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
 
 
+insert into dwell_zone_category(name) values('Cash Counter');
+insert into dwell_zone_category(name) values('Waiting Area');
+insert into dwell_zone_category(name) values('Service Area');
+insert into dwell_zone_category(name) values('Shopping Area');
+insert into dwell_zone_category(name) values('Tables');
+
 ```
 
 For adding feedback question in the database-

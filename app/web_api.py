@@ -470,39 +470,6 @@ def download_report():
 def send_img(path):
     return send_from_directory('./', path)
 
-'''
-insert into "user"(username, password, name, session_time) values('admin','$5$rounds=535000$WhDTRnc6Y.yy841Y$3faIVyvdtPBHIe0X3jBneTiiwhKHn8rJ8WFOZj88jX0', 'admin', 10);
-insert into role(role_name) values('mialo_admin');
-insert into user_role_mapping(user_id,role_id) values(1,1);
-
-insert into access_level(access_level_name) values('Analytics');
-insert into access_level(access_level_name) values('Campaign Management');
-insert into access_level(access_level_name) values('System Configuration');
-insert into access_level(access_level_name) values('Report');
-insert into access_level(access_level_name) values('User Management');
-insert into access_level(access_level_name) values('Notifications');
-insert into access_level(access_level_name) values('Feedback');
-
-insert into access(role_id,access_level,permission) values(1,ARRAY[1,2,3,4,5,6,7,8],ARRAY[0]);
-
-
-insert into organizations (name) values('mialo');
-insert into stores(name, organization_id) values('store_1', 1);
-insert into stores(name, organization_id) values('store_2', 1);
-
-insert into devices(name, device_key, store_id) values('d1', 'd1', 1);
-insert into camera(camera_name, device_id, rtsp_link) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/');
-insert into zone_category(zone_name) values('footfall_zone');
-insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
-
-
-insert into dwell_zone_category(name) values('Cash Counter');
-insert into dwell_zone_category(name) values('Waiting Area');
-insert into dwell_zone_category(name) values('Service Area');
-insert into dwell_zone_category(name) values('Shopping Area');
-insert into dwell_zone_category(name) values('Tables');
-'''
-
 # --- Helper Function (Updated to return Full Paths) ---
 def get_embeddings_person_types(image_folder):
     data = {}
@@ -2462,6 +2429,11 @@ def get_feedback_cards_1(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
+    with_open_feedbacks = int(request.args.get('with_open_feedbacks', 0))
+    if with_open_feedbacks:
+        with_open_feedbacks = True
+    else:
+        with_open_feedbacks = False
 
     #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
     user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
@@ -2484,7 +2456,7 @@ def get_feedback_cards_1(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    data = db.get_feedback_cards_1(store_id, from_date, to_date)
+    data = db.get_feedback_cards_1(store_id, from_date, to_date, with_open_feedbacks)
     return jsonify(data)
 
 @app.route('/get_feedback_graphs_1', methods=['GET'])
@@ -2493,6 +2465,11 @@ def get_feedback_graphs_1(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
+    with_open_feedbacks = int(request.args.get('with_open_feedbacks', 0))
+    if with_open_feedbacks:
+        with_open_feedbacks = True
+    else:
+        with_open_feedbacks = False
 
     #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
     user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
@@ -2516,7 +2493,7 @@ def get_feedback_graphs_1(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    data = db.get_feedback_graphs_1(store_id, from_date, to_date)
+    data = db.get_feedback_graphs_1(store_id, from_date, to_date, with_open_feedbacks)
     return jsonify(data)
 
 @app.route('/get_feedback_charts_1', methods=['GET'])
@@ -2525,6 +2502,11 @@ def get_feedback_charts_1(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
+    with_open_feedbacks = int(request.args.get('with_open_feedbacks', 0))
+    if with_open_feedbacks:
+        with_open_feedbacks = True
+    else:
+        with_open_feedbacks = False
 
     #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
     user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
@@ -2547,7 +2529,7 @@ def get_feedback_charts_1(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    data = db.get_feedback_charts_1(store_id, from_date, to_date)
+    data = db.get_feedback_charts_1(store_id, from_date, to_date, with_open_feedbacks)
     return jsonify(data)
 
 @app.route('/get_all_feedbacks', methods=['GET'])
@@ -2556,6 +2538,12 @@ def get_all_feedbacks(credentials):
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
     store_id = int(request.args.get('store_id'))
+    with_open_feedbacks = int(request.args.get('with_open_feedbacks', 0))
+    if with_open_feedbacks:
+        with_open_feedbacks = True
+    else:
+        with_open_feedbacks = False
+
     #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
     user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
 
@@ -2577,7 +2565,9 @@ def get_all_feedbacks(credentials):
     else:
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
-    data = db.get_all_feedbacks(store_id, from_date, to_date)
+    data = db.get_all_feedbacks(store_id, from_date, to_date, with_open_feedbacks)
+    print('data', data)
+
     return jsonify(data)
 
 def get_embeddings_person_types(image_folder):
@@ -2631,26 +2621,73 @@ def add_open_feedbacks(credentials):
         else:
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    payload = {
-    "model": "llama3.1:8b",
-    "messages": [
-        {
-        "role": "system",
-        "content": """You are the text sentiment prediction and summary expert. Your task is to provide the summary for the given text, 
-            and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
-            Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
-            Format the output as: {'summary': <summary_text>, 'sentiment': <number_of_stars>}.
-            """
-        },
-        {
-        "role": "user",
-        "content": "*** "+ feedback_data + " ***"
+    pre_defined_feedbacks = db.get_feedback_questions()
+    if pre_defined_feedbacks:
+        logger.info(f"using pre_defined_feedbacks")
+        payload = {
+        "model": "llama3.1:8b",
+        "messages": [
+            {
+            "role": "system",
+            "content": """You are the text sentiment prediction and summary expert for the customer feedbacks. Your task is to provide the summary for the given text, 
+                and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
+                Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
+
+                and also, there are pre-defined feedbacks which are in the structure of key-value pairs,
+                    where each feedbacks are defined as star-ratings and in each star-ratings, number of feedbacks are defined with feedback_id.
+                the structure of pre-defined-feedbacks are {rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, ...}.
+                So, the given pre-defined-feedbacks are : ** """ + str(pre_defined_feedbacks) + """ ** 
+
+                If the given text is matched with any of these pre-defined feedbacks, then
+                    return the output ONLY in this format of key-value pair: I recently purchased the XYZ smartphone, and I must say, 
+                it has exceeded my expectations in every way. The design is sleek and modern, with a comfortable grip that makes it easy to hold. 
+                The display is vibrant and sharp, providing an excellent viewing experience for videos and photos.{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <feedback_id>}.
+                
+                If the given text is not matched with any of these pre-defined feedbacks, then
+                    return the output ONLY in this format- of key-value pair: {'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': None}.
+
+                for matching the given text with the pre-defined feedbacks, use the method which provides good accuracy.
+                If the given text is matched with more than one pre-defined feedbacks, then provide the pre_defined_feedback_ids as comma separated value.
+
+                IF there are multiple pre_defined_feedback_ids are predicted, get its star rating and give the average only the star-rating for the corresponding pre_defined_feedback_ids and proved in integer.
+
+                ***dont include any *special characters outside the output format* of key-value pair and in the response dont include any other text informations, 
+                provide the output only in the key-value pair which is defined in the above line. And dont give any Notes or whatsoever none other than the
+                output format. Eventhogh if the given feedback is not mathced with pre_defined_feedback, then also give it in the defined output format***
+
+                ***STRICTLY GIVE THE RESPONSE IN THE DEFINED FORMAT "{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <>}." ONLY WHAT EVER THE OUTPUT RESPONSE IS - NO OTHER DETAILS ARE NEEDED***
+                """
+            },
+            {
+            "role": "user",
+            "content": "*** "+ feedback_data + " ***"
+            }
+        ],
+        "stream": False
         }
-    ],
-    "stream": False
-    }
+    else:
+        logger.info(f"not using pre_defined_feedbacks")
+        payload = {
+        "model": "llama3.1:8b",
+        "messages": [
+            {
+            "role": "system",
+            "content": """You are the text sentiment prediction and summary expert. Your task is to provide the summary for the given text, 
+                and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
+                Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
+                Format the output as: {'summary': <summary_text>, 'sentiment': <number_of_stars>}.
+                """
+            },
+            {
+            "role": "user",
+            "content": "*** "+ feedback_data + " ***"
+            }
+        ],
+        "stream": False
+        }
 
     feedback_summary, feedback_sentiment = None, None
+    pre_defined_feedback_ids = ''
 
     try:
         r = requests.post(LLM_API_URL, json=payload, verify=False, timeout=60)
@@ -2668,10 +2705,18 @@ def add_open_feedbacks(credentials):
             if 'sentiment' in output:
                 feedback_sentiment = output['sentiment']
 
+            if pre_defined_feedbacks:
+                pre_defined_feedback_ids = output['pre_defined_feedback_ids']
+
     except Exception as e:
         logger.exception(f"add_open_feedbacks llm error: {e}")
 
-    feedback_id = db.add_open_feedbacks(store_id, feedback_data, feedback_summary, feedback_sentiment)
+    feedback_id = None
+
+    if feedback_sentiment and feedback_summary:
+        feedback_id = db.add_open_feedbacks(store_id, feedback_data, feedback_summary, feedback_sentiment, pre_defined_feedback_ids)
+    else:
+        logger.info(f"add_open_feedbacks - {type(feedback_sentiment), type(feedback_summary)}, {feedback_sentiment, feedback_summary}")
     if feedback_id:
         return jsonify({'type':1, 'feedback_id': feedback_id})
     else:
@@ -2698,7 +2743,6 @@ def get_open_feedbacks(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
     data = db.get_open_feedbacks(store_id, page_no, page_limit, rating)
-    print(data)
     return jsonify(data)
 
 if __name__ == '__main__':

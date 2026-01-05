@@ -3243,7 +3243,7 @@ class Database:
             session.close()
             return feedback_id
 
-    def get_feedback_cards_1(self, store_id, from_date, to_date):
+    def get_feedback_cards_1(self, store_id, from_date, to_date, with_open_feedbacks=False):
         try:
             data = {
                 'type': 0,
@@ -3257,22 +3257,29 @@ class Database:
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
                     .filter(FeedbackAnswers.timestamp>=from_date)\
-                    .filter(FeedbackAnswers.timestamp<=to_date)\
-                    .all()
+                    .filter(FeedbackAnswers.timestamp<=to_date)
+
+            if not with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==False)
+
+            results = results.all()
 
             total_rating = 0
             for result in results:
-
                 data['total_rating_count'] += 1
 
-                total_rating += result.rating_id
+                if not result.is_open_feedback:
+                    rating_id = result.rating_id
+                else:
+                    rating_id = result.customer_feedback_sentiment
 
-                if result.rating_id>=3:
+                total_rating += rating_id
+
+                if rating_id>=3:
                     data['total_postive_rating_count'] += 1
                 else:
                     data['total_negative_rating_count'] += 1
-                        
-
+                
             data['average_ratings'] = total_rating/data['total_rating_count']
             data['type'] = 1
 
@@ -3283,12 +3290,12 @@ class Database:
             session.close()
             return data
 
-    def get_feedback_charts_1(self, store_id, from_date, to_date):
+    def get_feedback_charts_1(self, store_id, from_date, to_date, with_open_feedbacks=False):
         try:
             data = {
                 'type': 0,
-                'all_ratings':{1:0, 2:0, 3:0, 4:0, 5:0},
-                'feedback_counts':{},
+                'all_ratings':{'1':0, '2':0, '3':0, '4':0, '5':0},
+                'feedback_counts':{'other':0},
                 'question_data': {}
             }
             session = self.Session()
@@ -3306,20 +3313,42 @@ class Database:
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
                     .filter(FeedbackAnswers.timestamp>=from_date)\
-                    .filter(FeedbackAnswers.timestamp<=to_date)\
-                    .all()
+                    .filter(FeedbackAnswers.timestamp<=to_date)
+
+            if not with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==False)
+
+            results = results.all()
 
             for result in results:
-                data['all_ratings'][result.rating_id] += 1
+                if not result.is_open_feedback:
+                    data['all_ratings'][str(result.rating_id)] += 1
 
-                if result.question_ids:
-                    question_ids = result.question_ids.split(',')
+                    if result.question_ids:
+                        question_ids = result.question_ids.split(',')
 
-                    for question_id in question_ids:
-                        if question_id not in data['feedback_counts']:
-                            data['feedback_counts'][question_id] = 0
+                        for question_id in question_ids:
+                            if question_id not in data['feedback_counts']:
+                                data['feedback_counts'][question_id] = 0
 
-                        data['feedback_counts'][question_id] += 1
+                            data['feedback_counts'][question_id] += 1
+
+                else:
+                    data['all_ratings'][str(result.customer_feedback_sentiment)] += 1
+
+                    if result.question_ids:
+
+                        question_ids = result.question_ids.split(',')
+
+                        for question_id in question_ids:
+                            if question_id not in data['feedback_counts']:
+                                data['feedback_counts'][question_id] = 0
+
+                            data['feedback_counts'][question_id] += 1
+
+                    else:
+                        data['feedback_counts']['other'] += 1
+
 
             data['type'] = 1
 
@@ -3330,17 +3359,21 @@ class Database:
             session.close()
             return data
 
-    def get_feedback_graphs_1(self, store_id, from_date, to_date):
+    def get_feedback_graphs_1(self, store_id, from_date, to_date, with_open_feedbacks=False):
         try:
             data = {'type':0, 'data':{}}
             session = self.Session()
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
                     .filter(FeedbackAnswers.timestamp>=from_date)\
-                    .filter(FeedbackAnswers.timestamp<=to_date)\
-                    .all()
+                    .filter(FeedbackAnswers.timestamp<=to_date)
+
+            if not with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==False)
+
+            results = results.all()
             
-            print(len(results), from_date, to_date)
+            # print(len(results), from_date, to_date)
             for result in results:
                 date_str = str(result.timestamp.date())
 
@@ -3348,14 +3381,16 @@ class Database:
                     data['data'][date_str] = {'average_ratings':0, 'total_count_ratings':0, 'total_rating':0}
 
                 data['data'][date_str]['total_rating'] += 1
-                data['data'][date_str]['total_count_ratings'] += result.rating_id
+                if result.is_open_feedback:
+                    data['data'][date_str]['total_count_ratings'] += result.customer_feedback_sentiment
+                else:
+                    data['data'][date_str]['total_count_ratings'] += result.rating_id
 
             for key, val in data['data'].items():
                 val['average_ratings'] = val['total_count_ratings']/val['total_rating']
 
             data['type'] = 1
 
-            print(data)
         except Exception as e:
             logger.exception(f'error in get_feedback_graphs_1 - {e}')
 
@@ -3363,11 +3398,11 @@ class Database:
             session.close()
             return data
 
-    def get_all_feedbacks(self, store_id, from_date, to_date):
+    def get_all_feedbacks(self, store_id, from_date, to_date, with_open_feedbacks=False):
         try:
             session = self.Session()
 
-            data = {'type':0, 'data':{}, 'question_data':{}}
+            data = {'type':0, 'data':{'1':{}, '2':{}, '3':{}, '4':{}, '5':{}, 'other':{}}, 'question_data':{}}
 
             data['question_data'] = {}
             questions = session.query(FeedbackQuestions).all()
@@ -3376,20 +3411,38 @@ class Database:
 
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
-                    .filter(FeedbackAnswers.is_open_feedback==False)\
                     .filter(func.date(FeedbackAnswers.timestamp)>=from_date)\
-                    .filter(func.date(FeedbackAnswers.timestamp)<=to_date)\
-                    .all()
+                    .filter(func.date(FeedbackAnswers.timestamp)<=to_date)
+
+            if not with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==False)
+
+            results = results.all()
 
             for result in results:
-                if result.rating_id not in data['data']:
-                    data['data'][result.rating_id] = []
-                
                 feedbacks = []
-                for question_id in result.question_ids.split(','):
-                    feedbacks.append(data['question_data'][int(question_id)])
+                
+                if result.is_open_feedback:
 
-                data['data'][result.rating_id].append({'timestamp':result.timestamp, 'feedbacks':feedbacks})
+                    if result.question_ids:
+                        
+                        for question_id in result.question_ids.split(','):
+                            feedbacks.append(data['question_data'][int(question_id)])
+
+                        data['data'][str(result.customer_feedback_sentiment)][result.id] = {'timestamp':result.timestamp.isoformat(), 'feedbacks':feedbacks}
+
+                    else:
+                        feedbacks.append(result.customer_feedback_summary)
+
+                        data['data']['other'][result.id] = {'timestamp':result.timestamp.isoformat(), 'feedbacks':feedbacks}
+
+                else:
+                    if result.question_ids:
+
+                        for question_id in result.question_ids.split(','):
+                            feedbacks.append(data['question_data'][int(question_id)])
+
+                    data['data'][str(result.rating_id)][result.id] = {'timestamp':result.timestamp.isoformat(), 'feedbacks':feedbacks}
 
             data['type'] = 1
 
@@ -3617,14 +3670,22 @@ class Database:
         finally:
             session.close()
 
-    def add_open_feedbacks(self, store_id, feedback_data, feedback_summary, feedback_sentiment):
+    def add_open_feedbacks(self, store_id, feedback_data, feedback_summary, feedback_sentiment, pre_defined_feedback_ids):
         try:
             feedback_id = None
             session = self.Session()
-            feedback = FeedbackAnswers(store_id=store_id, 
-                    is_open_feedback=True, customer_feedback=feedback_data, 
-                    customer_feedback_summary=feedback_summary, customer_feedback_sentiment=feedback_sentiment
-                    )
+
+            if pre_defined_feedback_ids:
+                feedback = FeedbackAnswers(store_id=store_id, question_ids=pre_defined_feedback_ids,
+                                            is_open_feedback=True, customer_feedback=feedback_data,
+                                            customer_feedback_summary=feedback_summary, customer_feedback_sentiment=feedback_sentiment
+                )
+
+            else:
+                feedback = FeedbackAnswers(store_id=store_id, 
+                        is_open_feedback=True, customer_feedback=feedback_data, 
+                        customer_feedback_summary=feedback_summary, customer_feedback_sentiment=feedback_sentiment
+                        )
 
             session.add(feedback)
             session.commit()
@@ -3644,6 +3705,11 @@ class Database:
 
             data = {'type':0, 'data':{}, 'total_count':0}
 
+            questions = {}
+            results = session.query(FeedbackQuestions).all()
+            for result in results:
+                questions[result.id] = {'feedback': result.question, 'rating_id': result.rating_id}
+
             answers = session.query(FeedbackAnswers).filter(FeedbackAnswers.store_id==store_id)\
                         .filter(FeedbackAnswers.is_open_feedback==True)
 
@@ -3656,11 +3722,20 @@ class Database:
 
             for answer in answers:
 
-                if answer.customer_feedback_sentiment not in data:
+                if answer.customer_feedback_sentiment not in data['data']:
                     data['data'][answer.customer_feedback_sentiment] = {}
+
+                pre_defined_feedbacks = {}
+
+                if answer.question_ids:
+                    question_ids = answer.question_ids.split(',')
+                    
+                    for x in question_ids:
+                        pre_defined_feedbacks[int(x)] = questions[int(x)]
 
                 data['data'][answer.customer_feedback_sentiment][answer.id] = {"summary": answer.customer_feedback_summary,
                                                                         "timestamp": answer.timestamp.isoformat(),
+                                                                        "pre_defined_feedbacks": pre_defined_feedbacks,
                 }
 
             data['type'] = 1
