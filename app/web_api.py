@@ -813,18 +813,39 @@ def update_person_type():
         # 3. HANDLE FILESYSTEM OPERATIONS
         import shutil
         
-        # 3a. Rename directory if needed
-        if result.get('renamed') and result.get('old_directory') and result.get('new_directory'):
+        # 3a. Rename directory and files if needed
+        if result.get('renamed') and result.get('file_rename_map'):
             old_dir = result['old_directory']
             new_dir = result['new_directory']
+            file_rename_map = result['file_rename_map']
             
             try:
+                # Create new directory
+                os.makedirs(new_dir, exist_ok=True)
+                logger.info(f"Created new directory: {new_dir}")
+                
+                # Copy and rename each file
+                for old_path, new_path in file_rename_map.items():
+                    if os.path.exists(old_path):
+                        # Copy file to new location with new name
+                        shutil.copy2(old_path, new_path)
+                        logger.info(f"Renamed file: {old_path} -> {new_path}")
+                    else:
+                        logger.warning(f"File not found during rename: {old_path}")
+                
+                # Remove old directory after successful copy
                 if os.path.exists(old_dir):
-                    os.makedirs(os.path.dirname(new_dir), exist_ok=True)
-                    shutil.move(old_dir, new_dir)
-                    logger.info(f"Renamed directory: {old_dir} -> {new_dir}")
+                    shutil.rmtree(old_dir)
+                    logger.info(f"Removed old directory: {old_dir}")
+                    
             except Exception as rename_error:
-                logger.error(f"Failed to rename directory: {rename_error}")
+                logger.error(f"Failed to rename directory/files: {rename_error}")
+                # Attempt cleanup of partially created new directory
+                try:
+                    if os.path.exists(new_dir) and not os.listdir(new_dir):
+                        os.rmdir(new_dir)
+                except:
+                    pass
         
         # 3b. Delete specific image files if needed
         if result.get('removed_paths'):

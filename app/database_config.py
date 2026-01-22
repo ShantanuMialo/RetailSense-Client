@@ -3622,17 +3622,36 @@ class Database:
                     PersonType.person_type_name == old_name
                 ).all()
                 
-                for record in records_to_rename:
+                # Track file renaming mapping: old_path -> new_path
+                file_rename_map = {}
+                
+                for idx, record in enumerate(records_to_rename):
                     record.person_type_name = new_name
-                    # Update image path to reflect new directory
+                    
+                    # Get old path and construct new path with new naming convention
                     old_path = record.image_path
-                    new_path = old_path.replace(f'/person_types/{old_name}/', f'/person_types/{new_name}/')
+                    
+                    # Extract file extension
+                    file_ext = os.path.splitext(old_path)[1]  # e.g., '.png'
+                    
+                    # Create new filename: new_name_index.ext
+                    new_filename = f'{new_name}_{idx}{file_ext}'
+                    new_path = f'./data/person_types/{new_name}/{new_filename}'
+                    
+                    # Normalize paths for consistency
+                    new_path = new_path.replace('\\', '/')
+                    
+                    # Store mapping for filesystem operations
+                    file_rename_map[old_path] = new_path
+                    
+                    # Update database record
                     record.image_path = new_path
                 
                 result['renamed'] = True
                 result['new_name'] = new_name
                 result['old_directory'] = f'./data/person_types/{old_name}/'
                 result['new_directory'] = f'./data/person_types/{new_name}/'
+                result['file_rename_map'] = file_rename_map  # Add this for filesystem operations
             
             # 3. ADD IMAGES (if requested)
             if embedding_data and len(embedding_data) > 0:
