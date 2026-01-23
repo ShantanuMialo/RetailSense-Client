@@ -3769,3 +3769,102 @@ class Database:
             session.close()
             return data
 
+    def get_all_embeddings(self, from_id=0):
+        try:
+            all_embeddings = []
+            users = []
+            employee_ids = []
+            blacklisted = []
+            last_id = from_id
+
+            session = self.Session()
+            if False:
+                result = engine.execute(f'SELECT * FROM embeddings WHERE embedding_id > {from_id}')
+            else:
+                with engine.begin() as conn:
+                    result = conn.execute(text(f'SELECT * FROM embeddings WHERE embedding_id > {from_id}'))
+
+            for row in result:
+                user_id = row[2]
+                user_result = session.query(RegisteredUsers).get(user_id)
+                if not user_result:
+                    continue
+                    
+                emb = list(row[3:])
+                all_embeddings.append(emb)
+                users.append(user_result.name)
+                employee_ids.append(user_result.employee_id)
+                blacklisted.append(user_result.blacklist)
+                last_id = row[0]
+
+        except Exception as e:
+            logger.exception(f"Error in get_all_embeddings - {e}")
+        
+        finally:
+            session.close()
+            return np.array(all_embeddings), users, employee_ids, blacklisted, last_id
+
+    def get_person_embeddings(self):
+        session = self.Session()
+        
+        person_type = []
+        employee_embeddings = []
+        try:
+            result = session.query(PersonType)
+                
+            for row in result:
+                embedding = eval(row.embedding)
+                employee_embeddings.append(embedding)
+                person_type.append(row.person_type_name)
+        except Exception as e:
+            logger.exception(f'Failed to get employee embeddings - {e}')
+            session.rollback()
+            
+        session.close()
+        return employee_embeddings, person_type
+
+    def get_unprocessed_data_logs(self, limit=100):
+        try:
+            session = self.Session()
+            result = session.query(Events).filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
+                .filter(Events.is_deleted == False) \
+                .order_by(Events.id)\
+                .limit(limit)\
+                .all()
+
+            logs = []
+            for row in result:
+                logs.append(row.__dict__)
+
+            return logs
+        except Exception as e:
+            logger.exception(f"Failed to get_unprocessed_data_logs - {e}")
+            return []
+        finally:
+            session.close()
+
+    def mark_zone_log_as_processed(self, log_id, process_flag, metadata):
+        session = self.Session()
+        try:
+            row = session.query(Events).filter(Events.id == log_id).first()
+            if not row:
+                return False
+
+            if process_flag:
+                metadata['processing_flag'] = 2
+                row.event_metadata = metadata
+            else:
+                metadata = row.event_metadata
+                metadata['processing_flag'] = 2
+                row.event_metadata = metadata
+
+            session.commit()
+            return True
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f"Failed to mark_zone_log_as_processed - {e}")
+            return False
+
+        finally:
+            session.close()

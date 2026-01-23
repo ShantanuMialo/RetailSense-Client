@@ -1,0 +1,331 @@
+"""
+process the behaviours data based on each_frame_processing is False and processing_flag is only device [0]
+from the logs which are saved in db
+Uses multiprocessing with shared memory references to db, retailbot, and cameras
+"""
+import fr_data
+import person_type_data
+
+import cv2
+import logging
+from logging.handlers import RotatingFileHandler
+import os, json
+import config
+import requests
+from urllib.parse import urljoin
+from typing import Dict, List
+
+from models.model import Model
+from database_config import Database
+
+logging.basicConfig(
+    handlers=[RotatingFileHandler('data/logs/behaviours_data.log', maxBytes=25 * 1024 * 1024, backupCount=3)],
+    level=logging.INFO, format='%(asctime)s - %(levelname)s - %(name)s - %(message)s')
+
+logger = logging.getLogger(__name__)
+
+class ProcessBehavioursData:
+
+    def __init__(self):
+        self.db = Database()
+        self.rb = Model(None,
+                        config.GENDER_CLASSIFIER,
+                        config.GENDER_CLASSIFIER_FACE_IMG,
+                        config.PERSON_REID,
+                        config.IMAGE_SIZE,
+                        config.FACE_RECOGNIZER_MODEL,
+                        config.FACE_DETECTION_MODEL,
+                        config.FACE_DETECTION_THRESH,
+                        config.FER_MODEL,
+                        config.FER_MODEL_THRESHOLD,
+                        config.FER_SIDE_FACE_THRESHOLD,
+                        config.FER_ENGAGEMENT_MODEL,
+                        config.FR_FLAG, config.PERSON_TYPE_DATA_FLAG,
+                        config.FER_FLAG, config.AGE_N_GENDER_FLAG
+        )
+
+        self.postive_engagement = ['Happiness', 'Neutral', 'Surprise']
+        self.negative_engagement = ['Anger', 'Contempt', 'Disgust', 'Fear', 'Sadness']
+
+    def age_n_gender_process_frames(self, frames, person_bboxes, event_timestamp, track_id):
+        """
+        process each person on given frames
+        """
+        # output_parameters
+        flag = False
+        output = {"age": None, "age_average": None, "gender": None}
+
+        ages = {}
+        genders = {}
+
+        try:
+            # process each frame
+            for frame, person_bbox in zip(frames, person_bboxes):
+                x1, y1, x2, y2 = person_bbox
+                person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+                gender, age = self.rb.classify_gender(person_img)
+                
+                if age:
+                    if age[0] not in ages:
+                        ages[age[0]] = 0
+
+                    ages[age[0]] += 1
+
+                if gender:
+                    if gender[0] not in genders:
+                        genders[gender[0]] = 0
+                    
+                    genders[gender[0]] += 1
+
+            #sort the results
+            if ages:
+                output["age"] = int(max(ages, key=ages.get))
+                output["age_average"] = int(sum(ages.keys()) / len(ages))
+
+            if genders:
+                output["gender"] = max(genders, key=genders.get)
+
+            flag = True
+
+        except Exception as e:
+            logger.exception(f"warning in process_frames AgeGender - {e}")
+
+        return flag, output
+
+    def fer_process_frames(self, frames, person_bboxes, event_timestamp, track_id):
+        """
+        process each person on given frames
+        """
+        # output_parameters
+        flag = False
+        output = {"emotion_durations": {}, "emotion_engagement": None}
+
+        try:
+            # process each frame
+            for frame, person_bbox in zip(frames, person_bboxes):
+    
+                x1, y1, x2, y2 = person_bbox
+                person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+
+                person_emotion, person_emotion_score, person_face_position = self.rb.get_emotion(person_img)
+                if person_emotion:
+                    if person_emotion not in output["emotion_durations"]:
+                        output["emotion_durations"][person_emotion] = 0
+
+                    output["emotion_durations"][person_emotion] += 1
+
+            # sort the results
+            overall_emotion_duration = sum(output["emotion_durations"].values())
+            if overall_emotion_duration:
+                postive_engagement_percentage = 0
+                negative_engagement_percentage = 0
+                for emotion, seconds in output["emotion_durations"].items():
+                    if emotion in self.postive_engagement:
+                        postive_engagement_percentage += seconds/overall_emotion_duration
+                    else:
+                        negative_engagement_percentage += seconds/overall_emotion_duration
+
+                if postive_engagement_percentage > negative_engagement_percentage:
+                    output["emotion_engagement"] = True
+                else:
+                    output["emotion_engagement"] = False
+
+            flag = True
+
+        except Exception as e:
+            logger.exception(f"warning in process_frames FER - {e}")
+
+        return flag, output
+
+    def fr_process_frames(self, frames, person_bboxes, event_timestamp, track_id):
+        """
+        process each person on given frames
+        """
+        # output_parameters
+        flag = False
+        output = {"employee_id": None, "user_name": None, "is_allowed": None, "prediction": -1, "distance": float('inf')}
+        
+        try:
+            # process each frame
+            for frame, person_bbox in zip(frames, person_bboxes):
+                if output["is_allowed"]:
+                    # if the fr is detected, then no need to check again for the same person on the next frames
+                    continue
+                    
+                x1, y1, x2, y2 = person_bbox
+                person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+
+                face_images, face_embeddings, face_poses = self.rb.detect_face_n_embeddings(person_img)
+
+                for face_image, face_embedding, face_pose in zip(face_images, face_embeddings, face_poses):
+                    if fr_data.fr_data['last_id'] > 0:
+                        distances, indices = fr_data.fr_data['index'].search(np.array([face_embedding]), 1)
+                        output["prediction"] = indices[0][0] if distances[0][0] <= config.FACE_RECOGNIZER_THRESH else -1
+                        output["prediction"] = int(output["prediction"])
+
+                        if output["prediction"] != -1:
+                            output["user_name"] = fr_data.fr_data['user_names'][output["prediction"]]
+                            output["employee_id"] = fr_data.fr_data['employee_ids'][output["prediction"]]
+                            output["distance"] = float(distances[0][0])
+                            if not fr_data.fr_data['blacklisted'][output["prediction"]]:
+                                output["is_allowed"] = True
+                            else:
+                                output["is_allowed"] = False
+
+            if output["distance"] == float('inf'):
+                output["distance"] = -1
+
+            flag = True
+
+        except Exception as e:
+            logger.exception(f"warning in process_frames FR - {e}")
+
+        return flag, output
+
+    def person_classification_process_frames(self, frames, person_bboxes, event_timestamp, track_id):
+        """
+        process each person on given frames
+        """
+        # output_parameters
+        flag = False
+        output = {"person_type": None, "current_person_type": None, "current_person_distance": None, "prediction": -1, "distance": float('inf')}
+
+        #processing data
+        person_types = {'other':0} #save the person_type for each frame
+
+        try:
+            if len(person_type_data.person_type_data['embeddings']):
+
+                # process each frame
+                for frame, person_bbox in zip(frames, person_bboxes):
+
+                    person_type_flag = False
+
+                    x1, y1, x2, y2 = person_bbox
+                    person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+                    embeddings = self.rb.get_person_embeddings([person_img])
+                    similarity_data = self.rb.get_embedding_similarity(embeddings, person_type_data.person_type_data['embeddings'])
+                    index, distance = similarity_data[0]
+
+                    if distance <= config.PERSON_REID_similarity_threshold:
+                        person_type_flag = True
+
+                        person_type = person_type_data.person_type_data['types'][index]
+
+                        if person_type not in person_types:
+                            person_types[person_type] = 0
+
+                        person_types[person_type] += 1
+                        output["current_person_type"] = person_type
+                        output["current_person_distance"] = distance
+
+                    if not person_type_flag:
+                        person_types['other'] += 1
+                        output["current_person_type"] = 'other'
+                        output["current_person_distance"] = None
+
+            # sort the results
+            if person_types:
+                output["person_type"] = max(person_types, key=person_types.get)
+
+            flag = True
+
+        except Exception as e:
+            logger.exception(f"warning in process_frames Person Classification - {e}")
+
+        return flag, output
+
+    def process_behaviours_data(self):
+        logs = self.db.get_unprocessed_data_logs()
+
+        for log in logs:
+            log_id = log['id']
+            zone_id = log['zone_id']
+            store_id = log['store_id']
+            camera_id = log['camera_id']
+            track_id = log['track_id']
+            behaviour_id = int(log['event_type'])
+            event_date = log['event_date']
+            event_time = log['event_time']
+            image_paths = log['image_paths']
+            reference_id = log['reference_no']
+            behaviour_meta_data = log['event_metadata']
+            event_timestamp = f"{event_date} {event_time}"
+
+            # process only if processing_flag is device [0]
+            if behaviour_meta_data['processing_flag'] == 1:
+                
+                if image_paths:
+                    image_paths = eval(image_paths)
+                else:
+                    image_paths = []
+                
+                if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
+                    behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
+                else:
+                    behaviour_meta_data['bboxes'] = []
+
+                logger.info(f"process_behaviours_data - log ID {log_id} - image_paths: {image_paths}, bboxes: {behaviour_meta_data['bboxes']}")
+                if len(image_paths) != len(behaviour_meta_data['bboxes']):
+                    logger.error(f"process_behaviours_data - image_paths and bboxes are not matched - {log_id}")
+                    continue
+
+                images = []
+                bboxes = []
+
+                for image_path, bbox in zip(image_paths, behaviour_meta_data['bboxes']):
+                    
+                    if not os.path.exists(os.path.join('data', 'img', image_path)):
+                        logger.info(f"process_behaviours_data - Image path does not exist: {os.path.join('data', 'img', image_path)} for log ID {log_id}")
+                        continue
+
+                    try:
+                        image = cv2.imread(os.path.join('data', 'img', image_path))
+                        if image is not None:
+                            images.append(image)
+                            bboxes.append(bbox)
+                        else:
+                            # images.append(None)
+                            logger.error(f"process_behaviours_data - Image at path {image_path} is None for log ID {log_id}")
+
+                    except Exception as e:
+                        logger.error(f"process_behaviours_data - Failed to load image from path {image_path} for log ID {log_id}")
+
+                # call the process_frames method of the behaviour
+                if behaviour_id == 3:
+                    flag, output = self.fr_process_frames(
+                        images, bboxes,
+                        event_timestamp, track_id
+                    )
+                elif behaviour_id == 4:
+                    flag, output = self.fer_process_frames(
+                        images, bboxes,
+                        event_timestamp, track_id
+                    )
+                elif behaviour_id == 5:
+                    flag, output = self.age_n_gender_process_frames(
+                        images, bboxes,
+                        event_timestamp, track_id
+                    )
+                elif behaviour_id == 6:
+                    flag, output = self.person_classification_process_frames(
+                        images, bboxes,
+                        event_timestamp, track_id
+                    )
+
+                # save the output to db
+                self.db.mark_zone_log_as_processed(log_id, flag, output)
+
+                logger.info(f"process_behaviours_data - Processed log ID {log_id} for behaviour {behaviour_id} - {flag}")
+
+    def run_process_behaviours_data(self):
+        while True:
+            try:
+                self.process_behaviours_data()
+            except Exception as e:
+                logger.exception(f"Exception in run_process_behaviours_data: {e}")
+
+
+if __name__ == "__main__":
+    obj = ProcessBehavioursData()
+    obj.run_process_behaviours_data()

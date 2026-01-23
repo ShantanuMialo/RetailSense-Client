@@ -145,7 +145,7 @@ class Events(Base):
     event_type = Column(VARCHAR(50))  # e.g., 'entry', 'exit', 'dwell'
     event_date = Column(DateTime, default=datetime.datetime.now)
     event_time = Column(Time)
-    image_path = Column(String)
+    image_paths = Column(String)
     event_metadata = Column(JSONB)  # Additional metadata for the event
     reference_no = Column(String)
     
@@ -157,7 +157,6 @@ class Events(Base):
     modified_by = Column(Integer, ForeignKey('user.user_id'))
     modified_at = Column(DateTime, default=datetime.datetime.now)
     is_deleted = Column(Boolean, default=False)  # Soft delete flag
-    
 
 class PersonType(Base):
     __tablename__ = 'person_type'
@@ -167,8 +166,6 @@ class PersonType(Base):
     person_type_name = Column(String)
     embedding = Column(String)
     image_path = Column(String)
-
-    
 
 class User(Base):
     __tablename__ = 'user'
