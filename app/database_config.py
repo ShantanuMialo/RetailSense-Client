@@ -1582,13 +1582,19 @@ class Database:
             event.behaviour_id = payload.get("behaviour_id")
             event.track_id = payload.get("track_id")
             
-            behaviour_code = payload.get("behaviour_code")
-            behaviour_name = session.query(ZoneBehaviours.name).filter(ZoneBehaviours.code == behaviour_code).scalar()
-            event.event_type = behaviour_name
-            image_name = payload.get("image")
-            event.image_path = os.path.join("./data/img", image_name)
-            event.reference_no = payload.get("reference_no")
+            # behaviour_name = session.query(ZoneBehaviours.name).filter(ZoneBehaviours.code == behaviour_code).scalar()
+            event.event_type = payload.get("event_type")
             
+            images_name = payload.get("images")
+            if images_name:
+                images_name = eval(images_name)
+            image_paths = []
+            for image_name in images_name:
+                image_paths.append(image_name)
+            
+            event.image_paths = str(image_paths)
+
+            event.reference_no = payload.get("reference_no")
 
             ts = payload.get("event_timestamp")
             if ts:

@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 class ProcessBehavioursData:
 
     def __init__(self):
+        logger.info(f"Initializing ProcessBehavioursData DB and Model - Started")
         self.db = Database()
         self.rb = Model(None,
                         config.GENDER_CLASSIFIER,
@@ -46,6 +47,7 @@ class ProcessBehavioursData:
 
         self.postive_engagement = ['Happiness', 'Neutral', 'Surprise']
         self.negative_engagement = ['Anger', 'Contempt', 'Disgust', 'Fear', 'Sadness']
+        logger.info(f"Initializing ProcessBehavioursData DB and Model - Completed")
 
     def age_n_gender_process_frames(self, frames, person_bboxes, event_timestamp, track_id):
         """
@@ -238,13 +240,16 @@ class ProcessBehavioursData:
     def process_behaviours_data(self):
         logs = self.db.get_unprocessed_data_logs()
 
+        if logs:
+            logger.info(f"process_behaviours_data - Found {len(logs)} unprocessed logs")
+
         for log in logs:
             log_id = log['id']
             zone_id = log['zone_id']
             store_id = log['store_id']
             camera_id = log['camera_id']
             track_id = log['track_id']
-            behaviour_id = int(log['event_type'])
+            behaviour_id = int(log['behaviour_id'])
             event_date = log['event_date']
             event_time = log['event_time']
             image_paths = log['image_paths']
@@ -319,6 +324,7 @@ class ProcessBehavioursData:
                 logger.info(f"process_behaviours_data - Processed log ID {log_id} for behaviour {behaviour_id} - {flag}")
 
     def run_process_behaviours_data(self):
+        logger.info(f"Started run_process_behaviours_data")
         while True:
             try:
                 self.process_behaviours_data()
@@ -327,5 +333,7 @@ class ProcessBehavioursData:
 
 
 if __name__ == "__main__":
+    logger.info(f"Starting ProcessBehavioursData")
+    print(f"Starting ProcessBehavioursData")
     obj = ProcessBehavioursData()
     obj.run_process_behaviours_data()

@@ -1692,7 +1692,7 @@ def event_log_sync():
                 "track_id": record.get("track_id"),
                 "event_type": record.get("behaviour_code"),
                 "event_timestamp": record.get("event_timestamp"),
-                "image": record.get("image_path"),
+                "images": record.get("image_paths"),
                 "metadata_json": record.get("metadata_json") or {},
                 "reference_no": record.get("reference_id"),
             }
