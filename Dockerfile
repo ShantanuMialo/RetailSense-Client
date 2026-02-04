@@ -1,4 +1,4 @@
-FROM python:3.8.18-slim-bullseye AS api_server
+FROM python:3.10-slim-bullseye AS api_server
 
 # Set non-interactive frontend
 ARG DEBIAN_FRONTEND=noninteractive

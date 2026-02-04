@@ -1,11 +1,13 @@
 import requests
 import time
 
-llm_api_url = "http://106.51.37.159:11434/v1/chat/completions"
+llm_api_url = "http://172.212.104.94:5012/v1/chat/completions"
 # 106.51.37.159
 # 192.168.20.135
 
 text = """good products, helpfull staffs, variety of products with reasonable prices"""
+text = """product's prices are ok, but the staffs are not helpfull"""
+text = """not that much product is available in the food section, but staffs are helpfull"""
 #text = """lion running faster than humans"""
 
 # payload = {
@@ -72,20 +74,27 @@ payload = {
     "role": "system",
     "content": """You are the text sentiment prediction and summary expert for the customer feedbacks. Your task is to provide the summary for the given text, 
         and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
-        Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
+        Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied. STRICTLY the rating should be 1 to 5, no other numbers like 0.
 
         and also, there are pre-defined feedbacks which are in the structure of key-value pairs,
             where each feedbacks are defined as star-ratings and in each star-ratings, number of feedbacks are defined with feedback_id.
         the structure of pre-defined-feedbacks are {rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, ...}.
-        So, the given pre-defined-feedbacks are : ** """ + str(pre_defined_feedback) + """ ** 
+        So, the given PRE-DEFINE FEEDBACK are : ** """ + str(pre_defined_feedback) + """ ** 
+
+         *** STRICT MATCHING RULES ***
+        1. Match the given text with <PRE-DEFINE FEEDBACK> ONLY if the core subject (e.g., staff, price, layout, speed) is explicitly mentioned.
+        2. DO NOT GUESS or infer a specific feedback ID if the user text is generic (e.g., "it was bad" or "good service"). If the text is vague, you MUST return None for the ID.
+        3. Only include a feedback_id when you are highly confident the meaning is an exact match. 
+        4. Prioritize accuracy over quantity; it is better to return None than an irrelevant tag.
+        5. Do not match based on single words alone; match based on the full intent of the feedback.
+
+        If the given text is matched with multiple <PRE-DEFINE FEEDBACK> then retrun all the <PRE-DEFINE FEEDBACK>.
 
         If the given text is matched with any of these pre-defined feedbacks, then
-            return the output ONLY in this format of key-value pair: I recently purchased the XYZ smartphone, and I must say, 
-        it has exceeded my expectations in every way. The design is sleek and modern, with a comfortable grip that makes it easy to hold. 
-        The display is vibrant and sharp, providing an excellent viewing experience for videos and photos.{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <feedback_id>}.
+            return the output ONLY in this format of key-value pair: ***{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <feedback_id>}***.
         
         If the given text is not matched with any of these pre-defined feedbacks, then
-            return the output ONLY in this format- of key-value pair: {'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': None}.
+            return the output ONLY in this format- of key-value pair: ***{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': None}***.
 
         for matching the given text with the pre-defined feedbacks, use the method which provides good accuracy.
         If the given text is matched with more than one pre-defined feedbacks, then provide the pre_defined_feedback_ids as comma separated value.

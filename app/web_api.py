@@ -17,6 +17,7 @@ from storage import Storage
 import torchreid as torchreid_person_types
 import requests
 import shutil
+import re
 
 storage = Storage()
 image_util = storage.storage_class()
@@ -2421,7 +2422,7 @@ def add_feedbacks(credentials):
     }
     '''
 
-    store_id = data['store_id']
+    store_id = int(data['store_id'])
     rating_id = data['rating_id']
     question_ids = None
     if 'question_ids' in data:
@@ -2614,134 +2615,165 @@ def get_embeddings_person_types(image_folder):
         logger.exception(f"get_embeddings error: {os.path.join(image_folder, filename)} - {e}")
         return data
 
+def extract_first_curly_text(text):
+    try:
+        match = re.search(r"\{[^}]*\}", text)
+        return match.group(0) if match else None
+    except Exception as e:
+        logger.info(f"llm re output 1 - {e}")
+        return text
+
 @app.route('/add_open_feedbacks', methods=['POST'])
 @token_required
 def add_open_feedbacks(credentials):
-    data = request.get_json()
-    '''
-    {
-        "store_id": 1,
-        "feedback": "...",
-    }
-    '''
-
-    store_id = data['store_id']
-    feedback_data = data['feedback']
-    logger.info(f"LLM feedback_data: {feedback_data}")
-
-    if not feedback_data or feedback_data.strip() == '':
-        return jsonify({'type':0, 'msg':'Feedback text is empty'})
-
-    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
-
-    if user_organization_id != None:
-        if user_store_permission:
-            user_stores = list(user_store_permission.keys())
-            if store_id not in user_stores:
-                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
-        else:
-            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
-
-    pre_defined_feedbacks = db.get_feedback_questions()
-    if pre_defined_feedbacks:
-        logger.info(f"using pre_defined_feedbacks")
-        payload = {
-        "model": "llama3.1:8b",
-        "messages": [
-            {
-            "role": "system",
-            "content": """You are the text sentiment prediction and summary expert for the customer feedbacks. Your task is to provide the summary for the given text, 
-                and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
-                Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
-
-                and also, there are pre-defined feedbacks which are in the structure of key-value pairs,
-                    where each feedbacks are defined as star-ratings and in each star-ratings, number of feedbacks are defined with feedback_id.
-                the structure of pre-defined-feedbacks are {rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, ...}.
-                So, the given pre-defined-feedbacks are : ** """ + str(pre_defined_feedbacks) + """ ** 
-
-                If the given text is matched with any of these pre-defined feedbacks, then
-                    return the output ONLY in this format of key-value pair: I recently purchased the XYZ smartphone, and I must say, 
-                it has exceeded my expectations in every way. The design is sleek and modern, with a comfortable grip that makes it easy to hold. 
-                The display is vibrant and sharp, providing an excellent viewing experience for videos and photos.{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <feedback_id>}.
-                
-                If the given text is not matched with any of these pre-defined feedbacks, then
-                    return the output ONLY in this format- of key-value pair: {'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': None}.
-
-                for matching the given text with the pre-defined feedbacks, use the method which provides good accuracy.
-                If the given text is matched with more than one pre-defined feedbacks, then provide the pre_defined_feedback_ids as comma separated value.
-
-                IF there are multiple pre_defined_feedback_ids are predicted, get its star rating and give the average only the star-rating for the corresponding pre_defined_feedback_ids and proved in integer.
-
-                ***dont include any *special characters outside the output format* of key-value pair and in the response dont include any other text informations, 
-                provide the output only in the key-value pair which is defined in the above line. And dont give any Notes or whatsoever none other than the
-                output format. Eventhogh if the given feedback is not mathced with pre_defined_feedback, then also give it in the defined output format***
-
-                ***STRICTLY GIVE THE RESPONSE IN THE DEFINED FORMAT "{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <>}." ONLY WHAT EVER THE OUTPUT RESPONSE IS - NO OTHER DETAILS ARE NEEDED***
-                """
-            },
-            {
-            "role": "user",
-            "content": "*** "+ feedback_data + " ***"
-            }
-        ],
-        "stream": False
-        }
-    else:
-        logger.info(f"not using pre_defined_feedbacks")
-        payload = {
-        "model": "llama3.1:8b",
-        "messages": [
-            {
-            "role": "system",
-            "content": """You are the text sentiment prediction and summary expert. Your task is to provide the summary for the given text, 
-                and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
-                Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
-                Format the output as: {'summary': <summary_text>, 'sentiment': <number_of_stars>}.
-                """
-            },
-            {
-            "role": "user",
-            "content": "*** "+ feedback_data + " ***"
-            }
-        ],
-        "stream": False
-        }
-
-    feedback_summary, feedback_sentiment = None, None
-    pre_defined_feedback_ids = ''
-
     try:
-        r = requests.post(LLM_API_URL, json=payload, verify=False, timeout=60)
-        r.raise_for_status()
-        if r.status_code == requests.codes.ok:
-            r_data = r.json()
-            
-            output = r_data['choices'][0]['message']['content']
-            logger.info(f"LLM output: {output}")
+        logger.info(f"add_open_feedbacks - start")
+        data = request.get_json()
+        '''
+        {
+            "store_id": 1,
+            "feedback": "...",
+        }
+        '''
+        store_id = int(data['store_id'])
+        feedback_data = data['feedback']
+        logger.info(f"LLM feedback_data: {feedback_data} - {type(store_id), store_id}")
 
-            output = eval(output)
-            if 'summary' in output:
-                feedback_summary = output['summary']
+        if not feedback_data or feedback_data.strip() == '':
+            return jsonify({'type':0, 'msg':'Feedback text is empty'})
 
-            if 'sentiment' in output:
-                feedback_sentiment = output['sentiment']
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+        print('?', user_organization_id, '-', user_store_permission)
+        logger.info(f"add_open_feedbacks - t0")
 
-            if pre_defined_feedbacks:
-                pre_defined_feedback_ids = output['pre_defined_feedback_ids']
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    except Exception as e:
-        logger.exception(f"add_open_feedbacks llm error: {e}")
+        logger.info(f"add_open_feedbacks - t1")
 
-    feedback_id = None
+        pre_defined_feedbacks = db.get_feedback_questions()
+        logger.info(f"add_open_feedbacks - t2")
 
-    if feedback_sentiment and feedback_summary:
-        feedback_id = db.add_open_feedbacks(store_id, feedback_data, feedback_summary, feedback_sentiment, pre_defined_feedback_ids)
-    else:
-        logger.info(f"add_open_feedbacks - {type(feedback_sentiment), type(feedback_summary)}, {feedback_sentiment, feedback_summary}")
-    if feedback_id:
-        return jsonify({'type':1, 'feedback_id': feedback_id})
-    else:
-        return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
+        if pre_defined_feedbacks:
+            logger.info(f"using pre_defined_feedbacks")
+            payload = {
+            "model": "llama3.1:8b",
+            "messages": [
+                {
+                "role": "system",
+                "content": """You are the text sentiment prediction and summary expert for the customer feedbacks. Your task is to provide the summary for the given text, 
+                    and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
+                    Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied. STRICTLY the rating should be 1 to 5, no other numbers like 0.
+
+                    and also, there are pre-defined feedbacks which are in the structure of key-value pairs,
+                        where each feedbacks are defined as star-ratings and in each star-ratings, number of feedbacks are defined with feedback_id.
+                    the structure of pre-defined-feedbacks are {rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, rating_id :{feedback_id:feedback_text, feedback_id:feedback_text , ..}, ...}.
+                    So, the given pre-defined-feedbacks are : ** """ + str(pre_defined_feedbacks) + """ ** 
+
+                    Match the given text with these <pre_defined_feedback> by the *meaning* of the text and *meaning* of the feedbacks mentioned in <pre_defined_feedback>.
+                    Or mathc the given text with the words defined in <pre_defined_feedback>.
+
+                    If the given text is matched with multiple <pre_defined_feedback> then retrun all the <pre_defined_feedback_ids>.
+
+                    If the given text is matched with any of these pre-defined feedbacks, then
+                        return the output ONLY in this format of key-value pair: ***{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': <feedback_id>}***.
+                    
+                    If the given text is not matched with any of these pre-defined feedbacks, then
+                        return the output ONLY in this format- of key-value pair: ***{'summary': <summary_text>, 'sentiment': <number_of_stars>, 'pre_defined_feedback_ids': None}***.
+
+                    for matching the given text with the pre-defined feedbacks, use the method which provides good accuracy.
+                    If the given text is matched with more than one pre-defined feedbacks, then provide the pre_defined_feedback_ids as comma separated value.
+
+                    IF there are multiple pre_defined_feedback_ids are predicted, get its star rating and give the average only the star-rating for the corresponding pre_defined_feedback_ids and proved in integer.
+
+                    ***dont include any *special characters outside the output format* of key-value pair and in the response dont include any other text informations, 
+                    provide the output only in the key-value pair which is defined in the above line. And dont give any Notes or whatsoever none other than the
+                    output format. Eventhogh if the given feedback is not mathced with pre_defined_feedback, then also give it in the defined output format***
+
+                    ***STRICTLY GIVE THE RESPONSE IN THE DEFINED FORMAT ONLY WHAT EVER THE OUTPUT RESPONSE IS - NO OTHER DETAILS ARE NEEDED***
+                    """
+                },
+                {
+                "role": "user",
+                "content": "*** "+ feedback_data + " ***"
+                }
+            ],
+            "stream": False
+            }
+
+
+        else:
+            logger.info(f"not using pre_defined_feedbacks")
+            payload = {
+            "model": "llama3.1:8b",
+            "messages": [
+                {
+                "role": "system",
+                "content": """You are the text sentiment prediction and summary expert. Your task is to provide the summary for the given text, 
+                    and also provide the sentiment analysis as star rating out of 5 stars[from 1 to 5],
+                    Where 1 is very dissatisfied, 2 is dissatisfied, 3 is neutral, 4 is satisfied, and 5 is very satisfied.
+                    Format the output as: {'summary': <summary_text>, 'sentiment': <number_of_stars>}.
+                    """
+                },
+                {
+                "role": "user",
+                "content": "*** "+ feedback_data + " ***"
+                }
+            ],
+            "stream": False
+            }
+
+        feedback_summary, feedback_sentiment = None, None
+        pre_defined_feedback_ids = ''
+
+        try:
+            start_t = time.time()
+            r = requests.post(LLM_API_URL, json=payload, verify=False, timeout=360)
+            logger.info(f"add_open_feedbacks - {time.time()-start_t} sec")
+            r.raise_for_status()
+            if r.status_code == requests.codes.ok:
+                r_data = r.json()
+                
+                output = r_data['choices'][0]['message']['content']
+                logger.info(f"LLM output: {output}")
+                output = extract_first_curly_text(output)
+                logger.info(f"LLM output with re: {output}")
+
+                output = eval(output)
+                if 'summary' in output:
+                    feedback_summary = output['summary']
+
+                if 'sentiment' in output:
+                    feedback_sentiment = output['sentiment']
+
+                if pre_defined_feedbacks:
+                    pre_defined_feedback_ids = output['pre_defined_feedback_ids']
+
+        except Exception as e:
+            logger.exception(f"add_open_feedbacks llm error: {e}")
+
+        feedback_id = None
+
+        if feedback_sentiment and feedback_summary:
+            feedback_id = db.add_open_feedbacks(store_id, feedback_data, feedback_summary, feedback_sentiment, pre_defined_feedback_ids)
+        else:
+            logger.info(f"add_open_feedbacks - {type(feedback_sentiment), type(feedback_summary)}, {feedback_sentiment, feedback_summary}")
+        if feedback_id:
+            logger.info(f"add_open_feedbacks - feedback saved in db - {feedback_id}")
+
+            return jsonify({'type':1, 'feedback_id': feedback_id})
+        else:
+            return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
+
+    except Exception as e1:
+        logger.info(f"add_open_feedbacks - e1")
+        logger.info(f"add_open_feedbacks - {e1}")
+        return jsonify({'type':0, 'msg': 'Feedbacks is not Saved'})
 
 @app.route('/get_open_feedbacks', methods=['GET'])
 @token_required

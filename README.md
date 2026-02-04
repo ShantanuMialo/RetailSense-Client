@@ -71,12 +71,12 @@ insert into access_level(access_level_name) values('Configuration');
 
 insert into access(role_id,access_level,permission) values(1,ARRAY[1,2,3,4,5,6,7,8],ARRAY[0]);
 
-insert into organizations (name) values('mialo');
-insert into stores(name, organization_id) values('store_1', 1);
-insert into stores(name, organization_id) values('store_2', 1);
+insert into organizations (name, organization_key) values('mialo', '5366f29b-ba53-484e-b427-1469ec2f33fb');
+insert into stores(name, organization_id, store_key) values('store_1', 1, '3f9f7398-3ad6-4ad3-8633-e9a547d6df1c');
+insert into stores(name, organization_id, store_key) values('store_2', 1, '96358867-b8bc-470d-ad20-451624f0bc4a');
 
-insert into devices(name, device_key, store_id) values('d1', 'd1', 1);
-insert into camera(camera_name, device_id, rtsp_link) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/');
+insert into devices(name, device_key, store_id) values('d1', 'f99eb52e-b08d-4863-8a18-076fb03d4fd5', 1);
+insert into camera(name, device_id, rtsp_url, store_id) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/', 1);
 insert into zone_category(zone_name) values('footfall_zone');
 insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
 

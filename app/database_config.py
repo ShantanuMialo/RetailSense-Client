@@ -3259,6 +3259,7 @@ class Database:
                 'average_ratings': 0
             }
             session = self.Session()
+            with_open_feedbacks = True
 
             results = session.query(FeedbackAnswers)\
                     .filter(FeedbackAnswers.store_id==store_id)\
@@ -3285,8 +3286,11 @@ class Database:
                     data['total_postive_rating_count'] += 1
                 else:
                     data['total_negative_rating_count'] += 1
-                
-            data['average_ratings'] = total_rating/data['total_rating_count']
+            
+            if data['total_rating_count']:
+                data['average_ratings'] = total_rating/data['total_rating_count']
+            else:
+                data['average_ratings'] = 0
             data['type'] = 1
 
         except Exception as e:
@@ -3306,6 +3310,7 @@ class Database:
             }
             session = self.Session()
             feedback_questions = {}
+            with_open_feedbacks = True
 
             questions = session.query(FeedbackQuestions).all()
             for question in questions:
@@ -3328,6 +3333,10 @@ class Database:
 
             for result in results:
                 if not result.is_open_feedback:
+                    if result.rating_id == 0 and not result.rating_id:
+                        continue
+                        
+                    # logger.info(f"?? - result.rating_id, {result.rating_id, type(result.rating_id)}")
                     data['all_ratings'][str(result.rating_id)] += 1
 
                     if result.question_ids:
@@ -3369,6 +3378,7 @@ class Database:
 
     def get_feedback_graphs_1(self, store_id, from_date, to_date, with_open_feedbacks=False):
         try:
+            with_open_feedbacks = True
             data = {'type':0, 'data':{}}
             session = self.Session()
             results = session.query(FeedbackAnswers)\
@@ -3730,7 +3740,7 @@ class Database:
         try:
             session = self.Session()
 
-            data = {'type':0, 'data':{}, 'total_count':0}
+            data = {'type':0, 'data':[], 'total_count':0}
 
             questions = {}
             results = session.query(FeedbackQuestions).all()
@@ -3749,8 +3759,8 @@ class Database:
 
             for answer in answers:
 
-                if answer.customer_feedback_sentiment not in data['data']:
-                    data['data'][answer.customer_feedback_sentiment] = {}
+                # if answer.customer_feedback_sentiment not in data['data']:
+                #     data['data'][answer.customer_feedback_sentiment] = {}
 
                 pre_defined_feedbacks = {}
 
@@ -3758,12 +3768,24 @@ class Database:
                     question_ids = answer.question_ids.split(',')
                     
                     for x in question_ids:
+                        # logger.info(f"?? - x - {x}")
+                        x = "".join(filter(str.isdigit, x))
                         pre_defined_feedbacks[int(x)] = questions[int(x)]
 
-                data['data'][answer.customer_feedback_sentiment][answer.id] = {"summary": answer.customer_feedback_summary,
-                                                                        "timestamp": answer.timestamp.isoformat(),
-                                                                        "pre_defined_feedbacks": pre_defined_feedbacks,
-                }
+                # data['data'][answer.customer_feedback_sentiment][answer.id] = {"summary": answer.customer_feedback_summary,
+                #                                                         "timestamp": answer.timestamp.isoformat(),
+                #                                                         "pre_defined_feedbacks": pre_defined_feedbacks,
+                # }
+
+                data['data'].append(
+                    {
+                        "summary": answer.customer_feedback_summary,
+                        "timestamp": answer.timestamp.isoformat(),
+                        "pre_defined_feedbacks": pre_defined_feedbacks,
+                        "raw_customer_feedback": answer.customer_feedback,
+                        "rating_id": answer.customer_feedback_sentiment
+                    }
+                )
 
             data['type'] = 1
 

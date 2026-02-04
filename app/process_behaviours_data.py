@@ -14,6 +14,7 @@ import config
 import requests
 from urllib.parse import urljoin
 from typing import Dict, List
+import numpy as np
 
 from models.model import Model
 from database_config import Database
@@ -47,6 +48,10 @@ class ProcessBehavioursData:
 
         self.postive_engagement = ['Happiness', 'Neutral', 'Surprise']
         self.negative_engagement = ['Anger', 'Contempt', 'Disgust', 'Fear', 'Sadness']
+
+        fr_data.init(self.db)
+        person_type_data.init(self.db)
+
         logger.info(f"Initializing ProcessBehavioursData DB and Model - Completed")
 
     def age_n_gender_process_frames(self, frames, person_bboxes, event_timestamp, track_id):
@@ -190,7 +195,7 @@ class ProcessBehavioursData:
         """
         # output_parameters
         flag = False
-        output = {"person_type": None, "current_person_type": None, "current_person_distance": None, "prediction": -1, "distance": float('inf')}
+        output = {"person_type": None, "current_person_type": None, "current_person_distance": None}
 
         #processing data
         person_types = {'other':0} #save the person_type for each frame
@@ -295,6 +300,10 @@ class ProcessBehavioursData:
 
                     except Exception as e:
                         logger.error(f"process_behaviours_data - Failed to load image from path {image_path} for log ID {log_id}")
+
+                if not images or not bboxes:
+                    logger.error(f"process_behaviours_data - No valid images or bboxes for log ID {log_id}")
+                    continue
 
                 # call the process_frames method of the behaviour
                 if behaviour_id == 3:
