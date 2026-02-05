@@ -1662,7 +1662,8 @@ class Database:
                 Events.behaviour_id == 1,
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= from_date,
-                func.date(Events.event_date) <= to_date
+                func.date(Events.event_date) <= to_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
 
             if zone_id and zone_id != 0:
@@ -1742,7 +1743,8 @@ class Database:
                 Events.store_id == store_id,
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= from_date,
-                func.date(Events.event_date) <= to_date
+                func.date(Events.event_date) <= to_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
@@ -1825,7 +1827,8 @@ class Database:
                 Events.store_id == store_id,
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= prev_from,
-                func.date(Events.event_date) <= prev_to
+                func.date(Events.event_date) <= prev_to,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q_prev = q_prev.filter(Events.zone_id == zone_id)
@@ -1905,7 +1908,8 @@ class Database:
                     Events.behaviour_id == 3,
                     Events.reference_no.in_(list(reference_nos)),
                     func.date(Events.event_date) >= from_date,
-                    func.date(Events.event_date) <= to_date
+                    func.date(Events.event_date) <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 )
                 if zone_id and zone_id != 0:
                     q_emp = q_emp.filter(Events.zone_id == zone_id)
@@ -1989,7 +1993,8 @@ class Database:
             q = session.query(Events).filter(
                 Events.store_id == store_id,
                 Events.is_deleted == False,
-                func.date(Events.event_date) == target_date
+                func.date(Events.event_date) == target_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
@@ -2171,7 +2176,8 @@ class Database:
                 Events.behaviour_id == 1,
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= first_day,
-                func.date(Events.event_date) <= last_day
+                func.date(Events.event_date) <= last_day,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
@@ -2282,7 +2288,8 @@ class Database:
                 Events.behaviour_id == 1,         # footfall entries/exits behaviour
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= start_date,
-                func.date(Events.event_date) <= end_date
+                func.date(Events.event_date) <= end_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
@@ -2380,7 +2387,8 @@ class Database:
                 Events.behaviour_id == 1,
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= from_date,
-                func.date(Events.event_date) <= to_date
+                func.date(Events.event_date) <= to_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q_refs = q_refs.filter(Events.zone_id == zone_id)
@@ -2405,7 +2413,8 @@ class Database:
                 Events.is_deleted == False,
                 Events.reference_no.in_(list(footfall_refs)),
                 func.date(Events.event_date) >= from_date,
-                func.date(Events.event_date) <= to_date
+                func.date(Events.event_date) <= to_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
             if zone_id and zone_id != 0:
                 q_age = q_age.filter(Events.zone_id == zone_id)
@@ -2512,7 +2521,8 @@ class Database:
             q = session.query(Events).filter(
                 Events.store_id == store_id,
                 Events.behaviour_id == 1,
-                Events.is_deleted == False
+                Events.is_deleted == False,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             )
 
             if from_date:
@@ -2553,6 +2563,7 @@ class Database:
                         Events.reference_no.in_(list(ref_nos)),
                         Events.behaviour_id == 5,
                         Events.is_deleted == False,
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     )
                     .all()
                 )
@@ -2562,6 +2573,7 @@ class Database:
                         Events.reference_no.in_(list(ref_nos)),
                         Events.behaviour_id == 3,
                         Events.is_deleted == False,
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     )
                     .all()
                 )
@@ -2717,6 +2729,7 @@ class Database:
                 .outerjoin(Zone, Zone.id == Events.zone_id)
                 .filter(
                     Events.behaviour_id == 2,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
                     # Events.zone_id.in_(zone_ids),
                     Events.store_id == store_id,
                     full_event_ts.between(from_dt, to_dt),
@@ -2839,7 +2852,8 @@ class Database:
                     Events.behaviour_id == 2,  # Dwell zone behaviour
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
-                    Events.event_date <= to_date
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
                 .group_by(Zone.name, func.date(Events.event_date)) \
                 .all()
@@ -2865,7 +2879,8 @@ class Database:
                     Events.behaviour_id == 2,
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
-                    Events.event_date <= to_date
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
                 .scalar()
 
@@ -2894,7 +2909,8 @@ class Database:
                     Events.behaviour_id == 2,
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
-                    Events.event_date <= to_date
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
                 .all()
 
@@ -2928,7 +2944,8 @@ class Database:
                     Events.behaviour_id == 2,
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
-                    Events.event_date <= to_date
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
                 .group_by(func.extract('hour', Events.event_time)) \
                 .order_by(func.count(Events.id).desc()) \
@@ -2955,7 +2972,8 @@ class Database:
                     Events.behaviour_id == 2,
                     Events.is_deleted == False,
                     Events.event_date >= previous_day_from_date,
-                    Events.event_date <= previous_day_to_date
+                    Events.event_date <= previous_day_to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
                 .scalar()
 
@@ -3002,7 +3020,8 @@ class Database:
                     Events.behaviour_id == 2,  # Dwell zone behaviour
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
-                    Events.event_date <= to_date
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
                 .group_by(Zone.name, func.extract("hour", Events.event_time)) \
                 .all()
@@ -3065,7 +3084,8 @@ class Database:
                 Events.id.label('emotion_event_id')
             ).filter(
                 Events.behaviour_id == 4,
-                Events.is_deleted == False
+                Events.is_deleted == False,
+                Events.event_metadata['processing_flag'].as_integer() == 2
             ).subquery()
 
             # Main query for dwell events with emotion data joined
@@ -3085,7 +3105,8 @@ class Database:
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
                     Events.event_date <= to_date,
-                    Events.store_id == store_id
+                    Events.store_id == store_id,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
                 )
             
             if dwell_zone_category_id:
