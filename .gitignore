@@ -9,3 +9,4 @@ app/data/
 app/models/
 app/*.txt
 venv/
+app/frozen_models/

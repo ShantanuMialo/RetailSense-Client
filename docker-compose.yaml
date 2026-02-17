@@ -1,0 +1,17 @@
+version: "2.3"
+services:
+
+  retailsense_client:
+    container_name: retailsense_client
+    restart: unless-stopped
+    image: mialo/retailsense:client_test_t2
+    network_mode: host
+    ports:
+      - 0.0.0.0:9990:9990
+    volumes:
+      - ./retailsense_client/data/:/app/data/
+      - ./
+    environment:
+      - DATABASE_URL=postgresql://harristeeter:harristeeter123@192.168.20.135:5433/retailsense_server_new
+
+

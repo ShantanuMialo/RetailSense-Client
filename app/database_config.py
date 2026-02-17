@@ -1671,6 +1671,7 @@ class Database:
 
             events = q.all()
 
+            logger.info(f"events - {len(events)}")
             # fetch zone names for zones present in events (single query)
             zone_ids = {e.zone_id for e in events if e.zone_id is not None}
             zones_map = {}
@@ -2654,6 +2655,9 @@ class Database:
                     else ""
                 )
                 time_str = ev.event_time.strftime("%H:%M:%S") if ev.event_time else ""
+                logger.info(f"ev.image_paths - {ev.image_paths}")
+                dash_image_path = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=False) or ""
+                dash_image_path_thumbnail = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=True),  # no separate thumbnail in schema
 
                 record = {
                     "log_id": ev.id,
@@ -2663,8 +2667,8 @@ class Database:
                     "direction": direction,
                     "gender": gender,
                     "age": age_bucket,
-                    "image": image_util.get_image_url(ev.image_path[2:], thumbnail=False) or "",
-                    "image_thumbnail": image_util.get_image_url(ev.image_path[2:], thumbnail=True),  # no separate thumbnail in schema
+                    "image": dash_image_path,
+                    "image_thumbnail": dash_image_path_thumbnail,  # no separate thumbnail in schema
                     "is_employee": is_employee,
                 }
                 data_list.append(record)
@@ -3115,7 +3119,7 @@ class Database:
 
             count = results.count()
             results = results.order_by(Events.id.desc()).limit(page_limit).offset(starting)
-            
+            logger.info(f"dwell raw logs - {results.count()}")
             for result in results:
                 dwell_event = result.Events
                 
@@ -3186,6 +3190,9 @@ class Database:
                             for emo, ts in emotion_durations.items():
                                 emotion_duration_percentage[emo] = str(round(ts / total_duration * 100, 2)) + '%'
 
+                dash_image_path = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=False) or ""
+                dash_image_path_thumbnail = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=True) or ""
+
                 data.append({
                     'dwell_zone_log_id': dwell_event.id,
                     'emotion_log_id': emotion_log_id,
@@ -3195,8 +3202,8 @@ class Database:
                     'end_time': end_time,
                     'duration': duration,
                     'zone_name': result.Zone.name,
-                    'image': image_util.get_image_url(dwell_event.image_path[2:], thumbnail=False),
-                    'image_thumbnail': image_util.get_image_url(dwell_event.image_path[2:], thumbnail=True),
+                    'image': dash_image_path,
+                    'image_thumbnail': dash_image_path_thumbnail,
                     'emotion_duration_percentage': emotion_duration_percentage,
                     'emotion_engagement': emotion_engagement,
                 })
