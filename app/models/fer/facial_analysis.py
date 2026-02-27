@@ -390,6 +390,7 @@ class EmotiEffLibRecognizerOnnx(EmotiEffLibRecognizerBase):
 
         model_bytes = model.SerializeToString()
         ort.set_default_logger_severity(3)
+        # self.ort_session = ort.InferenceSession(model_bytes, providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
         self.ort_session = ort.InferenceSession(model_bytes, providers=["CPUExecutionProvider"])
 
     def _preprocess(self, img: np.ndarray) -> np.ndarray:

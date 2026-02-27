@@ -7,6 +7,7 @@ import fr_data
 import person_type_data
 
 import cv2
+import time
 import logging
 from logging.handlers import RotatingFileHandler
 import os, json
@@ -69,7 +70,9 @@ class ProcessBehavioursData:
             # process each frame
             for frame, person_bbox in zip(frames, person_bboxes):
                 x1, y1, x2, y2 = person_bbox
+                start_time = time.time()
                 person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+                logger.info(f"a_n_g time - {time.time() - start_time}")
                 gender, age = self.rb.classify_gender(person_img)
                 
                 if age:
@@ -328,6 +331,9 @@ class ProcessBehavioursData:
                     )
 
                 # save the output to db
+                for behaviour_meta_data_k, behaviour_meta_data_v in behaviour_meta_data.items():
+                    if behaviour_meta_data_k not in output:
+                        output[behaviour_meta_data_k] = behaviour_meta_data_v
                 self.db.mark_zone_log_as_processed(log_id, flag, output)
 
                 logger.info(f"process_behaviours_data - Processed log ID {log_id} for behaviour {behaviour_id} - {flag}")
