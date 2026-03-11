@@ -44,18 +44,18 @@ class Database:
         session = sessionmaker(bind=engine)
         self.Session = scoped_session(session)
 
-    def authorize_device(self, device_key):
-        session = self.Session()
+    # def authorize_device(self, device_key):
+    #     session = self.Session()
         
-        try:
-            result = session.query(Devices).filter(Devices.device_key == device_key).first()
-            store_id = result.store_id
-        except:
-            logger.exception("Failed authorising device")
-            store_id = None
+    #     try:
+    #         result = session.query(Devices).filter(Devices.device_key == device_key).first()
+    #         store_id = result.store_id
+    #     except:
+    #         logger.exception("Failed authorising device")
+    #         store_id = None
             
-        session.close()
-        return store_id
+    #     session.close()
+    #     return store_id
     
     def get_all_organizations(self):
         session = self.Session()
@@ -377,6 +377,8 @@ class Database:
         try:
             camera = session.query(Camera).filter_by(id=camera_id, is_deleted=False).first()
             return camera
+        except Exception as e:
+            logger.exception(f"get_camera error - {e}")
         finally:
             session.close()
 
@@ -3924,3 +3926,35 @@ class Database:
 
         finally:
             session.close()
+
+    def add_camera_log(self, camera_id, store_id, offline_timestamp, online_timestamp, duration, camera_status):
+        try:
+            session = self.Session()
+            camera_log_id = None
+
+            camera_log = CameraLogs(
+                camera_id=camera_id,
+                store_id=store_id,
+                offline_timestamp=offline_timestamp,
+                online_timestamp=online_timestamp,
+                duration=duration,
+                camera_status=camera_status
+            )
+
+            session.add(camera_log)
+            session.commit()
+            camera_log_id = camera_log.id
+
+            #update the current_camera_status in Camera table
+            camera_data = session.query(Camera).get(camera_id)
+            if camera_data:
+                camera_data.current_camera_status = camera_status
+            session.commit()
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f"Failed to add_camera_log - {e}")
+
+        finally:
+            session.close()
+            return camera_log_id

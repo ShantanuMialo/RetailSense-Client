@@ -18,7 +18,11 @@ import torchreid as torchreid_person_types
 import requests
 import shutil
 import re
+from dateutil.parser import parse as dateutil_parse
+import config as main_config
+from notify import Notify
 
+notify = Notify()
 storage = Storage()
 image_util = storage.storage_class()
 ssl._create_default_https_context = ssl._create_unverified_context
@@ -2798,6 +2802,150 @@ def get_open_feedbacks(credentials):
     data = db.get_open_feedbacks(store_id, page_no, page_limit, rating)
     return jsonify(data)
 
+def generate_camera_alert_html(camera_name, store_name, camera_status, offline_timestamp_str, online_timestamp_str=None, duration=None):
+    if camera_status:  # True = Online
+        status_color = "#27ae60"
+        status_text = "🟢 Camera Back Online"
+        status_row = f"""
+            <tr style="background:#f9f9f9;">
+                <td style="padding:8px;"><b>Offline At</b></td>
+                <td style="padding:8px;">{offline_timestamp_str}</td>
+            </tr>
+            <tr>
+                <td style="padding:8px;"><b>Online At</b></td>
+                <td style="padding:8px;">{online_timestamp_str}</td>
+            </tr>
+            <tr style="background:#f9f9f9;">
+                <td style="padding:8px;"><b>Total Downtime</b></td>
+                <td style="padding:8px;">{duration}</td>
+            </tr>
+        """
+    else:  # False = Offline
+        status_color = "#e74c3c"
+        status_text = "🔴 Camera Offline"
+        status_row = f"""
+            <tr style="background:#f9f9f9;">
+                <td style="padding:8px;"><b>Offline At</b></td>
+                <td style="padding:8px;">{offline_timestamp_str}</td>
+            </tr>
+        """
+
+    html_body = f"""
+    <html>
+    <body style="font-family: Arial, sans-serif; background-color:#f4f4f4; padding:20px;">
+        <div style="max-width:600px;margin:auto;background:white;border-radius:8px;padding:20px;box-shadow:0 0 10px rgba(0,0,0,0.1);">
+            <div style="text-align:center;border-bottom:2px solid #eee;padding-bottom:10px;margin-bottom:20px;">
+                <h2 style="color:#2c3e50;">Mialo AI</h2>
+                <p style="color:#888;">Camera Monitoring Alert</p>
+            </div>
+            <h3 style="color:{status_color};">{status_text}</h3>
+            <table style="width:100%;border-collapse:collapse;">
+                <tr>
+                    <td style="padding:8px;"><b>Camera Name</b></td>
+                    <td style="padding:8px;">{camera_name}</td>
+                </tr>
+                <tr style="background:#f9f9f9;">
+                    <td style="padding:8px;"><b>Store Name</b></td>
+                    <td style="padding:8px;">{store_name}</td>
+                </tr>
+                {status_row}
+            </table>
+            <div style="margin-top:30px;font-size:12px;color:#777;text-align:center;border-top:1px solid #eee;padding-top:10px;">
+                This alert was generated automatically by <b>Mialo AI Monitoring System</b>.
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    return html_body
+
+def format_duration(seconds: float) -> str:
+    seconds = int(seconds)
+    h = seconds // 3600
+    m = (seconds % 3600) // 60
+    s = seconds % 60
+
+    if h > 0:
+        return f"{h}h {m:02}m {s:02}s"
+    elif m > 0:
+        return f"{m}m {s:02}s"
+    else:
+        return f"{s}s"
+    
+@app.route("/sync_camera_status", methods=["POST"])
+def sync_camera_status():
+    try:
+        flag = 0
+        data = request.get_json(force=True)
+        # sample request json - 
+        # {'device_key':config.DEVICE_KEY, 'store_key':config.STORE_KEY, 
+        #              'camera_id':camera_id, 'camera_status':camera_status, 'offline_timestamp':offline_timestamp_str,      
+        #             'online_timestamp':online_timestamp_str, 'duration':duration,
+        # }
+
+        # handle double-encoded JSON string
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except Exception:
+                return jsonify({'type': 0}), 400
+
+        logger.info(f"data - {data}")
+        device_key = data["device_key"]
+        if not device_key:
+            return jsonify({'type': 0}), 400
+        
+        store_key = data["store_key"]
+        if not store_key:
+            return jsonify({'type': 0}), 400
+
+        device_info = db.authorize_device(device_key)
+        if not device_info:
+            logger.warning(f"Unauthorized device: {device_key}")
+            return jsonify({'type': 0}), 403
+
+        store_id = device_info['store_id']
+        camera_id = data["camera_id"]
+        offline_timestamp = dateutil_parse(data["offline_timestamp"]) if data["offline_timestamp"] else None
+        online_timestamp = dateutil_parse(data["online_timestamp"]) if data["online_timestamp"] else None
+        duration = data["duration"]
+        camera_status = data["camera_status"]
+
+        camera_log_id = db.add_camera_log(camera_id, store_id, offline_timestamp, online_timestamp, duration, camera_status)
+        
+        camera_data = db.get_camera(camera_id)
+        if camera_data:
+            camera_name = camera_data.name
+        else:
+            camera_name = camera_id
+
+        store_data = db.get_store(store_id)
+        if store_data:
+            store_name = store_data.name
+        else:
+            store_name = store_id
+
+        offline_timestamp_str = offline_timestamp.strftime("%Y-%m-%d %H:%M:%S") if offline_timestamp else None
+        online_timestamp_str = online_timestamp.strftime("%Y-%m-%d %H:%M:%S") if online_timestamp else None
+
+        if main_config.email_notification:
+            duration_str = None
+            if duration:
+                duration_str = format_duration(duration)
+            
+            html_body = generate_camera_alert_html(camera_name, store_name, camera_status, offline_timestamp_str, online_timestamp_str, duration_str)
+            subject = "Camera Status"
+            email_flag = notify.send_email(subject, main_config.email_receivers, html_body)
+            logger.info(f"Camera Eamil alert - send - {email_flag}")
+            
+        flag = 1
+
+    except Exception as e:
+        logger.info(f"sync_camera_status error - {e}")
+
+    finally:
+        return jsonify({'type': flag}), 200
+        
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')
     print(data)

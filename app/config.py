@@ -32,3 +32,22 @@ FER_MODEL = 'emotion_models/enet_b2_8.onnx'
 FER_MODEL_THRESHOLD = 0.2
 FER_SIDE_FACE_THRESHOLD = 0.2
 FER_ENGAGEMENT_MODEL = 'emotion_models/engagement_single_attention.h5'
+
+#Email Parameters
+email_notification = True
+
+smtp_address = "smtp.gmail.com"
+smtp_port = 587
+user_name = "wagon.data@gmail.com" #for gmail user_name and email_sender are the same
+email_sender = "wagon.data@gmail.com"
+email_password = "qpvs kcaf ubrg zxbd"
+email_receivers = "wagon.data@gmail.com", "wagon.data@gmail.com"
+
+"""
+#for sendgrid
+    smtp_address = 'smtp.sendgrid.net'
+    smtp_port = 587
+    user_name = 'apikey' #email_sender
+    password = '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'
+    sender = 'gatebotalerts@mialotech.com' #email_sender
+"""

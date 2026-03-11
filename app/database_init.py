@@ -72,7 +72,7 @@ class Camera(Base):
     modified_by = Column(Integer, ForeignKey('user.user_id'))
     modified_at = Column(DateTime, default=datetime.datetime.now)
     is_deleted = Column(Boolean, default=False)  # Soft delete flag
-    
+    current_camera_status = Column(Boolean)
     
 class Zone(Base):
     __tablename__ = 'zone'
@@ -265,6 +265,18 @@ class FeedbackAnswers(Base):
     customer_feedback = Column(String, default=None) # full text feedback from customer
     customer_feedback_summary = Column(String, default=None) # summary of the feedback from llm
     customer_feedback_sentiment = Column(Integer, default=None) # star rating out of 5 stars from llm
+
+class CameraLogs(Base):
+    __tablename__ = 'camera_logs'
+    __table_args__ = {'extend_existing': True}
+    
+    id = Column(Integer, primary_key=True)
+    camera_id = Column(Integer)
+    store_id = Column(Integer)
+    offline_timestamp = Column(DateTime)
+    online_timestamp = Column(DateTime)
+    duration = Column(Float)
+    camera_status = Column(Boolean)
 
 DATABASE_URL = os.getenv('DATABASE_URL')
 # print('DATABASE_URL', DATABASE_URL)
