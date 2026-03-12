@@ -3958,3 +3958,29 @@ class Database:
         finally:
             session.close()
             return camera_log_id
+
+    def get_camera_current_status_by_store_id(self, store_id):
+        try:
+            output = []
+            session = self.Session()
+            data = session.query(Camera)\
+                    .filter(Camera.is_deleted==False)\
+                    .filter(Camera.store_id==store_id)\
+                    .all()
+
+            for datum in data:
+                output.append({
+                    "id": datum.id,
+                    "name": datum.name,
+                    "ip_address": datum.ip_address,
+                    "device_id": datum.device_id,
+                    "rtsp_url": datum.rtsp_url,
+                    "current_camera_status": datum.current_camera_status
+                })
+
+        except Exception as e:
+            logger.exception(f"get_camera_current_status error - {e}")
+
+        finally:
+            session.close()
+            return output

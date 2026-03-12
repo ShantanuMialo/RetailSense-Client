@@ -2945,7 +2945,40 @@ def sync_camera_status():
 
     finally:
         return jsonify({'type': flag}), 200
+
+@app.route("/get_camera_current_status", methods=["GET"])
+@token_required
+def get_camera_current_status(credentials):
+    try:
+        store_id = request.args.get("store_id")
+
+        if not store_id:
+            return jsonify({"type": 0, "msg": "store_id is required"}), 400
+
+        store_id = int(store_id)
         
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        output = db.get_camera_current_status_by_store_id(store_id)
+
+        if output:
+            return jsonify({"type": 1, "data": output})
+
+        return jsonify({"type": 0, "msg": "No cameras found"})
+
+    except Exception as e:
+        logger.exception(f"get_camera_current_status error - {e}")
+        return jsonify({"type": 0, "msg": "Internal server error"}), 500
+    
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')
     print(data)
