@@ -3117,3 +3117,29 @@ output -
 	otherwise
 		{'type':0}
 
+http://192.168.20.135:9990/get_camera_current_status?store_id=1 - GET method
+# for health monitoring
+input - query parameter
+	store_id = required parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"data": [
+				{
+					"current_camera_status": false,
+					"device_id": 1,
+					"id": 1,
+					"ip_address": "192.168.20.151",
+					"name": "cam_blr_1",
+					"rtsp_url": "rtsp://192.168.20.151:8554/mystream"
+				}
+			],
+			"type": 1
+		}
+
+	otherwise
+		{'type':0, 'msg': '...'}
+
