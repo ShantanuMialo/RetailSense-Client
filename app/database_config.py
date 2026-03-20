@@ -1673,7 +1673,7 @@ class Database:
 
             events = q.all()
 
-            logger.info(f"events - {len(events)}")
+            logger.info(f"footfall_zone_wise_events - {len(events)}")
             # fetch zone names for zones present in events (single query)
             zone_ids = {e.zone_id for e in events if e.zone_id is not None}
             zones_map = {}

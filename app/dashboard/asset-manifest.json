@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/dashboard/static/css/main.3ae43338.css",
-    "main.js": "/dashboard/static/js/main.e1827825.js",
+    "main.css": "/dashboard/static/css/main.7cf4621e.css",
+    "main.js": "/dashboard/static/js/main.d25c8169.js",
     "static/media/curved10.jpg": "/dashboard/static/media/curved10.fea9af7a14f5c725be3e.jpg",
     "static/media/crm.png": "/dashboard/static/media/crm.d3c6743821691bf15fc7.png",
     "static/media/automotive.png": "/dashboard/static/media/automotive.17d1d188fb8ebd2a07d9.png",
@@ -58,12 +58,12 @@
     "static/media/Avatar-Profile-PNG-Photos.png": "/dashboard/static/media/Avatar-Profile-PNG-Photos.e5117e8e0cea57c9a92f.png",
     "static/media/comingsoon.jpeg": "/dashboard/static/media/comingsoon.23b021a9c5879ccf390b.jpeg",
     "static/media/team-5.jpg": "/dashboard/static/media/team-5.bba518edc3a3e1c15fc9.jpg",
+    "static/media/collapse-icon.png": "/dashboard/static/media/collapse-icon.51cbee31690f1112965b.png",
     "static/media/svgviewer-output.svg": "/dashboard/static/media/svgviewer-output.fdc7ee1bfcb9dddd69a97a18daf79265.svg",
     "static/media/nucleo-icons.eot": "/dashboard/static/media/nucleo-icons.19abb5402a664606b14c.eot",
     "static/media/nucleo-icons.ttf": "/dashboard/static/media/nucleo-icons.d6a66724e7a7bf1bba65.ttf",
     "static/media/team-2.jpg": "/dashboard/static/media/team-2.e725aef8c892cb21f262.jpg",
     "static/media/cctv-camera-icon-free-vector.jpg": "/dashboard/static/media/cctv-camera-icon-free-vector.463d959dafb63ec07731.jpg",
-    "static/media/logo.png": "/dashboard/static/media/logo.26e2e7dc6fc10db94462.png",
     "static/media/logo-pinterest.svg": "/dashboard/static/media/logo-pinterest.79835f813a45dcaf7b7f09c9e5d6f768.svg",
     "static/media/logo-vodafone.svg": "/dashboard/static/media/logo-vodafone.64bd2eee2378660390ef68598cd9220c.svg",
     "static/media/nucleo-icons.woff": "/dashboard/static/media/nucleo-icons.c82c9b7c40130b7116d3.woff",
@@ -81,11 +81,11 @@
     "static/media/logo-asana.svg": "/dashboard/static/media/logo-asana.5c9ced4f9006cfb2d4c10f905cf6d310.svg",
     "static/media/logo-webdev.svg": "/dashboard/static/media/logo-webdev.88aae85b5a8a994aa0009d6c389a7f77.svg",
     "index.html": "/dashboard/index.html",
-    "main.3ae43338.css.map": "/dashboard/static/css/main.3ae43338.css.map",
-    "main.e1827825.js.map": "/dashboard/static/js/main.e1827825.js.map"
+    "main.7cf4621e.css.map": "/dashboard/static/css/main.7cf4621e.css.map",
+    "main.d25c8169.js.map": "/dashboard/static/js/main.d25c8169.js.map"
   },
   "entrypoints": [
-    "static/css/main.3ae43338.css",
-    "static/js/main.e1827825.js"
+    "static/css/main.7cf4621e.css",
+    "static/js/main.d25c8169.js"
   ]
 }
