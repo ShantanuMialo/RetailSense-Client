@@ -1795,7 +1795,7 @@ def footfall_zone_wise_analysis1(credentials):
             to_date = datetime.date.today()
 
         # call DB helper and return response as-is
-        result = db.footfall_zone_wise_analysis1(store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id)
+        result = db.footfall_zone_wise_analysis1(store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"])
         return jsonify(result)
 
     except Exception as e:
@@ -1856,7 +1856,7 @@ def getEntryExitCount(credentials):
 
         # call DB helper
         result = db.footfall_zone_summary(
-            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"]
         )
         return jsonify(result)
 
@@ -1932,7 +1932,7 @@ def get_hourly_footfall(credentials):
             up_result["type"] = 0
             return jsonify(up_result)
 
-        data, first_entry_time, last_exit_time = db.footfall_hourly_count(date_str, store_id, zone_id)
+        data, first_entry_time, last_exit_time = db.footfall_hourly_count(date_str, store_id, zone_id, person_types=["other"])
 
         up_result["Data"] = data
         up_result["first_entry_time"] = first_entry_time
@@ -2005,7 +2005,7 @@ def footfall_monthly_analysis(credentials):
             input_date = datetime.date.today()
 
         # call DB helper
-        result = db.footfall_monthly_analysis(store_id=store_id, date=input_date, zone_id=zone_id)
+        result = db.footfall_monthly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"])
         return jsonify(result)
 
     except Exception as e:
@@ -2069,7 +2069,7 @@ def footfall_weekly_analysis(credentials):
         else:
             input_date = datetime.date.today()
 
-        result = db.footfall_weekly_analysis(store_id=store_id, date=input_date, zone_id=zone_id)
+        result = db.footfall_weekly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"])
         return jsonify(result)
 
     except Exception as e:
@@ -2157,7 +2157,7 @@ def age_gender_distribution(credentials):
             to_date = datetime.date.today()
 
         result = db.age_gender_distribution(
-            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"]
         )
         return jsonify(result)
 
@@ -2208,7 +2208,7 @@ def footfall_logs(credentials):
             except Exception:
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
 
-        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit)
+        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit, person_types=["other"])
         return jsonify(result)
 
     except Exception as e:
