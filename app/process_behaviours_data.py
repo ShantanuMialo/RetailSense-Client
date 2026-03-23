@@ -275,6 +275,7 @@ class ProcessBehavioursData:
                 
                 if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
                     behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
+                    behaviour_meta_data['bboxes'] = [[int(coord) for coord in bbox] for bbox in behaviour_meta_data['bboxes']]
                 else:
                     behaviour_meta_data['bboxes'] = []
 

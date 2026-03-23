@@ -50,3 +50,4 @@ zipp==3.23.0
 ultralytics==8.3.59
 faiss-cpu
 timm==0.8.11.dev0
+twilio
