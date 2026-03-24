@@ -2179,7 +2179,7 @@ def footfall_logs(credentials):
 
         from_date_arg = request.args.get('from_date')
         to_date_arg = request.args.get('to_date')
-        page_no = int(request.args.get('page_no', 0))
+        page_no = int(request.args.get('page_no', 1))
         page_limit = int(request.args.get('page_limit', 10))
 
         # permission checks
@@ -2208,7 +2208,7 @@ def footfall_logs(credentials):
             except Exception:
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
 
-        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit, person_types=["other"])
+        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit) #person_types=["other"]
         return jsonify(result)
 
     except Exception as e:

@@ -10,7 +10,7 @@ from typing import Optional
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy.exc import SQLAlchemyError
 import datetime
-from sqlalchemy import func, text, cast, Float, and_
+from sqlalchemy import func, text, cast, Float, and_, or_
 from sqlalchemy.types import Date, Time, DateTime
 
 
@@ -1767,11 +1767,13 @@ class Database:
                 q = q.filter(Events.zone_id == zone_id)
 
             events = q.all()
+            events_emp = q.all()
 
             # --- person_type filter ---
             if person_types is not None:
                 ref_nos = {e.reference_no for e in events if e.reference_no is not None}
                 if ref_nos:
+                    # behaviour_id = 6 → person_type matches
                     behaviour6_rows = session.query(Events.reference_no).filter(
                         Events.store_id == store_id,
                         Events.behaviour_id == 6,
@@ -1780,6 +1782,29 @@ class Database:
                         Events.event_metadata['person_type'].astext.in_(person_types)
                     ).all()
                     valid_ref_nos = {row.reference_no for row in behaviour6_rows}
+
+                    # behaviour_id = 3 → employee_id present in metadata
+                    behaviour3_rows = session.query(Events).filter(
+                        Events.store_id == store_id,
+                        Events.behaviour_id == 3,
+                        Events.is_deleted == False,
+                        Events.reference_no.in_(list(ref_nos)),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
+                    ).all()
+                    for ev in behaviour3_rows:
+                        meta = {}
+                        if ev.event_metadata:
+                            if isinstance(ev.event_metadata, dict):
+                                meta = ev.event_metadata
+                            elif isinstance(ev.event_metadata, str):
+                                try:
+                                    meta = json.loads(ev.event_metadata)
+                                except Exception:
+                                    meta = {}
+                        emp_id = meta.get('employee_id') if isinstance(meta, dict) else None
+                        if emp_id and ev.reference_no:
+                            valid_ref_nos.add(ev.reference_no)
+
                 else:
                     valid_ref_nos = set()
 
@@ -1934,10 +1959,11 @@ class Database:
                 peak_visitor_count = 0
 
             # --- employee count ---
-            reference_nos = {ev.reference_no for ev in events if ev.reference_no}
+            reference_nos = {ev.reference_no for ev in events_emp if ev.reference_no}
             employee_refs = set()
             if reference_nos:
-                q_emp = session.query(Events).filter(
+                # behaviour_id = 3 → employee_id present in metadata
+                q_emp_b3 = session.query(Events).filter(
                     Events.store_id == store_id,
                     Events.is_deleted == False,
                     Events.behaviour_id == 3,
@@ -1947,10 +1973,9 @@ class Database:
                     Events.event_metadata['processing_flag'].as_integer() == 2
                 )
                 if zone_id and zone_id != 0:
-                    q_emp = q_emp.filter(Events.zone_id == zone_id)
+                    q_emp_b3 = q_emp_b3.filter(Events.zone_id == zone_id)
 
-                emp_events = q_emp.all()
-                for ev in emp_events:
+                for ev in q_emp_b3.all():
                     meta = {}
                     if ev.event_metadata:
                         if isinstance(ev.event_metadata, dict):
@@ -1961,9 +1986,35 @@ class Database:
                             except Exception:
                                 meta = {}
                     emp_id = meta.get('employee_id') if isinstance(meta, dict) else None
-                    if emp_id:
-                        if ev.reference_no:
-                            employee_refs.add(ev.reference_no)
+                    if emp_id and ev.reference_no:
+                        employee_refs.add(ev.reference_no)
+
+                # behaviour_id = 6 → person_type != "other"
+                q_emp_b6 = session.query(Events).filter(
+                    Events.store_id == store_id,
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 6,
+                    Events.reference_no.in_(list(reference_nos)),
+                    func.date(Events.event_date) >= from_date,
+                    func.date(Events.event_date) <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
+                )
+                if zone_id and zone_id != 0:
+                    q_emp_b6 = q_emp_b6.filter(Events.zone_id == zone_id)
+
+                for ev in q_emp_b6.all():
+                    meta = {}
+                    if ev.event_metadata:
+                        if isinstance(ev.event_metadata, dict):
+                            meta = ev.event_metadata
+                        elif isinstance(ev.event_metadata, str):
+                            try:
+                                meta = json.loads(ev.event_metadata)
+                            except Exception:
+                                meta = {}
+                    person_type = meta.get('person_type', 'other') if isinstance(meta, dict) else 'other'
+                    if person_type != 'other' and ev.reference_no:
+                        employee_refs.add(ev.reference_no)
 
             employee_count = len(employee_refs)
 
@@ -2003,12 +2054,22 @@ class Database:
                 Events.store_id == store_id,
                 Events.is_deleted == False,
                 func.date(Events.event_date) == target_date,
-                Events.event_metadata['processing_flag'].as_integer() == 2
+                Events.event_metadata['processing_flag'].as_integer() == 2,
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            events = q.filter(Events.behaviour_id.in_([1, 5])).all()
+            # events = q.filter(Events.behaviour_id.in_([1, 5])).all()
+
+            events = q.filter(
+                or_(
+                    Events.behaviour_id == 5,
+                    and_(
+                        Events.behaviour_id == 1,
+                        Events.event_metadata['direction'].as_integer() == 0
+                    )
+                )
+            ).all()
 
             # --- person_type filter ---
             if person_types is not None:
@@ -2377,7 +2438,8 @@ class Database:
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= from_date,
                 func.date(Events.event_date) <= to_date,
-                Events.event_metadata['processing_flag'].as_integer() == 2
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.event_metadata['direction'].as_integer() == 0
             )
             if zone_id and zone_id != 0:
                 q_refs = q_refs.filter(Events.zone_id == zone_id)
@@ -2495,7 +2557,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=0, page_limit=10, person_types=None):
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -2512,7 +2574,6 @@ class Database:
 
             # --- person_type filter ---
             if person_types is not None:
-                # get all reference_nos matching the base query
                 all_refs_rows = q.with_entities(Events.reference_no).distinct().all()
                 all_ref_nos = {r.reference_no for r in all_refs_rows if r.reference_no}
 
@@ -2534,7 +2595,7 @@ class Database:
 
             total_count = q.count()
 
-            offset_val = page_no * page_limit
+            offset_val = (page_no - 1) * page_limit
             events = (
                 q.order_by(Events.event_date.desc(), Events.event_time.desc())
                 .offset(offset_val)
@@ -2545,17 +2606,20 @@ class Database:
             if not events:
                 return {"count": 0, "data": [], "type": 1}
 
-            data_list = []
             ref_nos = {ev.reference_no for ev in events if ev.reference_no}
-            zone_map = {}
             zone_ids = {ev.zone_id for ev in events if ev.zone_id}
+
+            zone_map = {}
             if zone_ids:
                 zones = session.query(Zone.id, Zone.name).filter(Zone.id.in_(list(zone_ids))).all()
                 zone_map = {z.id: z.name for z in zones}
 
             age_gender_events = []
-            emp_events = []
+            emp_b3_events = []
+            emp_b6_events = []
+
             if ref_nos:
+                # behaviour_id = 5 → age & gender
                 age_gender_events = (
                     session.query(Events)
                     .filter(
@@ -2566,7 +2630,9 @@ class Database:
                     )
                     .all()
                 )
-                emp_events = (
+
+                # behaviour_id = 3 → employee check via employee_id
+                emp_b3_events = (
                     session.query(Events)
                     .filter(
                         Events.reference_no.in_(list(ref_nos)),
@@ -2577,6 +2643,19 @@ class Database:
                     .all()
                 )
 
+                # behaviour_id = 6 → employee check via person_type != "other"
+                emp_b6_events = (
+                    session.query(Events)
+                    .filter(
+                        Events.reference_no.in_(list(ref_nos)),
+                        Events.behaviour_id == 6,
+                        Events.is_deleted == False,
+                        Events.event_metadata['processing_flag'].as_integer() == 2
+                    )
+                    .all()
+                )
+
+            # Build age/gender map
             ag_map = {}
             for e in age_gender_events:
                 meta = e.event_metadata if isinstance(e.event_metadata, dict) else {}
@@ -2587,15 +2666,27 @@ class Database:
                         meta = {}
                 ag_map[e.reference_no] = meta
 
-            emp_map = {}
-            for e in emp_events:
+            # Build employee map from behaviour_id = 3 (has employee_id in metadata)
+            emp_b3_map = {}
+            for e in emp_b3_events:
                 meta = e.event_metadata if isinstance(e.event_metadata, dict) else {}
                 if isinstance(e.event_metadata, str):
                     try:
                         meta = json.loads(e.event_metadata)
                     except Exception:
                         meta = {}
-                emp_map[e.reference_no] = meta
+                emp_b3_map[e.reference_no] = meta
+
+            # Build employee map from behaviour_id = 6 (person_type != "other" means employee)
+            emp_b6_map = {}
+            for e in emp_b6_events:
+                meta = e.event_metadata if isinstance(e.event_metadata, dict) else {}
+                if isinstance(e.event_metadata, str):
+                    try:
+                        meta = json.loads(e.event_metadata)
+                    except Exception:
+                        meta = {}
+                emp_b6_map[e.reference_no] = meta
 
             def _age_bucket(age_val):
                 try:
@@ -2616,6 +2707,7 @@ class Database:
                     return "Senior"
                 return None
 
+            data_list = []
             for ev in events:
                 meta = ev.event_metadata if isinstance(ev.event_metadata, dict) else {}
                 if isinstance(ev.event_metadata, str):
@@ -2629,18 +2721,25 @@ class Database:
                     dir_int = int(direction_val)
                 except Exception:
                     dir_int = None
-
                 direction = "Entry" if dir_int == 0 else "Exit" if dir_int == 1 else ""
 
                 ag_meta = ag_map.get(ev.reference_no, {})
                 gender_val = ag_meta.get("gender")
-                gender = "Female" if gender_val == 0 else "Male" if gender_val == 1 else ""
+                gender = "Male" if gender_val == 0 else "Female" if gender_val == 1 else ""
                 age_val = ag_meta.get("age") or ag_meta.get("age_average")
                 age_bucket = _age_bucket(age_val) or ""
 
-                emp_meta = emp_map.get(ev.reference_no, {})
-                emp_id = emp_meta.get("employee_id") if isinstance(emp_meta, dict) else None
-                is_employee = bool(emp_id)
+                # Check employee status from behaviour_id = 3 (employee_id present)
+                emp_b3_meta = emp_b3_map.get(ev.reference_no, {})
+                is_employee_b3 = bool(emp_b3_meta.get("employee_id")) if isinstance(emp_b3_meta, dict) else False
+
+                # Check employee status from behaviour_id = 6 (person_type != "other")
+                emp_b6_meta = emp_b6_map.get(ev.reference_no, {})
+                person_type = emp_b6_meta.get("person_type", "other") if isinstance(emp_b6_meta, dict) else "other"
+                is_employee_b6 = person_type != "other"
+
+                # Employee if either behaviour_id 3 or 6 indicates so
+                is_employee = is_employee_b3 or is_employee_b6
 
                 zone_name = zone_map.get(ev.zone_id, "")
 
@@ -2650,6 +2749,7 @@ class Database:
                     else ""
                 )
                 time_str = ev.event_time.strftime("%H:%M:%S") if ev.event_time else ""
+
                 logger.info(f"ev.image_paths - {ev.image_paths}")
                 dash_image_path = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=False) or ""
                 dash_image_path_thumbnail = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=True),
@@ -2676,7 +2776,7 @@ class Database:
             return {"count": 0, "data": [], "type": 0, "msg": "internal error"}
         finally:
             session.close()
-            
+    
     def dwell_zone_details(self,store_id,dwell_zone_category_id=None):
         session = self.Session()
         data = []
