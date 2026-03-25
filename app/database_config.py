@@ -1668,13 +1668,14 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            events = q.all()
-            logger.info(f"footfall_zone_wise_events - {len(events)}")
+            # events = q.all()
+            events_all = q.all()
+            logger.info(f"footfall_zone_wise_events - {len(events_all)}")
 
             # --- person_type filter ---
             if person_types is not None:
                 # get all reference_nos from behaviour_id=1 events
-                ref_nos = {e.reference_no for e in events if e.reference_no is not None}
+                ref_nos = {e.reference_no for e in events_all}
 
                 if ref_nos:
                     # find rows with behaviour_id=6 whose person_type matches
@@ -1683,7 +1684,8 @@ class Database:
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
                         Events.reference_no.in_(list(ref_nos)),
-                        Events.event_metadata['person_type'].astext.in_(person_types)
+                        Events.event_metadata['person_type'].astext.notin_(person_types),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
 
                     valid_ref_nos = {row.reference_no for row in behaviour6_rows}
@@ -1691,12 +1693,12 @@ class Database:
                     valid_ref_nos = set()
 
                 # keep only events whose reference_no is in valid set
-                events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_zone_wise_events after person_type filter - {len(events)}")
+                # events = [e for e in events_all]
+                logger.info(f"footfall_zone_wise_events after person_type filter - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
             # fetch zone names
-            zone_ids = {e.zone_id for e in events if e.zone_id is not None}
+            zone_ids = {e.zone_id for e in events_all if e.zone_id is not None}
             zones_map = {}
             if zone_ids:
                 zones = session.query(Zone.id, Zone.name).filter(Zone.id.in_(list(zone_ids))).all()
@@ -1704,7 +1706,10 @@ class Database:
 
             # accumulate counts
             zone_counts = {}
-            for ev in events:
+            for ev in events_all:
+                if ev.reference_no in valid_ref_nos:
+                    continue
+
                 zid = ev.zone_id
                 zone_name = zones_map.get(zid, f"Zone {zid}" if zid is not None else "Unknown Zone")
                 if zone_name not in zone_counts:
@@ -1767,6 +1772,7 @@ class Database:
                 q = q.filter(Events.zone_id == zone_id)
 
             events = q.all()
+            events_visitors = q.all()
             events_emp = q.all()
 
             # --- person_type filter ---
@@ -1779,7 +1785,8 @@ class Database:
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
                         Events.reference_no.in_(list(ref_nos)),
-                        Events.event_metadata['person_type'].astext.in_(person_types)
+                        Events.event_metadata['person_type'].astext.notin_(person_types),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
                     valid_ref_nos = {row.reference_no for row in behaviour6_rows}
 
@@ -1816,10 +1823,13 @@ class Database:
             exit_count = 0
             entry_hours = {}
 
-            for ev in events:
+            for ev in events_visitors:
                 if ev.behaviour_id != 1:
                     continue
-
+                
+                if ev.reference_no in valid_ref_nos:
+                    continue
+                
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -1834,8 +1844,6 @@ class Database:
                 if isinstance(meta, dict):
                     if 'direction' in meta:
                         direction_val = meta.get('direction')
-                    elif 'dir' in meta:
-                        direction_val = meta.get('dir')
 
                 dir_label = None
                 if direction_val is not None:
@@ -1895,7 +1903,8 @@ class Database:
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
                         Events.reference_no.in_(list(prev_ref_nos)),
-                        Events.event_metadata['person_type'].astext.in_(person_types)
+                        Events.event_metadata['person_type'].astext.in_(person_types),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
                     prev_valid_ref_nos = {row.reference_no for row in prev_behaviour6_rows}
                 else:
@@ -2047,113 +2056,54 @@ class Database:
             try:
                 target_date = datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
             except Exception:
-                data_zero = {str(h): {"Female": 0, "Male": 0, "Total": 0} for h in range(24)}
+                data_zero = {str(h): {"Total": 0} for h in range(24)}
                 return data_zero, "", ""
 
             q = session.query(Events).filter(
                 Events.store_id == store_id,
                 Events.is_deleted == False,
+                Events.behaviour_id == 1,
                 func.date(Events.event_date) == target_date,
                 Events.event_metadata['processing_flag'].as_integer() == 2,
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            # events = q.filter(Events.behaviour_id.in_([1, 5])).all()
-
-            events = q.filter(
-                or_(
-                    Events.behaviour_id == 5,
-                    and_(
-                        Events.behaviour_id == 1,
-                        Events.event_metadata['direction'].as_integer() == 0
-                    )
-                )
-            ).all()
+            events_all = q.all()
 
             # --- person_type filter ---
-            if person_types is not None:
-                ref_nos = {e.reference_no for e in events if e.reference_no is not None}
-                if ref_nos:
-                    behaviour6_rows = session.query(Events.reference_no).filter(
-                        Events.store_id == store_id,
-                        Events.behaviour_id == 6,
-                        Events.is_deleted == False,
-                        Events.reference_no.in_(list(ref_nos)),
-                        Events.event_metadata['person_type'].astext.in_(person_types)
-                    ).all()
-                    valid_ref_nos = {row.reference_no for row in behaviour6_rows}
-                else:
-                    valid_ref_nos = set()
+            ref_nos = {e.reference_no for e in events_all if e.reference_no is not None}
+            excluded_ref_nos = set()
 
-                events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_hourly_count after person_type filter - {len(events)}")
+            if ref_nos:
+                behaviour6_rows = session.query(Events).filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,
+                    Events.is_deleted == False,
+                    Events.reference_no.in_(list(ref_nos)),
+                    Events.event_metadata['person_type'].astext.notin_(person_types),
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                ).all()
+
+                excluded_ref_nos = {e.reference_no for e in behaviour6_rows if e.reference_no is not None}
+
+            footfall_refs = set()
+            for ev in events_all:
+                if not ev.reference_no:
+                    continue
+                if ev.reference_no in excluded_ref_nos:
+                    continue
+                # if valid_ref_nos is not None and ev.reference_no not in valid_ref_nos:
+                #     continue
+                footfall_refs.add(ev.reference_no)
+
+            logger.info(f"footfall_hourly_count - footfall_refs after filtering: {len(footfall_refs)}")
             # --- end person_type filter ---
 
-            # collect footfall reference_nos from behaviour_id == 1
-            footfall_refs = set()
-            for ev in events:
-                if ev.behaviour_id == 1 and ev.reference_no:
-                    footfall_refs.add(ev.reference_no)
+            hourly = {str(h): {"Total": 0} for h in range(24)}
 
-            hourly = {str(h): {"Female": 0, "Male": 0, "Total": 0} for h in range(24)}
-
-            for ev in events:
-                if ev.behaviour_id != 5:
-                    continue
+            for ev in events_all:
                 if not ev.reference_no or ev.reference_no not in footfall_refs:
-                    continue
-
-                meta = {}
-                if ev.event_metadata:
-                    if isinstance(ev.event_metadata, dict):
-                        meta = ev.event_metadata
-                    elif isinstance(ev.event_metadata, str):
-                        try:
-                            meta = json.loads(ev.event_metadata)
-                        except Exception:
-                            meta = {}
-
-                gender_val = None
-                if isinstance(meta, dict):
-                    gender_val = meta.get('gender')
-
-                try:
-                    if gender_val is not None:
-                        gender_int = int(gender_val)
-                    else:
-                        continue
-                except Exception:
-                    continue
-
-                hour = None
-                if ev.event_time:
-                    try:
-                        hour = ev.event_time.hour
-                    except Exception:
-                        hour = None
-                if hour is None and ev.event_date:
-                    try:
-                        hour = ev.event_date.hour
-                    except Exception:
-                        hour = None
-                if hour is None:
-                    continue
-                hour_key = str(int(hour))
-
-                if gender_int == 1:
-                    hourly[hour_key]["Female"] += 1
-                elif gender_int == 0:
-                    hourly[hour_key]["Male"] += 1
-                else:
-                    continue
-                hourly[hour_key]["Total"] = hourly[hour_key]["Female"] + hourly[hour_key]["Male"]
-
-            first_entry_dt = None
-            last_exit_dt = None
-
-            for ev in events:
-                if ev.behaviour_id != 1:
                     continue
 
                 meta = {}
@@ -2170,8 +2120,53 @@ class Database:
                 if isinstance(meta, dict):
                     if 'direction' in meta:
                         direction_val = meta.get('direction')
-                    elif 'dir' in meta:
-                        direction_val = meta.get('dir')
+
+                try:
+                    dir_int = int(direction_val) if direction_val is not None else None
+                except Exception:
+                    dir_int = None
+
+                # only count entries (direction == 0)
+                if dir_int != 0:
+                    continue
+
+                hour = None
+                if ev.event_time:
+                    try:
+                        hour = ev.event_time.hour
+                    except Exception:
+                        hour = None
+                if hour is None and ev.event_date:
+                    try:
+                        hour = ev.event_date.hour
+                    except Exception:
+                        hour = None
+                if hour is None:
+                    continue
+
+                hourly[str(int(hour))]["Total"] += 1
+
+            first_entry_dt = None
+            last_exit_dt = None
+
+            for ev in events_all:
+                if not ev.reference_no or ev.reference_no not in footfall_refs:
+                    continue
+
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
 
                 try:
                     dir_int = int(direction_val) if direction_val is not None else None
@@ -2196,8 +2191,6 @@ class Database:
                     if event_dt:
                         if last_exit_dt is None or event_dt > last_exit_dt:
                             last_exit_dt = event_dt
-                else:
-                    continue
 
             first_entry_time = first_entry_dt.time().strftime('%H:%M:%S') if first_entry_dt else ""
             last_exit_time = last_exit_dt.time().strftime('%H:%M:%S') if last_exit_dt else ""
@@ -2206,11 +2199,11 @@ class Database:
 
         except Exception as e:
             logger.exception("Failed in footfall_hourly_count")
-            data_zero = {str(h): {"Female": 0, "Male": 0, "Total": 0} for h in range(24)}
+            data_zero = {str(h): {"Total": 0} for h in range(24)}
             return data_zero, "", ""
         finally:
             session.close()
-
+            
     def footfall_monthly_analysis(self, store_id, date, zone_id=0, person_types=None):
         import calendar
         session = self.Session()
@@ -2233,33 +2226,39 @@ class Database:
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= first_day,
                 func.date(Events.event_date) <= last_day,
-                Events.event_metadata['processing_flag'].as_integer() == 2
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.event_metadata['direction'].as_integer() == 0,
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            events = q.all()
+            # events = q.all()
+            events_all = q.all()
 
             # --- person_type filter ---
             if person_types is not None:
-                ref_nos = {e.reference_no for e in events if e.reference_no is not None}
+                ref_nos = {e.reference_no for e in events_all if e.reference_no is not None}
                 if ref_nos:
                     behaviour6_rows = session.query(Events.reference_no).filter(
                         Events.store_id == store_id,
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
                         Events.reference_no.in_(list(ref_nos)),
-                        Events.event_metadata['person_type'].astext.in_(person_types)
+                        Events.event_metadata['person_type'].astext.notin_(person_types),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
                     valid_ref_nos = {row.reference_no for row in behaviour6_rows}
                 else:
                     valid_ref_nos = set()
 
-                events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_monthly_analysis after person_type filter - {len(events)}")
+                # events = [e for e in events if e.reference_no in valid_ref_nos]
+                logger.info(f"footfall_monthly_analysis after person_type filter - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
-            for ev in events:
+            for ev in events_all:
+                if ev.reference_no in valid_ref_nos:
+                    continue
+
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -2274,8 +2273,6 @@ class Database:
                 if isinstance(meta, dict):
                     if 'direction' in meta:
                         direction_val = meta.get('direction')
-                    elif 'dir' in meta:
-                        direction_val = meta.get('dir')
 
                 try:
                     if direction_val is None:
@@ -2284,8 +2281,8 @@ class Database:
                 except Exception:
                     continue
 
-                if d != 0:
-                    continue
+                # if d != 0:
+                #     continue
 
                 try:
                     ev_date = None
@@ -2334,33 +2331,40 @@ class Database:
                 Events.is_deleted == False,
                 func.date(Events.event_date) >= start_date,
                 func.date(Events.event_date) <= end_date,
-                Events.event_metadata['processing_flag'].as_integer() == 2
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.event_metadata['direction'].as_integer() == 0
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            events = q.all()
+            # events = q.all()
+            events_all = q.all()
 
             # --- person_type filter ---
             if person_types is not None:
-                ref_nos = {e.reference_no for e in events if e.reference_no is not None}
+                ref_nos = {e.reference_no for e in events_all if e.reference_no is not None}
                 if ref_nos:
                     behaviour6_rows = session.query(Events.reference_no).filter(
                         Events.store_id == store_id,
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
                         Events.reference_no.in_(list(ref_nos)),
-                        Events.event_metadata['person_type'].astext.in_(person_types)
+                        Events.event_metadata['person_type'].astext.notin_(person_types),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
                     valid_ref_nos = {row.reference_no for row in behaviour6_rows}
                 else:
                     valid_ref_nos = set()
 
-                events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_weekly_analysis after person_type filter - {len(events)}")
+                # events = [e for e in events if e.reference_no in valid_ref_nos]
+                logger.info(f"footfall_weekly_analysis after person_type filter - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
-            for ev in events:
+            for ev in events_all:
+                
+                if ev.reference_no in valid_ref_nos:
+                    continue
+
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -2385,8 +2389,8 @@ class Database:
                 except Exception:
                     continue
 
-                if d != 0:
-                    continue
+                # if d != 0:
+                #     continue
 
                 try:
                     if isinstance(ev.event_date, datetime.datetime):
@@ -2731,15 +2735,33 @@ class Database:
 
                 # Check employee status from behaviour_id = 3 (employee_id present)
                 emp_b3_meta = emp_b3_map.get(ev.reference_no, {})
-                is_employee_b3 = bool(emp_b3_meta.get("employee_id")) if isinstance(emp_b3_meta, dict) else False
+                if emp_b3_meta:
+                    is_employee_b3 = emp_b3_meta.get("employee_id", None) if isinstance(emp_b3_meta, dict) else None
+                    if is_employee_b3:
+                        is_employee_b3 = True
+                    else:
+                        is_employee_b3 = False
+
+                else:
+                    is_employee_b3 = None
 
                 # Check employee status from behaviour_id = 6 (person_type != "other")
                 emp_b6_meta = emp_b6_map.get(ev.reference_no, {})
-                person_type = emp_b6_meta.get("person_type", "other") if isinstance(emp_b6_meta, dict) else "other"
-                is_employee_b6 = person_type != "other"
+                person_type = emp_b6_meta.get("person_type") if isinstance(emp_b6_meta, dict) else None
+                is_employee_b6 = person_type != "other" if person_type else None
+                # is_employee_b6 = person_type != "other"
 
                 # Employee if either behaviour_id 3 or 6 indicates so
-                is_employee = is_employee_b3 or is_employee_b6
+                if is_employee_b3 == None:
+                    if is_employee_b6 == None:
+                        is_employee = None
+                    else:
+                        is_employee = is_employee_b6
+                else:
+                    if is_employee_b6 == None:
+                        is_employee = is_employee_b3
+                    else:
+                        is_employee = is_employee_b3 or is_employee_b6
 
                 zone_name = zone_map.get(ev.zone_id, "")
 
