@@ -4102,10 +4102,10 @@ class Database:
 
             result = session.query(FeedbackAnswers).filter(FeedbackAnswers.is_open_feedback==True, \
                                         FeedbackAnswers.is_processed==False, \
-                                        FeedbackAnswers.audio_path!=None, \
+                                        FeedbackAnswers.audio_filename!=None, \
                                         ).first()
 
-            return result.__dict__ if result else None
+            return result
 
         except Exception as e:
             logger.exception(f"get_unprocessed_open_feedbacks error - {e}")
@@ -4163,6 +4163,7 @@ class Database:
             if feedback:
                 if feedback_data:
                     feedback.customer_feedback = feedback_data
+                    feedback.is_processed = True
                 if feedback_summary:
                     feedback.customer_feedback_summary = feedback_summary
                 if feedback_sentiment:

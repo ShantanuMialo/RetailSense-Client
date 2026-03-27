@@ -18,8 +18,7 @@ from pyannote.audio.pipelines import SpeakerDiarization
 import logging
 import shutil
 # Setup logging to file
-from logger_config import setup_logger
-logger = setup_logger('data/logs/app.log', __name__)
+logger = logging.getLogger(__name__)
 
 os.makedirs('temp', exist_ok=True)
 class SpeechToText:
@@ -254,30 +253,35 @@ class SpeechToText:
 
         return input_audio, duration_in_seconds, flag
 
-    def transcribe(self, save_segment_directory):
+    def transcribe(self, audio_path, save_segment_directory="./data/tmp/audio_processing_stage"):
         full_text = ''
         results = {}
 
-        for index in range(len(os.listdir(save_segment_directory))):
-            try:
-                audio_file = str(index)+'.mp3'
-                audio = whisperx.load_audio(os.path.join(save_segment_directory, audio_file))
+        try:
+            # audio_file = str(index)+'.mp3'
+            audio = whisperx.load_audio(audio_path)
 
-                result = self.model.transcribe(audio, batch_size=self.batch_size)
+            result = self.model.transcribe(audio, batch_size=self.batch_size)
 
-                temp_text = ''
-                for segment in result['segments']:
-                    temp_text += segment['text'] + ' '
-                    results[index] = segment
+            # logger.info(f"result - {type(result), type(result['segments'])}")# dict, list
 
-                full_text += temp_text + ' '
+            temp_text = ''
+            for index, segment in enumerate(result['segments']):
+                temp_text += segment['text'] + ' '
+                results[index] = segment
 
-            except Exception as e:
-                logger.exception(f'error in transcribe - {audio_file, e}')
-                temp_text = '###'
-                full_text += temp_text + ' '
-                results[index] = None
-        
+            full_text += temp_text + ' '
+
+        except Exception as e:
+            logger.exception(f'error in transcribe - {audio_path, e}')
+            temp_text = '###'
+            full_text += temp_text + ' '
+            results[index] = None
+    
+        finally:
+            # shutil.rmtree("save_segment_directory")
+            ...
+
         return full_text, results
 
     def alignment(self, input_audio, transcribe_results):

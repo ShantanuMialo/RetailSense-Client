@@ -3,6 +3,7 @@ os.makedirs('data', exist_ok=True)
 os.makedirs('data/logs/', exist_ok=True)
 os.makedirs('data/img/', exist_ok=True)
 os.makedirs('data/feedbacks_audio/', exist_ok=True)
+os.makedirs('./data/tmp/audio_processing_stage', exist_ok=True)
 
 import json
 from database_config import Database
@@ -2826,7 +2827,7 @@ def add_open_feedbacks_with_audio(credentials):
             return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
 
     except Exception as e1:
-        logger.info(f"add_open_feedbacks_with_audio - {e1}")
+        logger.info(f"add_open_feedbacks_with_audio error - {e1}")
         return jsonify({'type':0, 'msg': 'Feedbacks is not Saved'})
 
 @app.route('/get_open_feedbacks', methods=['GET'])
