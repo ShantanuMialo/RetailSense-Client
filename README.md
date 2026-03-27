@@ -124,3 +124,25 @@ insert into feedback_questions(rating_id,question) values(5, 'Clean and organize
 insert into feedback_questions(rating_id,question) values(5, 'Fast and smooth checkout');
 
 ```
+
+WhisperX Installation
+
+```
+sudo apt update && sudo apt install ffmpeg
+
+pip install setuptools-rust
+
+pip install pyannote.audio
+
+pip3 install pydub
+
+pip3 install librosa
+
+pip3 install moviepy
+
+pip install filetype
+
+pip install ollama
+
+pip install -U openai-whisper
+```
