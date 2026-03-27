@@ -1,4 +1,9 @@
 import os
+os.makedirs('data', exist_ok=True)
+os.makedirs('data/logs/', exist_ok=True)
+os.makedirs('data/img/', exist_ok=True)
+os.makedirs('data/feedbacks_audio/', exist_ok=True)
+
 import json
 from database_config import Database
 from flask import Flask, jsonify, send_from_directory, request
@@ -2777,6 +2782,51 @@ def add_open_feedbacks(credentials):
     except Exception as e1:
         logger.info(f"add_open_feedbacks - e1")
         logger.info(f"add_open_feedbacks - {e1}")
+        return jsonify({'type':0, 'msg': 'Feedbacks is not Saved'})
+
+@app.route('/add_open_feedbacks_with_audio', methods=['POST'])
+@token_required
+def add_open_feedbacks_with_audio(credentials):
+    try:
+        logger.info(f"add_open_feedbacks_with_audio - start")
+        # Change to handle form data for file upload
+        store_id = int(request.form.get('store_id'))
+        feedback_data = request.form.get('feedback')
+        audio_file = request.files.get('audio')
+        logger.info(f"LLM feedback_data: {feedback_data} - {type(store_id), store_id}")
+
+        # if not feedback_data or feedback_data.strip() == '':
+        #     return jsonify({'type':0, 'msg':'Feedback text is empty'})
+
+        # Handle audio file
+        audio_path = None
+        if audio_file:
+            os.makedirs('./data/feedbacks_audio', exist_ok=True)
+            filename = f"{store_id}_{int(time.time())}_{audio_file.filename}"
+            audio_path = os.path.join('./data/feedbacks_audio', filename)
+            audio_file.save(audio_path)
+            logger.info(f"Audio file saved: {audio_path}")
+
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+        # print('?', user_organization_id, '-', user_store_permission)
+        logger.info(f"add_open_feedbacks_with_audio - t0")
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+        feedback_id = db.add_open_feedbacks_with_audio(store_id, feedback_data, filename)
+        if feedback_id:
+            return jsonify({'type':1, 'feedback_id': feedback_id})
+        else:
+            return jsonify({'type':0, 'msg': 'Feedbacks is not saved'})
+
+    except Exception as e1:
+        logger.info(f"add_open_feedbacks_with_audio - {e1}")
         return jsonify({'type':0, 'msg': 'Feedbacks is not Saved'})
 
 @app.route('/get_open_feedbacks', methods=['GET'])

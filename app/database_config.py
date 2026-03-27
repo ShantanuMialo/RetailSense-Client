@@ -27,10 +27,6 @@ storage = Storage()
 
 image_util = storage.storage_class()
 
-os.makedirs('data', exist_ok=True)
-os.makedirs('data/logs/', exist_ok=True)
-os.makedirs('data/img/', exist_ok=True)
-
 from logging.handlers import RotatingFileHandler
 logging.basicConfig(
     handlers=[RotatingFileHandler('data/logs/dbfunc.log', maxBytes=50 * 1024 * 1024, backupCount=4)],
@@ -4099,3 +4095,87 @@ class Database:
         finally:
             session.close()
             return output
+
+    def get_unprocessed_open_feedbacks(self):
+        try:
+            session = self.Session()
+
+            result = session.query(FeedbackAnswers).filter(FeedbackAnswers.is_open_feedback==True, \
+                                        FeedbackAnswers.is_processed==False, \
+                                        FeedbackAnswers.audio_path!=None, \
+                                        ).first()
+
+            return result.__dict__ if result else None
+
+        except Exception as e:
+            logger.exception(f"get_unprocessed_open_feedbacks error - {e}")
+            return None
+
+        finally:
+            session.close()
+
+    def mark_feedback_as_processed(self, feedback_id):
+        session = self.Session()
+        try:
+            feedback = session.query(FeedbackAnswers).get(feedback_id)
+            if not feedback:
+                return False
+
+            feedback.is_processed = True
+            session.commit()
+            return True
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f"mark_feedback_as_processed error - {e}")
+            return False
+
+        finally:
+            session.close()
+
+    def add_open_feedbacks_with_audio(self, store_id, feedback_data, audio_filename=None):
+        try:
+            feedback_id = None
+            session = self.Session()
+
+            feedback = FeedbackAnswers(store_id=store_id, 
+                    is_open_feedback=True, customer_feedback=feedback_data, 
+                    audio_filename=audio_filename
+                    )
+
+            session.add(feedback)
+            session.commit()
+            feedback_id = feedback.id
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'error in add_open_feedbacks_with_audio - {e}')
+
+        finally:
+            session.close()
+            return feedback_id
+
+    def update_open_feedbacks_with_audio_transcription(self, feedback_id, feedback_data=None, feedback_summary=None, feedback_sentiment=None, pre_defined_feedback_ids=None):
+        try:
+            flag = False
+            session = self.Session()
+            feedback = session.query(FeedbackAnswers).get(feedback_id)
+            if feedback:
+                if feedback_data:
+                    feedback.customer_feedback = feedback_data
+                if feedback_summary:
+                    feedback.customer_feedback_summary = feedback_summary
+                if feedback_sentiment:
+                    feedback.customer_feedback_sentiment = feedback_sentiment
+                if pre_defined_feedback_ids:
+                    feedback.question_ids = pre_defined_feedback_ids
+                session.commit()
+                flag = True
+
+        except Exception as e:
+            session.rollback()
+            logger.exception(f'error in update_open_feedbacks_with_audio_transcription - {e}')
+
+        finally:
+            session.close()
+            return flag

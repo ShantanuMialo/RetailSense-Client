@@ -266,6 +266,9 @@ class FeedbackAnswers(Base):
     customer_feedback_summary = Column(String, default=None) # summary of the feedback from llm
     customer_feedback_sentiment = Column(Integer, default=None) # star rating out of 5 stars from llm
 
+    audio_filename = Column(String, default=None) # filename of the audio feedback from customer
+    is_processed = Column(Boolean, default=False) # whether the feedback has been processed by whisperX & llm or not
+
 class CameraLogs(Base):
     __tablename__ = 'camera_logs'
     __table_args__ = {'extend_existing': True}
