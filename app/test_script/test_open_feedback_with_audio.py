@@ -17,6 +17,6 @@ def test_add_open_feedbacks_with_audio(store_id, feedback, token, audio_file_pat
 test_add_open_feedbacks_with_audio(
     store_id=1,
     feedback="The store was clean.",
-    token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJleHAiOjE3NzQ2MTI5MDh9.XQaW2yAHwXTwxs8IE8PQf2LaeM7xjIYjKB_A-YIAUoI",
+    token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJleHAiOjE3NzQ2MjM0Nzl9.sBkLxWPpaAeY1C3EyNUDriwp11eOFOw_jgc4njCbBns",
     audio_file_path="store_review.mp3"  # remove this line if no audio
 )

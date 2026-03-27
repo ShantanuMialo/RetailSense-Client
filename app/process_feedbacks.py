@@ -48,94 +48,79 @@ class OpenFeedbackProcessor:
             def parse_response(text: str) -> Optional[dict]:
                 """Safely extract and parse the dictionary, handling double-brace issues."""
                 try:
-                    # 1. Find the first and last brace
                     start_idx = text.find('{')
                     end_idx = text.rfind('}')
-                    
+
                     if start_idx == -1 or end_idx == -1:
                         return None
 
-                    # 2. Slice the string to get the content
                     content = text[start_idx : end_idx + 1].strip()
 
-                    # 3. FIX: If the LLM returned {{...}}, strip the outer layer
                     while content.startswith('{{') and content.endswith('}}'):
                         content = content[1:-1].strip()
 
-                    # 4. Final safety check: if it's still wrapped in an extra brace like {{'a':1}}
-                    # literal_eval might still see it as a set. Let's ensure it's just one '{'
                     return ast.literal_eval(content)
 
                 except Exception as e:
                     logger.warning(f"error in parse_response - {e}")
                 return None
-            
-            # ---------------------------------------------------
-            # ACCURACY CHECKER
-            # ---------------------------------------------------
-
-            def check_accuracy(result: Optional[dict], expected_sentiment: int, expected_ids: List[str]) -> dict:
-                """Returns per-field accuracy flags."""
-                if result is None:
-                    return {"sentiment": False, "ids": False, "parsed": False}
-
-                sentiment_correct = True
-
-                raw_ids = result.get("pre_defined_feedback_ids")
-                if raw_ids is None:
-                    predicted_ids = []
-                else:
-                    predicted_ids = [i.strip() for i in str(raw_ids).split(",")]
-
-                ids_correct = all(eid in predicted_ids for eid in expected_ids)
-
-                return {"sentiment": sentiment_correct, "ids": ids_correct, "parsed": True}
 
             # ---------------------------------------------------
             # BENCHMARK SINGLE INPUT
             # ---------------------------------------------------
 
             def benchmark(model: str, customer_review: str):
-                SYSTEM_PROMPT = """You are a customer feedback analyst. Given a customer review, you must:
-                    1. Write a one-sentence summary
-                    2. Match the review to pre-defined feedback categories
 
-                    PRE-DEFINED FEEDBACK CATEGORIES:
-                    {self.pre_defined_feedback}
+                SYSTEM_PROMPT = """You are a precise customer feedback analyst. Your job is to extract meaning accurately — not infer, not embellish.
 
-                    MATCHING RULES:
-                    - Only match if the review EXPLICITLY mentions the same topic (staff, price, layout, checkout, variety, environment)
-                    - Match based on INTENT, not single keywords
-                    - Return multiple IDs if multiple topics are clearly mentioned
-                    - Return None if the review is too vague to confidently match any category
-                    - Never guess — precision over recall
+    Given a customer review, you must:
+    1. Write a one-sentence summary that faithfully reflects ONLY what the customer said — use their tone and intent. Do NOT add assumptions or rephrase meaning. Be concise but specific.
+    2. Match the review to pre-defined feedback categories based on EXPLICIT mentions.
 
-                    OUTPUT: Return ONLY a valid Python dictionary. No extra text, no markdown, no notes.
+    PRE-DEFINED FEEDBACK CATEGORIES:
+    {pre_defined_feedback}
 
-                    EXAMPLES:
+    MATCHING RULES:
+    - Only match if the review EXPLICITLY mentions the same topic (staff, price, layout, checkout, variety, environment)
+    - Match based on INTENT, not single keywords
+    - Return multiple IDs if multiple topics are clearly mentioned
+    - Return None if the review is too vague to confidently match any category
+    - Never guess — precision over recall
 
-                    Review: "The cashier was rude and I waited 20 minutes at checkout"
-                    Output: {{'summary': 'Rude staff and very slow checkout process.', 'pre_defined_feedback_ids': '1,5'}}
+    SUMMARY RULES:
+    - Reflect the customer's actual sentiment — positive, negative, mixed, or neutral
+    - Do NOT use generic filler phrases like "customer feels" or "customer believes" unless necessary
+    - Do NOT invent details not present in the review
+    - Keep it to one sentence, under 20 words if possible
+    - Preserve the emotional tone of the review (frustrated, happy, disappointed, etc.)
 
-                    Review: "Decent place, nothing special"
-                    Output: {{'summary': 'Average experience with nothing notable.', 'pre_defined_feedback_ids': '10'}}
+    OUTPUT: Return ONLY a valid Python dictionary. No extra text, no markdown, no notes.
 
-                    Review: "The products are way too expensive for what you get"
-                    Output: {{'summary': 'Customer feels prices are not justified by product quality.', 'pre_defined_feedback_ids': '4'}}
+    EXAMPLES:
+    Review: "The cashier was rude and I waited 20 minutes at checkout"
+    Output: {{'summary': 'Rude staff and very slow checkout process.', 'pre_defined_feedback_ids': '1,5'}}
 
-                    Review: "It was okay I guess"
-                    Output: {{'summary': 'Vague neutral experience.', 'pre_defined_feedback_ids': None}}
+    Review: "Decent place, nothing special"
+    Output: {{'summary': 'Average experience with nothing notable.', 'pre_defined_feedback_ids': '10'}}
 
-                    Now analyze the following review and return ONLY the dictionary:
-                """
+    Review: "The products are way too expensive for what you get"
+    Output: {{'summary': 'Customer feels prices are not justified by product quality.', 'pre_defined_feedback_ids': '4'}}
 
-                USER_PROMPT = "Review: {customer_review}\nOutput:"
+    Review: "It was okay I guess"
+    Output: {{'summary': 'Vague neutral experience.', 'pre_defined_feedback_ids': None}}
+
+    Now analyze the following review and return ONLY the dictionary:""".format(
+                    pre_defined_feedback=self.pre_defined_feedbacks
+                )
+
+                USER_PROMPT = "Review: {customer_review}\nOutput:".format(
+                    customer_review=customer_review
+                )
 
                 messages = [
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": USER_PROMPT},
                 ]
-
 
                 start_time = time.time()
                 first_token_time = None
@@ -147,8 +132,8 @@ class OpenFeedbackProcessor:
                     messages=messages,
                     stream=True,
                     options={
-                        "temperature": 0.0,   # deterministic — critical for classification
-                        "num_predict": 200,   # output is always a small dict
+                        "temperature": 0.0,
+                        "num_predict": 200,
                     },
                 )
 
@@ -173,13 +158,15 @@ class OpenFeedbackProcessor:
                 logger.info(f"parsed result - {type(result), result}")
                 return result, output, ttft, generation_time, token_count, speed
 
-            result, output, ttft, generation_time, token_count, speed = benchmark(model="qwen2.5:3b", customer_review=feedback_data)
-            
+            result, output, ttft, generation_time, token_count, speed = benchmark(
+                model="qwen2.5:3b", customer_review=feedback_data
+            )
+
         except Exception as e:
             logger.warning(f"llm_communication error - {e}")
-        
+
         return result, output, ttft, generation_time, token_count, speed
-        
+
     def process_feedbacks(self):
 
         feedback_data = self.db.get_unprocessed_open_feedbacks()
@@ -210,7 +197,7 @@ class OpenFeedbackProcessor:
                     pre_defined_feedback_ids = result["pre_defined_feedback_ids"]
                     rating_ids = []
                     for pre_defined_feedback_id in pre_defined_feedback_ids:
-                        rating_ids.append(self.rating_feedbacks_map[int(pre_defined_feedback_ids)])
+                        rating_ids.append(self.rating_feedbacks_map[int(pre_defined_feedback_id)])
                         
                     rating_id = Counter(rating_ids)
                     most_common_data = rating_id.most_common(1)
