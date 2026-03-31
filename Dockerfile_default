@@ -19,17 +19,17 @@ RUN apt-get update && \
 WORKDIR /app
 
 # Install Python dependencies
-COPY requirements.txt .
+COPY requirements_default.txt .
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install -r requirements_default.txt
 
 # Copy application files
 COPY ./app/ /app/
-COPY ./entrypoint.sh /app/entrypoint.sh
+COPY ./entrypoint_default.sh /app/entrypoint_default.sh
 COPY ./app/dashboard/ /app/dashboard/
 
 # Expose port
 EXPOSE 9990
 
 # Set entrypoint
-CMD ["sh", "entrypoint.sh"]
+CMD ["sh", "entrypoint_default.sh"]

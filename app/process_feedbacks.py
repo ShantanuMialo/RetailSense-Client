@@ -23,7 +23,7 @@ class OpenFeedbackProcessor:
     def __init__(self):
         self.db = Database()  # Initialize the database connection
         # self.stt = SpeechToText("sw", "models/turbo/whisper-large-v3-ct2/", "models/diarization_config.yaml", "models/aligner-swahili")
-        self.stt = SpeechToText("en", "frozen_models/whisper-tiny-ct2", None, None) #whisper-large-v3-turbo-ct2
+        self.stt = SpeechToText("en", "frozen_models/whisper-tiny-ct2_float32", None, None, compute_type="float32") #whisper-large-v3-turbo-ct2
         self.pre_defined_feedbacks = self.db.get_feedback_questions()
         logger.info(f"self.pre_defined_feedbacks - {self.pre_defined_feedbacks}")
         self.rating_feedbacks_map = {}
@@ -196,8 +196,9 @@ class OpenFeedbackProcessor:
                 if result and "pre_defined_feedback_ids" in result:
                     pre_defined_feedback_ids = result["pre_defined_feedback_ids"]
                     rating_ids = []
-                    for pre_defined_feedback_id in pre_defined_feedback_ids:
-                        rating_ids.append(self.rating_feedbacks_map[int(pre_defined_feedback_id)])
+                    if pre_defined_feedback_ids:
+                        for pre_defined_feedback_id in pre_defined_feedback_ids:
+                            rating_ids.append(self.rating_feedbacks_map[int(pre_defined_feedback_id)])
                         
                     rating_id = Counter(rating_ids)
                     most_common_data = rating_id.most_common(1)

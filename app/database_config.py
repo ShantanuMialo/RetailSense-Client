@@ -2096,7 +2096,7 @@ class Database:
             logger.info(f"footfall_hourly_count - footfall_refs after filtering: {len(footfall_refs)}")
             # --- end person_type filter ---
 
-            hourly = {str(h): {"Total": 0} for h in range(24)}
+            hourly = {str(h): {"Total": 0, "Male": 0, "Female": 0} for h in range(24)}
 
             for ev in events_all:
                 if not ev.reference_no or ev.reference_no not in footfall_refs:
@@ -2141,6 +2141,18 @@ class Database:
                     continue
 
                 hourly[str(int(hour))]["Total"] += 1
+                
+                age_n_gender_data = session.query(Events)\
+                    .filter(Events.behaviour_id==5)\
+                    .filter(Events.reference_no==ev.reference_no)\
+                    .first()
+
+                if age_n_gender_data:
+                    if int(age_n_gender_data.event_metadata["processing_flag"]) == 2:
+                        if int(age_n_gender_data.event_metadata["gender"]) == 0:
+                            hourly[str(int(hour))]["Male"] += 1
+                        elif int(age_n_gender_data.event_metadata["gender"]) == 1:
+                            hourly[str(int(hour))]["Female"] += 1
 
             first_entry_dt = None
             last_exit_dt = None
@@ -2444,8 +2456,9 @@ class Database:
             if zone_id and zone_id != 0:
                 q_refs = q_refs.filter(Events.zone_id == zone_id)
 
-            refs_rows = q_refs.distinct().all()
+            refs_rows = q_refs.all()
             footfall_refs = {r.reference_no for r in refs_rows if r.reference_no}
+            logger.info(f"#t0 footfall_refs = {len(footfall_refs), footfall_refs}")
 
             buckets = ["Child", "Teen", "Young Adult", "Adult", "Middle Aged", "Senior"]
             age_map = {b: {"Female": 0, "Male": 0, "Total": 0} for b in buckets}
@@ -2461,20 +2474,24 @@ class Database:
                     Events.behaviour_id == 6,
                     Events.is_deleted == False,
                     Events.reference_no.in_(list(footfall_refs)),
-                    Events.event_metadata['person_type'].astext.in_(person_types)
+                    Events.event_metadata['person_type'].astext.notin_(person_types),
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
                 ).all()
-                footfall_refs = {row.reference_no for row in behaviour6_rows}
-                logger.info(f"age_gender_distribution after person_type filter - {len(footfall_refs)}")
+                footfall_emp_refs = {row.reference_no for row in behaviour6_rows}
+                logger.info(f"age_gender_distribution - person_type 'employee count' - {len(footfall_emp_refs), footfall_emp_refs}")
 
-                if not footfall_refs:
-                    return {'Data': {'age': age_map, 'gender': gender_totals}, 'type': 1}
+                # if not footfall_refs:
+                #     return {'Data': {'age': age_map, 'gender': gender_totals}, 'type': 1}
             # --- end person_type filter ---
 
+            refs_to_consider = result = [x for x in footfall_refs if x not in footfall_emp_refs]
+            logger.info(f"#t2 refs_to_consider={len(refs_to_consider), refs_to_consider}")
+            
             q_age = session.query(Events).filter(
                 Events.store_id == store_id,
                 Events.behaviour_id == 5,
                 Events.is_deleted == False,
-                Events.reference_no.in_(list(footfall_refs)),
+                Events.reference_no.in_(list(refs_to_consider)),
                 func.date(Events.event_date) >= from_date,
                 func.date(Events.event_date) <= to_date,
                 Events.event_metadata['processing_flag'].as_integer() == 2
@@ -2482,7 +2499,8 @@ class Database:
             if zone_id and zone_id != 0:
                 q_age = q_age.filter(Events.zone_id == zone_id)
 
-            age_events = q_age.all()
+            age_events = q_age.distinct(Events.reference_no).all()
+            logger.info(f"age_events - {len(age_events)}")
 
             def _bucket_from_age(age_val):
                 try:
@@ -2491,9 +2509,9 @@ class Database:
                     return None
                 if a <= 12:
                     return "Child"
-                if 13 <= a <= 17:
+                if 13 <= a <= 19:
                     return "Teen"
-                if 18 <= a <= 24:
+                if 20 <= a <= 24:
                     return "Young Adult"
                 if 25 <= a <= 44:
                     return "Adult"
@@ -3407,7 +3425,10 @@ class Database:
                     .filter(FeedbackAnswers.timestamp>=from_date)\
                     .filter(FeedbackAnswers.timestamp<=to_date)
 
-            if not with_open_feedbacks:
+            if with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==True)\
+                    .filter(FeedbackAnswers.is_processed==True)
+            else:
                 results = results.filter(FeedbackAnswers.is_open_feedback==False)
 
             results = results.all()
@@ -3415,11 +3436,14 @@ class Database:
             total_rating = 0
             for result in results:
                 data['total_rating_count'] += 1
-
+                rating_id = 0
+                
                 if not result.is_open_feedback:
-                    rating_id = result.rating_id
+                    if result.rating_id:
+                        rating_id = result.rating_id
                 else:
-                    rating_id = result.customer_feedback_sentiment
+                    if result.customer_feedback_sentiment:
+                        rating_id = result.customer_feedback_sentiment
 
                 total_rating += rating_id
 
@@ -3467,7 +3491,10 @@ class Database:
                     .filter(FeedbackAnswers.timestamp>=from_date)\
                     .filter(FeedbackAnswers.timestamp<=to_date)
 
-            if not with_open_feedbacks:
+            if with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==True)\
+                    .filter(FeedbackAnswers.is_processed==True)
+            else:
                 results = results.filter(FeedbackAnswers.is_open_feedback==False)
 
             results = results.all()
@@ -3491,21 +3518,22 @@ class Database:
                             data['feedback_counts'][question_id] += 1
 
                 else:
-                    data['all_ratings'][str(result.customer_feedback_sentiment)] += 1
+                    if result.customer_feedback_sentiment:
+                        data['all_ratings'][str(result.customer_feedback_sentiment)] += 1
 
-                    if result.question_ids:
+                        if result.question_ids:
 
-                        question_ids = result.question_ids.replace(' ','')
-                        question_ids = question_ids.split(',')
+                            question_ids = result.question_ids.replace(' ','')
+                            question_ids = question_ids.split(',')
 
-                        for question_id in question_ids:
-                            if question_id not in data['feedback_counts']:
-                                data['feedback_counts'][question_id] = 0
+                            for question_id in question_ids:
+                                if question_id not in data['feedback_counts']:
+                                    data['feedback_counts'][question_id] = 0
 
-                            data['feedback_counts'][question_id] += 1
+                                data['feedback_counts'][question_id] += 1
 
-                    else:
-                        data['feedback_counts']['other'] += 1
+                        else:
+                            data['feedback_counts']['other'] += 1
 
 
             data['type'] = 1
@@ -3527,7 +3555,10 @@ class Database:
                     .filter(FeedbackAnswers.timestamp>=from_date)\
                     .filter(FeedbackAnswers.timestamp<=to_date)
 
-            if not with_open_feedbacks:
+            if with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==True)\
+                    .filter(FeedbackAnswers.is_processed==True)
+            else:
                 results = results.filter(FeedbackAnswers.is_open_feedback==False)
 
             results = results.all()
@@ -3541,7 +3572,8 @@ class Database:
 
                 data['data'][date_str]['total_rating'] += 1
                 if result.is_open_feedback:
-                    data['data'][date_str]['total_count_ratings'] += result.customer_feedback_sentiment
+                    if result.customer_feedback_sentiment:
+                        data['data'][date_str]['total_count_ratings'] += result.customer_feedback_sentiment
                 else:
                     data['data'][date_str]['total_count_ratings'] += result.rating_id
 
@@ -3573,7 +3605,10 @@ class Database:
                     .filter(func.date(FeedbackAnswers.timestamp)>=from_date)\
                     .filter(func.date(FeedbackAnswers.timestamp)<=to_date)
 
-            if not with_open_feedbacks:
+            if with_open_feedbacks:
+                results = results.filter(FeedbackAnswers.is_open_feedback==True)\
+                    .filter(FeedbackAnswers.is_processed==True)
+            else:
                 results = results.filter(FeedbackAnswers.is_open_feedback==False)
 
             results = results.all()
@@ -3587,8 +3622,9 @@ class Database:
                         
                         for question_id in result.question_ids.split(','):
                             feedbacks.append(data['question_data'][int(question_id)])
-
-                        data['data'][str(result.customer_feedback_sentiment)][result.id] = {'timestamp':result.timestamp.isoformat(), 'feedbacks':feedbacks}
+                            
+                        if result.customer_feedback_sentiment:
+                            data['data'][str(result.customer_feedback_sentiment)][result.id] = {'timestamp':result.timestamp.isoformat(), 'feedbacks':feedbacks}
 
                     else:
                         feedbacks.append(result.customer_feedback_summary)
@@ -3889,7 +3925,8 @@ class Database:
                 questions[result.id] = {'feedback': result.question, 'rating_id': result.rating_id}
 
             answers = session.query(FeedbackAnswers).filter(FeedbackAnswers.store_id==store_id)\
-                        .filter(FeedbackAnswers.is_open_feedback==True)
+                        .filter(FeedbackAnswers.is_open_feedback==True)\
+                        .filter(FeedbackAnswers.is_processed==True)
 
             if rating:
                 answers = answers.filter(FeedbackAnswers.customer_feedback_sentiment==rating)

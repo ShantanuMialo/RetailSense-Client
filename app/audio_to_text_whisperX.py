@@ -1,4 +1,4 @@
-from pyannote.audio import Pipeline
+# from pyannote.audio import Pipeline
 from pydub import AudioSegment
 import matplotlib.pyplot as plt
 import shutil, os
@@ -26,7 +26,8 @@ class SpeechToText:
     def __init__(self, language, whisperx_model, diarization_model, alignment_model, llm_api_url=None,
                  batch_size=1, compute_type="float16"):
 
-        self.device = self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        logger.info(f"STT - WhisperX model loading in {self.device}")
         self.batch_size = batch_size
         self.compute_type = compute_type
         self.language = language
