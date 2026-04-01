@@ -3032,9 +3032,9 @@ def get_camera_current_status(credentials):
 
 
 
-@app.route('/download_report', methods=['GET'])
+@app.route('/get_report', methods=['GET'])
 @token_required
-def download_report(credentials):
+def get_report(credentials):
     try:
         store_id = int(request.args.get('store_id'))
         from_date_arg = request.args.get('from_date')
