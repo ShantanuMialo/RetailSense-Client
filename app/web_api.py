@@ -3036,7 +3036,7 @@ def get_camera_current_status(credentials):
 @token_required
 def get_report(credentials):
     try:
-        store_id = int(request.args.get('store_id'))
+        store_id = int(request.args.get('store_ids'))
         from_date_arg = request.args.get('from_date')
         to_date_arg = request.args.get('to_date')
         zone_category_id = request.args.get('zone_category_id')
@@ -3058,13 +3058,16 @@ def get_report(credentials):
                 AND event_date BETWEEN :from_date AND :to_date
                 ORDER BY event_date DESC, event_time DESC
             """)
+            session = db.Session()
 
-            data = db.session.execute(query, {
+            data = session.execute(query, {
                 "store_id": store_id,
                 "from_date": from_date,
                 "to_date": to_date
-            }).fetchall()
+                }).fetchall()
 
+            session.close()
+            
             for row in data:
                 metadata = json.loads(row.event_metadata or "{}")
                 direction = metadata.get("direction")
@@ -3091,13 +3094,16 @@ def get_report(credentials):
                 AND event_date BETWEEN :from_date AND :to_date
                 ORDER BY event_date DESC, event_time DESC
             """)
+            session = db.Session()
 
-            data = db.session.execute(query, {
+            data = session.execute(query, {
                 "store_id": store_id,
                 "from_date": from_date,
                 "to_date": to_date
             }).fetchall()
 
+            session.close()
+           
             for row in data:
                 metadata = json.loads(row.event_metadata or "{}")
                 gender = metadata.get("gender")
@@ -3124,12 +3130,14 @@ def get_report(credentials):
                 AND event_date BETWEEN :from_date AND :to_date
                 ORDER BY event_date DESC, event_time DESC
             """)
-
-            data = db.session.execute(query, {
+            session=db.Session()
+            data = session.execute(query, {
                 "store_id": store_id,
                 "from_date": from_date,
                 "to_date": to_date
             }).fetchall()
+
+            session.close()
 
             for row in data:
                 metadata = json.loads(row.event_metadata or "{}")
