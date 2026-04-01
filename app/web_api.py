@@ -477,11 +477,6 @@ def remove_widget(credentials):
         up_result['status'] = 0
         return jsonify(up_result)
 
-@app.route('/download_report', methods=['GET'])
-def download_report():
-    file_path = str(request.args.get('file_path'))
-    return send_from_directory(os.path.join('data', 'reports'), file_path)
-
 @app.route('/img/<path:path>')
 def send_img(path):
     return send_from_directory('./', path)
