@@ -4217,3 +4217,86 @@ class Database:
         finally:
             session.close()
             return flag
+    def get_report_data(self,store_id,from_date,to_date,zone_category_ids):
+        session = self.Session()
+        result = {}
+
+        try:
+            if 1 in zone_category_ids:
+                result["Footfall"] = self.get_footfall(session, store_id, from_date, to_date)
+
+            if 5 in zone_category_ids:
+                data = session.query(Events).filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 5,
+                    Events.event_date.between(from_date, to_date)
+                    ).all()
+
+                result["gender"] = self.process_gender(data)
+                result["age"] = self.process_age(data)
+
+                return result
+
+        except Exception as e:
+            logger.exception("Error fetching report data")
+            return {}
+
+        finally:
+            session.close()
+    def get_footfall(self, session, store_id, from_date, to_date):
+        data = session.query(Events).filter(
+            Events.store_id == store_id,
+            Events.behaviour_id == 1,
+            Events.event_date.between(from_date, to_date)
+            ).order_by(Events.event_date.desc(), Events.event_time.desc()).all()
+
+        rows = []
+
+        for row in data:
+            metadata = json.loads(row.metadata or "{}")
+            direction = metadata.get("direction")
+
+            rows.append({
+                "Zone": row.zone_id,
+                "Date": row.event_date,
+                "Time": row.event_time,
+                "Direction": "Entry" if direction == 1 else "Exit"
+            })
+
+        return rows
+    
+
+    def process_gender(self, data):
+        rows = []
+
+        for row in data:
+            metadata = json.loads(row.metadata or "{}")
+            gender = metadata.get("gender")
+
+            if gender is not None:
+                rows.append({
+                    "Zone": row.zone_id,
+                    "Date": row.event_date,
+                    "Time": row.event_time,
+                    "Gender": "Male" if gender == 0 else "Female"
+                })
+
+        return rows
+    
+
+    def process_age(self, data):
+        rows = []
+
+        for row in data:
+            metadata = json.loads(row.metadata or "{}")
+            age = metadata.get("age")
+
+            if age:
+                rows.append({
+                    "Zone": row.zone_id,
+                    "Date": row.event_date,
+                    "Time": row.event_time,
+                    "Age": age
+                })
+
+        return rows

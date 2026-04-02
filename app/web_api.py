@@ -3041,165 +3041,183 @@ def get_report(credentials):
         to_date_arg = request.args.get('to_date')
         zone_category_id = request.args.get('zone_category_id')
 
-        # 🔹 Parse dates
+
+        if zone_category_id:
+            zone_category_ids = [int(i) for i in zone_category_id.split(',')]
+        else:
+            zone_category_ids = []
+
+        #  Parse dates
         from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date() if from_date_arg else None
         to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date() if to_date_arg else None
 
-        rows = []
-
-        # ENTRY / EXIT
-        if zone_category_id == "1":
-
-            query = text("""
-                SELECT zone_id, event_date, event_time, event_metadata
-                FROM event
-                WHERE store_id = :store_id
-                AND behaviour_id = 1
-                AND event_date BETWEEN :from_date AND :to_date
-                ORDER BY event_date DESC, event_time DESC
-            """)
-            session = db.Session()
-
-            data = session.execute(query, {
-                "store_id": store_id,
-                "from_date": from_date,
-                "to_date": to_date
-                }).fetchall()
-
-            session.close()
-            
-            for row in data:
-                metadata = json.loads(row.event_metadata or "{}")
-                direction = metadata.get("direction")
-
-                direction_label = "Entry" if direction == 1 else "Exit"
-
-                rows.append({
-                    "Zone": row.zone_id,
-                    "Date": row.event_date,
-                    "Direction": direction_label,
-                    "Time": row.event_time
-                })
-
-            filename = "footfall_report.xlsx"
-
-        # GENDER
-        elif zone_category_id == "5":
-
-            query = text("""
-                SELECT zone_id, event_date, event_time, event_metadata
-                FROM event
-                WHERE store_id = :store_id
-                AND behaviour_id = 5
-                AND event_date BETWEEN :from_date AND :to_date
-                ORDER BY event_date DESC, event_time DESC
-            """)
-            session = db.Session()
-
-            data = session.execute(query, {
-                "store_id": store_id,
-                "from_date": from_date,
-                "to_date": to_date
-            }).fetchall()
-
-            session.close()
-           
-            for row in data:
-                metadata = json.loads(row.event_metadata or "{}")
-                gender = metadata.get("gender")
-
-                gender_label = "Male" if gender == 0 else "Female"
-
-                rows.append({
-                    "Zone": row.zone_id,
-                    "Date": row.event_date,
-                    "Gender": gender_label,
-                    "Time": row.event_time
-                })
-
-            filename = "gender_report.xlsx"
-
-        # AGE
-        elif zone_category_id == "5":
-
-            query = text("""
-                SELECT zone_id, event_date, event_time, event_metadata
-                FROM event
-                WHERE store_id = :store_id
-                AND behaviour_id = 5
-                AND event_date BETWEEN :from_date AND :to_date
-                ORDER BY event_date DESC, event_time DESC
-            """)
-            session=db.Session()
-            data = session.execute(query, {
-                "store_id": store_id,
-                "from_date": from_date,
-                "to_date": to_date
-            }).fetchall()
-
-            session.close()
-
-            for row in data:
-                metadata = json.loads(row.event_metadata or "{}")
-                age = metadata.get("age")
-
-                rows.append({
-                    "Zone": row.zone_id,
-                    "Date": row.event_date,
-                    "Age": age,
-                    "Time": row.event_time
-                })
-
-            filename = "age_report.xlsx"
-
-        else:
-            return jsonify({'error': 'Invalid zone_behavior_id'}), 400
-
-        # Create DataFrame
-        df = pd.DataFrame(rows)
-
-        # Create folder
-        folder_path = "data"
-        os.makedirs(folder_path, exist_ok=True)
-
-        file_path = os.path.join(folder_path, filename)
-
-        #Write Excel with formatting
-        with pd.ExcelWriter(file_path, engine='openpyxl') as writer:
-            df.to_excel(writer, index=False, sheet_name='Report')
-
-            workbook = writer.book
-            sheet = writer.sheets['Report']
-
-            #  Bold header
-            for cell in sheet[1]:
-                cell.font = cell.font.copy(bold=True)
-
-            # Adjust column width
-            for column in sheet.columns:
-                max_length = 0
-                col_letter = column[0].column_letter
-
-                for cell in column:
-                    if cell.value:
-                        max_length = max(max_length, len(str(cell.value)))
-
-                sheet.column_dimensions[col_letter].width = max_length + 2
-
-        # Return file
-        with open(file_path, "rb") as f:
-            file_data = f.read()
-
-        return Response(
-            file_data,
-            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={
-                "Content-Disposition": f"attachment; filename={filename}"
-            }
+        data = db.get_report_data(
+        store_id=store_id,
+        from_date=from_date,
+        to_date=to_date,
+        zone_category_ids=zone_category_ids
         )
+        return jsonify(data), 200
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        logger.exception("Error in get_report API")
+        return jsonify({"error": str(e)}), 500
+
+    #     rows = []
+
+    #     # ENTRY / EXIT
+    #     if zone_category_id == "1":
+
+    #         query = text("""
+    #             SELECT zone_id, event_date, event_time, event_metadata
+    #             FROM event
+    #             WHERE store_id = :store_id
+    #             AND behaviour_id = 1
+    #             AND event_date BETWEEN :from_date AND :to_date
+    #             ORDER BY event_date DESC, event_time DESC
+    #         """)
+    #         session = db.Session()
+
+    #         data = session.execute(query, {
+    #             "store_id": store_id,
+    #             "from_date": from_date,
+    #             "to_date": to_date
+    #             }).fetchall()
+
+    #         session.close()
+            
+    #         for row in data:
+    #             metadata = json.loads(row.event_metadata or "{}")
+    #             direction = metadata.get("direction")
+
+    #             direction_label = "Entry" if direction == 1 else "Exit"
+
+    #             rows.append({
+    #                 "Zone": row.zone_id,
+    #                 "Date": row.event_date,
+    #                 "Direction": direction_label,
+    #                 "Time": row.event_time
+    #             })
+
+    #         filename = "footfall_report.xlsx"
+
+    #     # GENDER
+    #     elif zone_category_id == "5":
+
+    #         query = text("""
+    #             SELECT zone_id, event_date, event_time, event_metadata
+    #             FROM event
+    #             WHERE store_id = :store_id
+    #             AND behaviour_id = 5
+    #             AND event_date BETWEEN :from_date AND :to_date
+    #             ORDER BY event_date DESC, event_time DESC
+    #         """)
+    #         session = db.Session()
+
+    #         data = session.execute(query, {
+    #             "store_id": store_id,
+    #             "from_date": from_date,
+    #             "to_date": to_date
+    #         }).fetchall()
+
+    #         session.close()
+           
+    #         for row in data:
+    #             metadata = json.loads(row.event_metadata or "{}")
+    #             gender = metadata.get("gender")
+
+    #             gender_label = "Male" if gender == 0 else "Female"
+
+    #             rows.append({
+    #                 "Zone": row.zone_id,
+    #                 "Date": row.event_date,
+    #                 "Gender": gender_label,
+    #                 "Time": row.event_time
+    #             })
+
+    #         filename = "gender_report.xlsx"
+
+    #     # AGE
+    #     elif zone_category_id == "5":
+
+    #         query = text("""
+    #             SELECT zone_id, event_date, event_time, event_metadata
+    #             FROM event
+    #             WHERE store_id = :store_id
+    #             AND behaviour_id = 5
+    #             AND event_date BETWEEN :from_date AND :to_date
+    #             ORDER BY event_date DESC, event_time DESC
+    #         """)
+    #         session=db.Session()
+    #         data = session.execute(query, {
+    #             "store_id": store_id,
+    #             "from_date": from_date,
+    #             "to_date": to_date
+    #         }).fetchall()
+
+    #         session.close()
+
+    #         for row in data:
+    #             metadata = json.loads(row.event_metadata or "{}")
+    #             age = metadata.get("age")
+
+    #             rows.append({
+    #                 "Zone": row.zone_id,
+    #                 "Date": row.event_date,
+    #                 "Age": age,
+    #                 "Time": row.event_time
+    #             })
+
+    #         filename = "age_report.xlsx"
+
+    #     else:
+    #         return jsonify({'error': 'Invalid zone_behavior_id'}), 400
+
+    #     # Create DataFrame
+    #     df = pd.DataFrame(rows)
+
+    #     # Create folder
+    #     folder_path = "data"
+    #     os.makedirs(folder_path, exist_ok=True)
+
+    #     file_path = os.path.join(folder_path, filename)
+
+    #     #Write Excel with formatting
+    #     with pd.ExcelWriter(file_path, engine='openpyxl') as writer:
+    #         df.to_excel(writer, index=False, sheet_name='Report')
+
+    #         workbook = writer.book
+    #         sheet = writer.sheets['Report']
+
+    #         #  Bold header
+    #         for cell in sheet[1]:
+    #             cell.font = cell.font.copy(bold=True)
+
+    #         # Adjust column width
+    #         for column in sheet.columns:
+    #             max_length = 0
+    #             col_letter = column[0].column_letter
+
+    #             for cell in column:
+    #                 if cell.value:
+    #                     max_length = max(max_length, len(str(cell.value)))
+
+    #             sheet.column_dimensions[col_letter].width = max_length + 2
+
+    #     # Return file
+    #     with open(file_path, "rb") as f:
+    #         file_data = f.read()
+
+    #     return Response(
+    #         file_data,
+    #         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    #         headers={
+    #             "Content-Disposition": f"attachment; filename={filename}"
+    #         }
+    #     )
+
+    # except Exception as e:
+    #     return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')
