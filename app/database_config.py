@@ -4049,6 +4049,39 @@ class Database:
         finally:
             session.close()
 
+    def get_unprocessed_data_logs_v2(self, limit=100):
+        try:
+            session = self.Session()
+
+            # Subquery: get all reference_nos that have at least one event with behaviour_id=1
+            reference_nos_with_behaviour_1 = session.query(Events.reference_no)\
+                .filter(Events.behaviour_id == 1)\
+                .filter(Events.is_deleted == False)\
+                .filter(Events.reference_no != None)\
+                .distinct()\
+                .subquery()
+
+            # Main query: processing_flag=1 AND person (reference_no) exists in subquery
+            result = session.query(Events)\
+                .filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
+                .filter(Events.is_deleted == False)\
+                .filter(Events.reference_no.in_(reference_nos_with_behaviour_1))\
+                .order_by(Events.id)\
+                .limit(limit)\
+                .all()
+
+            logs = []
+            for row in result:
+                logs.append(row.__dict__)
+            return logs
+
+        except Exception as e:
+            logger.exception(f"Failed to get_unprocessed_data_logs - {e}")
+            return []
+        
+        finally:
+            session.close()
+            
     def mark_zone_log_as_processed(self, log_id, process_flag, metadata):
         session = self.Session()
         try:

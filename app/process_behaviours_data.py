@@ -72,8 +72,8 @@ class ProcessBehavioursData:
                 x1, y1, x2, y2 = person_bbox
                 start_time = time.time()
                 person_img = frame[y1:y2, x1:x2][:, :, ::-1]
-                logger.info(f"a_n_g time - {time.time() - start_time}")
                 gender, age = self.rb.classify_gender(person_img)
+                logger.info(f"a_n_g time - {time.time() - start_time}")
                 
                 if age:
                     if age[0] not in ages:
@@ -246,7 +246,8 @@ class ProcessBehavioursData:
         return flag, output
 
     def process_behaviours_data(self):
-        logs = self.db.get_unprocessed_data_logs()
+        # logs = self.db.get_unprocessed_data_logs()
+        logs = self.db.get_unprocessed_data_logs_v2()
 
         if logs:
             logger.info(f"process_behaviours_data - Found {len(logs)} unprocessed logs")
