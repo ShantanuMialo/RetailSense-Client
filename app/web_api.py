@@ -7,7 +7,7 @@ os.makedirs('./data/tmp/audio_processing_stage', exist_ok=True)
 
 import json
 from database_config import Database
-from flask import Flask, jsonify, send_from_directory, request,Response
+from flask import Flask, jsonify, send_from_directory, request,Response,send_file
 from flask_cors import CORS
 import jwt
 from functools import wraps
@@ -3032,43 +3032,43 @@ def get_camera_current_status(credentials):
 
 
 
-@app.route('/get_report', methods=['GET'])
-@token_required
-def get_report(credentials):
-    try:
-        store_id = int(request.args.get('store_ids'))
-        from_date_arg = request.args.get('from_date')
-        to_date_arg = request.args.get('to_date')
-        zone_category_id = request.args.get('zone_category_id')
+# @app.route('/get_report', methods=['GET'])
+# @token_required
+# def get_report(credentials):
+#     try:
+#         store_id = int(request.args.get('store_ids'))
+#         from_date_arg = request.args.get('from_date')
+#         to_date_arg = request.args.get('to_date')
+#         zone_category_id = request.args.get('zone_category_id')
 
 
-        if zone_category_id:
-            zone_category_ids = [int(i) for i in zone_category_id.split(',')]
-        else:
-            zone_category_ids = []
+#         if zone_category_id:
+#             zone_category_ids = [int(i) for i in zone_category_id.split(',')]
+#         else:
+#             zone_category_ids = []
 
-        #  Parse dates
-        from_dt = dateutil_parse(from_date_arg) if from_date_arg else None
-        to_dt = dateutil_parse(to_date_arg) if to_date_arg else None
+#         #  Parse dates
+#         from_dt = dateutil_parse(from_date_arg) if from_date_arg else None
+#         to_dt = dateutil_parse(to_date_arg) if to_date_arg else None
 
-        if from_dt:
-            from_dt = from_dt.replace(hour=0, minute=0, second=0)
+#         if from_dt:
+#             from_dt = from_dt.replace(hour=0, minute=0, second=0)
 
-        if to_dt:
-            to_dt = to_dt.replace(hour=23, minute=59, second=59)
+#         if to_dt:
+#             to_dt = to_dt.replace(hour=23, minute=59, second=59)
 
-        #calling database
-        data = db.get_report_data(
-        store_id=store_id,
-        from_date=from_dt,
-        to_date=to_dt,
-        zone_category_ids=zone_category_ids
-        )
-        return jsonify(data), 200
+#         #calling database
+#         data = db.get_report_data(
+#         store_id=store_id,
+#         from_date=from_dt,
+#         to_date=to_dt,
+#         zone_category_ids=zone_category_ids
+#         )
+#         return jsonify(data), 200
 
-    except Exception as e:
-        logger.exception("Error in get_report API")
-        return jsonify({"error": str(e)}), 500
+#     except Exception as e:
+#         logger.exception("Error in get_report API")
+#         return jsonify({"error": str(e)}), 500
 
     #     rows = []
 
@@ -3225,6 +3225,78 @@ def get_report(credentials):
 
     # except Exception as e:
     #     return jsonify({'error': str(e)}), 500
+
+
+@app.route('/footfall_report', methods=['GET'])
+@token_required
+def footfall_report(credentials):
+    try:
+        # Get store_id
+        store_id_raw = request.args.get('store_id', '0')
+        try:
+            store_id = int(store_id_raw)
+        except Exception:
+            return jsonify({'type': 0, 'msg': 'Invalid store_id'}), 400
+
+        if store_id == 0:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+
+        # Date filters
+        from_date_arg = request.args.get('from_date')
+        to_date_arg = request.args.get('to_date')
+
+        from_date = None
+        to_date = None
+
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format (YYYY-MM-DD)'}), 400
+
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format (YYYY-MM-DD)'}), 400
+
+        # Permission checks
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User does not have permission to the store'}), 403
+
+            allowed_store_ids = list(user_store_permission.keys())
+
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User does not have permission to this store'}), 403
+
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User does not have Analytics access'}), 403
+
+        # Generate report
+        result = db.generate_footfall_report(store_id, from_date, to_date)
+
+        if not result.get("status"):
+            return jsonify({'type': 0, 'msg': result.get("msg", "Failed to generate report")}), 500
+        jsonify(result)
+        file_path = result.get("file_path")
+
+        
+        # Return file as download
+        
+        return send_file(
+            file_path,
+            as_attachment=True,
+            download_name=os.path.basename(file_path),
+            mimetype='text/csv'
+        )
+
+    except Exception as e:
+        logger.exception('Error in footfall_report API')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
 
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')

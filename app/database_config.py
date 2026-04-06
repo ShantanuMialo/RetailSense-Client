@@ -4219,109 +4219,257 @@ class Database:
             return flag
         
 
-    def get_report_data(self,store_id,from_date,to_date,zone_category_ids):
-        session = self.Session()
-        result = {}
+    # def get_report_data(self,store_id,from_date,to_date,zone_category_ids):
+    #     session = self.Session()
+    #     result = {}
 
-        try:
-            try:
-                if 1 in zone_category_ids:
-                    result["footfall"] = self.get_footfall(session, store_id, from_date, to_date)
-            except Exception as e:
-                logger.exception("Error in FOOTFALL:", str(e))
+    #     try:
+    #         try:
+    #             if 1 in zone_category_ids:
+    #                 result["footfall"] = self.get_footfall(session, store_id, from_date, to_date)
+    #         except Exception as e:
+    #             logger.exception("Error in FOOTFALL:", str(e))
 
-            try:
-                if 5 in zone_category_ids:
-                    data = session.query(Events).filter(
-                        Events.store_id == store_id,
-                        Events.behaviour_id == 5,
-                        Events.event_date.between(from_date, to_date)
-                    ).all()
+    #         try:
+    #             if 5 in zone_category_ids:
+    #                 data = session.query(Events).filter(
+    #                     Events.store_id == store_id,
+    #                     Events.behaviour_id == 5,
+    #                     Events.event_date.between(from_date, to_date)
+    #                 ).all()
 
-                    result["gender"] = self.process_gender(data)
-                    result["age"] = self.process_age(data)
+    #                 result["gender"] = self.process_gender(data)
+    #                 result["age"] = self.process_age(data)
 
-            except Exception as e:
-                logger.exception(" Error in GENDER/AGE:", str(e))
-            return result
+    #         except Exception as e:
+    #             logger.exception(" Error in GENDER/AGE:", str(e))
+    #         return result
 
-        except Exception as e:
-            logger.exception("Error fetching report data MAIN ERROR:",str(e))
-            return {}
+    #     except Exception as e:
+    #         logger.exception("Error fetching report data MAIN ERROR:",str(e))
+    #         return {}
 
-        finally:
-            session.close()
+    #     finally:
+    #         session.close()
 
 
-    def get_footfall(self, session, store_id, from_date, to_date):
-        try:
-            data = session.query(Events).filter(
-                Events.store_id == store_id,
-                Events.behaviour_id == 1,
-                Events.event_date.between(from_date, to_date)
-                ).order_by(Events.event_date.desc(), Events.event_time.desc()).all()
+    # def get_footfall(self, session, store_id, from_date, to_date):
+    #     try:
+    #         data = session.query(Events).filter(
+    #             Events.store_id == store_id,
+    #             Events.behaviour_id == 1,
+    #             Events.event_date.between(from_date, to_date)
+    #             ).order_by(Events.event_date.desc(), Events.event_time.desc()).all()
 
-            logger.info(f"RAW FOOTFALL DATA: {len(data)}")
-            
-            rows = []
+    #         logger.info(f"RAW FOOTFALL DATA: {len(data)}")
 
-            for row in data:
-                try:
-                    metadata = json.loads(row.event_metadata or "{}")
-                    direction = metadata.get("direction")
+    #         rows = []
 
-                    rows.append({
-                        "Zone": row.zone_id,
-                        "Date": row.event_date,
-                        "Time": row.event_time,
-                        "Direction": "Entry" if direction == 1 else "Exit"
-                    })
-                except Exception as e:
-                    logger.exception("error  processing row for footfall",str(e))
+    #         for row in data:
+    #             try:
+    #                 metadata = json.loads(row.event_metadata or "{}")
+    #                 direction = metadata.get("direction")
 
-                return rows
-        except Exception as e:
-            logger.exception("error happening in the footfall",str(e))
-            return[]
+    #                 rows.append({
+    #                     "Zone": row.zone_id,
+    #                     "Date": row.event_date,
+    #                     "Time": row.event_time,
+    #                     "Direction": "Entry" if direction == 1 else "Exit"
+    #                 })
+    #             except Exception as e:
+    #                 logger.exception("error  processing row for footfall",str(e))
+
+    #             return rows
+    #     except Exception as e:
+    #         logger.exception("error happening in the footfall",str(e))
+    #         return[]
         
     
 
-    def process_gender(self, data):
-        rows = []
-        for row in data:
-            try:
-                metadata = json.loads(row.event_metadata or "{}")
-                gender = metadata.get("gender")
+    # def process_gender(self, data):
+    #     rows = []
+    #     for row in data:
+    #         try:
+    #             metadata = json.loads(row.event_metadata or "{}")
+    #             gender = metadata.get("gender")
 
-                if gender is not None:
-                    rows.append({
-                        "Zone": row.zone_id,
-                        "Date": row.event_date,
-                        "Time": row.event_time,
-                        "Gender": "Male" if gender == 0 else "Female"
-                    })
-            except Exception as e:
-                logger.exception("error fetching gender row",str(e))
+    #             if gender is not None:
+    #                 rows.append({
+    #                     "Zone": row.zone_id,
+    #                     "Date": row.event_date,
+    #                     "Time": row.event_time,
+    #                     "Gender": "Male" if gender == 0 else "Female"
+    #                 })
+    #         except Exception as e:
+    #             logger.exception("error fetching gender row",str(e))
 
-        return rows
+    #     return rows
     
 
-    def process_age(self, data):
-        rows = []
+    # def process_age(self, data):
+    #     rows = []
 
-        for row in data:
-            try:
-                metadata = json.loads(row.event_metadata or "{}")
-                age = metadata.get("age")
+    #     for row in data:
+    #         try:
+    #             metadata = json.loads(row.event_metadata or "{}")
+    #             age = metadata.get("age")
 
-                if age:
-                    rows.append({
-                        "Zone": row.zone_id,
-                        "Date": row.event_date,
-                        "Time": row.event_time,
-                        "Age": age
-                    })
-            except Exception as e:
-                logger.exception("error fetching the gender data",str(e))
+    #             if age:
+    #                 rows.append({
+    #                     "Zone": row.zone_id,
+    #                     "Date": row.event_date,
+    #                     "Time": row.event_time,
+    #                     "Age": age
+    #                 })
+    #         except Exception as e:
+    #             logger.exception("error fetching the gender data",str(e))
 
-        return rows
+    #     return rows
+
+
+    def generate_footfall_report(self, store_id, from_date=None, to_date=None):
+        session = self.Session()
+        try:
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 1,
+                Events.is_deleted == False,
+                Events.event_metadata['processing_flag'].as_integer() == 2
+            )
+
+            if from_date:
+                q = q.filter(func.date(Events.event_date) >= from_date)
+            if to_date:
+                q = q.filter(func.date(Events.event_date) <= to_date)
+
+            events = q.order_by(Events.event_date.desc(), Events.event_time.desc()).all()
+
+            if not events:
+                return {"status": False, "msg": "No data found"}
+
+            # Collect reference + zones
+            ref_nos = {ev.reference_no for ev in events if ev.reference_no}
+            zone_ids = {ev.zone_id for ev in events if ev.zone_id}
+
+            zone_map = {}
+            if zone_ids:
+                zones = session.query(Zone.id, Zone.name).filter(Zone.id.in_(list(zone_ids))).all()
+                zone_map = {z.id: z.name for z in zones}
+
+            # Fetch related data
+            age_gender_events = session.query(Events).filter(
+                Events.reference_no.in_(list(ref_nos)),
+                Events.behaviour_id == 5,
+                Events.is_deleted == False
+            ).all()
+
+            emp_b3_events = session.query(Events).filter(
+                Events.reference_no.in_(list(ref_nos)),
+                Events.behaviour_id == 3,
+                Events.is_deleted == False
+            ).all()
+
+            emp_b6_events = session.query(Events).filter(
+                Events.reference_no.in_(list(ref_nos)),
+                Events.behaviour_id == 6,
+                Events.is_deleted == False
+            ).all()
+
+            # Maps
+            def parse_meta(meta):
+                if isinstance(meta, dict):
+                    return meta
+                if isinstance(meta, str):
+                    try:
+                        return json.loads(meta)
+                    except:
+                        return {}
+                return {}
+
+            ag_map = {e.reference_no: parse_meta(e.event_metadata) for e in age_gender_events}
+            emp_b3_map = {e.reference_no: parse_meta(e.event_metadata) for e in emp_b3_events}
+            emp_b6_map = {e.reference_no: parse_meta(e.event_metadata) for e in emp_b6_events}
+
+            # Age bucket
+            def age_bucket(age):
+                try:
+                    a = int(age)
+                except:
+                    return ""
+                if a <= 12: return "Child"
+                if a <= 17: return "Teen"
+                if a <= 24: return "Young Adult"
+                if a <= 44: return "Adult"
+                if a <= 64: return "Middle Aged"
+                return "Senior"
+
+            # Build report rows
+            rows = []
+
+            for ev in events:
+                meta = parse_meta(ev.event_metadata)
+
+                # Direction
+                direction = "Entry" if meta.get("direction") == 0 else "Exit"
+
+                # Age/Gender
+                ag_meta = ag_map.get(ev.reference_no, {})
+                gender = "Male" if ag_meta.get("gender") == 0 else "Female" if ag_meta.get("gender") == 1 else ""
+                age = age_bucket(ag_meta.get("age") or ag_meta.get("age_average"))
+
+                # Employee
+                emp_b3 = emp_b3_map.get(ev.reference_no, {})
+                emp_b6 = emp_b6_map.get(ev.reference_no, {})
+
+                is_employee = False
+                if emp_b3.get("employee_id"):
+                    is_employee = True
+                elif emp_b6.get("person_type") and emp_b6.get("person_type") != "other":
+                    is_employee = True
+
+                # Date & Time
+                date_str = ev.event_date.strftime("%Y-%m-%d") if ev.event_date else ""
+                time_str = ev.event_time.strftime("%H:%M:%S") if ev.event_time else ""
+
+                # Zone
+                zone_name = zone_map.get(ev.zone_id, "")
+
+
+                rows.append({
+                    "Zone": zone_name,
+                    "Time": time_str,
+                    "Date": date_str,
+                    "Age": age,
+                    "Gender": gender,
+                    "Direction": direction,
+                    "Is Employee": "Yes" if is_employee else "No",
+                })
+
+            
+            # Convert to DataFrame
+            df = pd.DataFrame(rows)
+
+            # Create file name
+            now = datetime.now()
+            file_name = f"footfall_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
+
+            # Save to data folder
+            folder_path = "data"
+            os.makedirs(folder_path, exist_ok=True)
+
+            file_path = os.path.join(folder_path, file_name)
+            df.to_csv(file_path, index=False)
+
+            return {
+                "status": True,
+                "file_path": file_path,
+                "total_records": len(df)
+            }
+
+        except Exception as e:
+            logger.exception("Error generating report")
+            session.rollback()
+            return {"status": False, "msg": "Error generating report"}
+
+        finally:
+            session.close()
