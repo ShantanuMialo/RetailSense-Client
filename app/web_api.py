@@ -3282,18 +3282,18 @@ def footfall_report(credentials):
 
         if not result.get("status"):
             return jsonify({'type': 0, 'msg': result.get("msg", "Failed to generate report")}), 500
-        jsonify(result)
         file_path = result.get("file_path")
 
-        
-        # Return file as download
-        
-        return send_file(
-            file_path,
-            as_attachment=True,
-            download_name=os.path.basename(file_path),
-            mimetype='text/csv'
-        )
+        if not file_path:
+            return jsonify({'type': 0, 'msg': 'File not generated'}), 500
+
+        filename = os.path.basename(file_path)
+
+        return jsonify({
+            'type': 1,
+            'msg': 'Report generated successfully',
+            'file': filename
+        })
 
     except Exception as e:
         logger.exception('Error in footfall_report API')
