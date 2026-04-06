@@ -3048,13 +3048,20 @@ def get_report(credentials):
             zone_category_ids = []
 
         #  Parse dates
-        from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date() if from_date_arg else None
-        to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date() if to_date_arg else None
+        from_dt = dateutil_parse(from_date_arg) if from_date_arg else None
+        to_dt = dateutil_parse(to_date_arg) if to_date_arg else None
 
+        if from_dt:
+            from_dt = from_dt.replace(hour=0, minute=0, second=0)
+
+        if to_dt:
+            to_dt = to_dt.replace(hour=23, minute=59, second=59)
+
+        #calling database
         data = db.get_report_data(
         store_id=store_id,
-        from_date=from_date,
-        to_date=to_date,
+        from_date=from_dt,
+        to_date=to_dt,
         zone_category_ids=zone_category_ids
         )
         return jsonify(data), 200

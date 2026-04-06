@@ -4217,6 +4217,8 @@ class Database:
         finally:
             session.close()
             return flag
+        
+
     def get_report_data(self,store_id,from_date,to_date,zone_category_ids):
         session = self.Session()
         result = {}
@@ -4249,6 +4251,8 @@ class Database:
 
         finally:
             session.close()
+
+
     def get_footfall(self, session, store_id, from_date, to_date):
         try:
             data = session.query(Events).filter(
@@ -4257,6 +4261,8 @@ class Database:
                 Events.event_date.between(from_date, to_date)
                 ).order_by(Events.event_date.desc(), Events.event_time.desc()).all()
 
+            logger.info(f"RAW FOOTFALL DATA: {len(data)}")
+            
             rows = []
 
             for row in data:
