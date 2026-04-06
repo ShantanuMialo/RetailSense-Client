@@ -3276,6 +3276,7 @@ def footfall_report(credentials):
             if not credentials.get('access_level_data', {}).get('Analytics'):
                 return jsonify({'type': 0, 'msg': 'User does not have Analytics access'}), 403
 
+
         # Generate report
         result = db.generate_footfall_report(store_id, from_date, to_date)
 

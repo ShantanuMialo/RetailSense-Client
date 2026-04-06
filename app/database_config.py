@@ -4434,7 +4434,6 @@ class Database:
                 # Zone
                 zone_name = zone_map.get(ev.zone_id, "")
 
-
                 rows.append({
                     "Zone": zone_name,
                     "Time": time_str,
