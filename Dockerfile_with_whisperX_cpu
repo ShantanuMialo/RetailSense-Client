@@ -1,0 +1,54 @@
+FROM python:3.10-slim-bookworm AS api_server
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ── System deps ───────────────────────────────────────────────────
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    ffmpeg \
+    pkg-config \
+    libavformat-dev \
+    libavcodec-dev \
+    libavdevice-dev \
+    libavutil-dev \
+    libswscale-dev \
+    libswresample-dev \
+    libavfilter-dev \
+    libsm6 \
+    libxext6 \
+    tzdata \
+    procps \
+    gcc \
+    g++ \
+    build-essential \
+    python3-dev && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# ── Layer 1: pip base tools ───────────────────────────────────────
+RUN pip install --no-cache-dir --upgrade pip setuptools==68.0.0 wheel setuptools-rust==1.11.1
+
+# ── Layer 2: PyTorch CPU (heaviest, isolated for caching) ─────────
+RUN pip install --no-cache-dir \
+    torch==2.0.0+cpu \
+    torchaudio==2.0.0+cpu \
+    torchvision==0.15.1+cpu \
+    --index-url https://download.pytorch.org/whl/cpu
+
+# ── Layer 3: av + whisper (special build flags needed) ────────────
+RUN pip install --no-cache-dir av==17.0.0 && \
+    pip install --no-cache-dir --no-build-isolation openai-whisper==20231117
+
+# ── Layer 4: all remaining deps ───────────────────────────────────
+COPY requirements_with_whisperX_cpu.txt .
+RUN pip install --no-cache-dir -r requirements_with_whisperX_cpu.txt
+
+# ── App code (last, so code changes don't bust pip cache) ─────────
+COPY ./app/ /app/
+COPY ./entrypoint_with_whisperX.sh /app/entrypoint_with_whisperX.sh
+COPY ./app/dashboard/ /app/dashboard/
+
+EXPOSE 9990
+CMD ["sh", "entrypoint_with_whisperX.sh"]

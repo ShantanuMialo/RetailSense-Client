@@ -146,3 +146,21 @@ pip install ollama
 
 pip install -U openai-whisper
 ```
+
+
+Currently working - 
+
+    Dockerfiles:
+		currently in testing to optimize the docker image size
+
+	        	Dockerfile_with_whisperX_cpu
+
+	        	requirements_with_whisperX_cpu.txt
+		
+			Dockerfile_gpu_server
+
+
+	for docker image build with whisperX, use Dockerfile_with_whisperX
+ 
+	for docker image build without whisperX, the default, use Dockerfile_default 
+

@@ -33,6 +33,11 @@ storage = Storage()
 image_util = storage.storage_class()
 ssl._create_default_https_context = ssl._create_unverified_context
 
+from logging.handlers import RotatingFileHandler
+logging.basicConfig(
+    handlers=[RotatingFileHandler('data/logs/dbfunc.log', maxBytes=50 * 1024 * 1024, backupCount=4)],
+    level=logging.INFO, format='%(asctime)s - %(levelname)s - %(name)s - %(message)s')
+
 logger = logging.getLogger(__name__)
 app = Flask(__name__)
 CORS(app)
