@@ -4472,3 +4472,158 @@ class Database:
 
         finally:
             session.close()
+    
+    def generate_dwell_zone_report(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
+        session = self.Session()
+        try:
+            data = []
+            count = 0
+
+            # Subquery to get emotion data for each dwell event by reference_no
+            emotion_subquery = session.query(
+                Events.reference_no,
+                Events.event_metadata['emotion_durations'].label('emotion_durations'),
+                Events.event_metadata['emotion_engagement'].label('emotion_engagement'),
+                Events.id.label('emotion_event_id')
+            ).filter(
+                Events.behaviour_id == 4,
+                Events.is_deleted == False,
+                Events.event_metadata['processing_flag'].as_integer() == 2
+            ).subquery()
+
+            # Main query for dwell events with emotion data joined
+            results = session.query(
+                    Events,
+                    Zone,
+                    Stores,
+                    emotion_subquery.c.emotion_durations,
+                    emotion_subquery.c.emotion_engagement,
+                    emotion_subquery.c.emotion_event_id
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .join(Stores, Stores.id == Events.store_id) \
+                .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no) \
+                .filter(
+                    Events.behaviour_id == 2,  # Dwell events
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.store_id == store_id,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
+                )
+            
+            if dwell_zone_category_id:
+                # Filter by zone_id if category is provided (assuming category maps to zone)
+                results = results.filter(Events.zone_id == dwell_zone_category_id)
+
+            count = results.count()
+            results = results.order_by(Events.id.desc()).limit(page_limit).offset(starting)
+            logger.info(f"dwell raw logs - {results.count()}")
+            for result in results:
+                dwell_event = result.Events
+                
+                # Extract duration from event_metadata
+                duration_seconds = 0
+                from_time_str = ''
+                to_time_str = ''
+                
+                if dwell_event.event_metadata:
+                    duration_seconds = dwell_event.event_metadata.get('duration', 0)
+                    from_time_str = dwell_event.event_metadata.get('from_time', '')
+                    to_time_str = dwell_event.event_metadata.get('to_time', '')
+                
+                # Format duration
+                hours = int(duration_seconds // 3600)
+                minutes = int((duration_seconds % 3600) // 60)
+                seconds = duration_seconds % 60
+                
+                if hours:
+                    duration = f'{hours}H {minutes}M {seconds:.1f}S'
+                elif minutes:
+                    duration = f'{minutes}M {seconds:.1f}S'
+                else:
+                    duration = f'{seconds:.1f}S'
+                
+                # Parse start and end times from metadata
+                start_date = ''
+                start_time = ''
+                end_date = ''
+                end_time = ''
+                
+                if from_time_str:
+                    try:
+                        from_datetime = datetime.datetime.fromisoformat(from_time_str)
+                        start_date = from_datetime.strftime('%Y-%m-%d')
+                        start_time = from_datetime.strftime('%H:%M:%S')
+                    except:
+                        start_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
+                        start_time = str(dwell_event.event_time) if dwell_event.event_time else ''
+                
+                if to_time_str:
+                    try:
+                        to_datetime = datetime.datetime.fromisoformat(to_time_str)
+                        end_date = to_datetime.strftime('%Y-%m-%d')
+                        end_time = to_datetime.strftime('%H:%M:%S')
+                    except:
+                        end_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
+                        end_time = str(dwell_event.event_time) if dwell_event.event_time else ''
+                
+                # Process emotion data
+                emotion_durations = {}
+                emotion_engagement = None
+                emotion_duration_percentage = {}
+                emotion_log_id = result.emotion_event_id
+                
+                if result.emotion_durations:
+                    # emotion_durations is already a dict from JSONB
+                    if isinstance(result.emotion_durations, str):
+                        emotion_durations = eval(result.emotion_durations)
+                    else:
+                        emotion_durations = result.emotion_durations
+                    
+                    emotion_engagement = result.emotion_engagement
+                    
+                    if emotion_durations:
+                        total_duration = sum(emotion_durations.values())
+                        if total_duration > 0:
+                            for emo, ts in emotion_durations.items():
+                                emotion_duration_percentage[emo] = str(round(ts / total_duration * 100, 2)) + '%'
+
+                data.append({
+                    'zone_name': result.Zone.name,
+                    'start_date': start_date,
+                    'end_date': end_date,
+                    'start_time': start_time,
+                    'end_time': end_time,
+                    'duration': duration,
+                })
+
+               
+            # Convert to DataFrame
+            df = pd.DataFrame(rows)
+
+            # Create file name
+            now = datetime.now()
+            file_name = f"footfall_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
+
+            # Save to data folder
+            folder_path = "data"
+            os.makedirs(folder_path, exist_ok=True)
+
+            file_path = os.path.join(folder_path, file_name)
+            df.to_csv(file_path, index=False)
+
+            return {
+                "status": True,
+                "file_path": file_path,
+                "total_records": len(df)
+            }
+
+
+
+        except Exception as e:
+            logger.exception(f'error in raw_logs_dwell_zone_with_emotion_data - {e}')
+
+        finally:
+            session.close()
+            return count, data

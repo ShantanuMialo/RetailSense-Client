@@ -3299,6 +3299,92 @@ def footfall_report(credentials):
         logger.exception('Error in footfall_report API')
         return jsonify({'type': 0, 'msg': str(e)}), 500
 
+
+
+@app.route('/dwell_zone_report', methods=['GET'])
+@token_required
+def dwell_zone_report(credentials):
+    try:
+        # Get store_id
+        store_id_raw = request.args.get('store_id', '0')
+        dwell_zone_category_id = request.args.get('dwell_zone_category_id', '0')
+        try:
+            store_id = int(store_id_raw)
+
+        except Exception:
+            return jsonify({'type': 0, 'msg': 'Invalid store_id'}), 400
+
+        if store_id == 0:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+
+
+        try:
+            dwell_zone_category_id=int(dwell_zone_category_id)
+        except Exception:
+            return jsonify({'type': 0, 'msg': 'Invalid dwell_zone_categoryid'}),400
+        
+        if dwell_zone_category_id == 0:
+            return jsonify({'type': 0, 'msg': 'Invalid dwell_zone_categoryd'}),400
+        
+        # Date filters
+        from_date_arg = request.args.get('from_date')
+        to_date_arg = request.args.get('to_date')
+
+        from_date = None
+        to_date = None
+
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format (YYYY-MM-DD)'}), 400
+
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format (YYYY-MM-DD)'}), 400
+
+        # Permission checks
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User does not have permission to the store'}), 403
+
+            allowed_store_ids = list(user_store_permission.keys())
+
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User does not have permission to this store'}), 403
+
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User does not have Analytics access'}), 403
+
+
+        # Generate report
+        result = db.generate_dwell_zone_report(store_id, from_date, to_date,dwell_zone_category_id)
+
+        if not result.get("status"):
+            return jsonify({'type': 0, 'msg': result.get("msg", "Failed to generate report")}), 500
+        file_path = result.get("file_path")
+
+        if not file_path:
+            return jsonify({'type': 0, 'msg': 'File not generated'}), 500
+
+        filename = os.path.basename(file_path)
+
+        return jsonify({
+            'type': 1,
+            'msg': 'Dwell_zone report generated successfully',
+            'file': filename
+        })
+
+    except Exception as e:
+        logger.exception('Error in dwell_zone_report API')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
+
+
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')
     print(data)
