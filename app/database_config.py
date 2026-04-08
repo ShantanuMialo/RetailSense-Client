@@ -3208,7 +3208,7 @@ class Database:
             if page_no < 0:
                 page_no = 0
 
-            page_limit = 10
+            page_limit = int(page_limit) if page_limit else 10
             starting = int(page_no) * int(page_limit)
 
             # Subquery to get emotion data for each dwell event by reference_no
