@@ -4517,7 +4517,7 @@ class Database:
                 results = results.filter(Events.zone_id == dwell_zone_category_id)
 
             count = results.count()
-            results = results.order_by(Events.id.desc()).limit(page_limit).offset(starting)
+            results = results.order_by(Events.id.desc())
             logger.info(f"dwell raw logs - {results.count()}")
             for result in results:
                 dwell_event = result.Events
@@ -4600,11 +4600,11 @@ class Database:
 
                
             # Convert to DataFrame
-            df = pd.DataFrame(rows)
+            df = pd.DataFrame(data)
 
             # Create file name
             now = datetime.now()
-            file_name = f"footfall_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
+            file_name = f"dwell_zone_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
 
             # Save to data folder
             folder_path = "data"
@@ -4626,4 +4626,4 @@ class Database:
 
         finally:
             session.close()
-            return data
+            
