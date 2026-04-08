@@ -3205,11 +3205,11 @@ class Database:
             data = []
             count = 0
 
-            if page_no < 0:
-                page_no = 0
+            if page_no <= 0:
+                page_no = 1
 
             page_limit = int(page_limit) if page_limit else 10
-            starting = int(page_no) * int(page_limit)
+            starting = int(page_no-1) * int(page_limit)
 
             # Subquery to get emotion data for each dwell event by reference_no
             emotion_subquery = session.query(
