@@ -2346,7 +2346,7 @@ def raw_logs_dwell_zone(credentials):
     store_id = int(request.args.get('store_id', 0))
     from_date = request.args.get('from_date', None)
     to_date = request.args.get('to_date', None)
-    page_no = int(request.args.get('page_no', 0))
+    page_no = int(request.args.get('page_no', 1))
     page_limit = int(request.args.get('page_limit', 10))
     dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
 
@@ -2375,7 +2375,7 @@ def raw_logs_dwell_zone(credentials):
             return jsonify({'type':0, 'msg':'User doesnot have Access'})
 
 
-    count, data = db.raw_logs_dwell_zone_with_emotion_data(page_no-1, page_limit, store_id, from_date, to_date, dwell_zone_category_id)
+    count, data = db.raw_logs_dwell_zone_with_emotion_data(page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id)
     return jsonify({'type':1, 'data':data, 'count':count})
 
 @app.route('/getStore',methods=['GET'])
