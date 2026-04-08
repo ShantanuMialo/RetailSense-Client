@@ -4473,7 +4473,7 @@ class Database:
         finally:
             session.close()
     
-    def generate_dwell_zone_report(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
+    def generate_dwell_zone_report(self,store_id, from_date, to_date, dwell_zone_category_id=None):
         session = self.Session()
         try:
             data = []
@@ -4626,4 +4626,4 @@ class Database:
 
         finally:
             session.close()
-            return count, data
+            return data
