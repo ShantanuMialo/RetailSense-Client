@@ -2273,7 +2273,7 @@ http://106.51.37.159:9990/get_feedback_graphs?from_date=2025-02-07&to_date=2025-
 	othewise
 		{'type':0, 'data':{}}
 
-http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02-08&store_id=1
+http://106.51.37.159:9990/get_all_feedbacks?from_date=2025-02-07&to_date=2025-02-08&store_id=1 <- old api - dont use
 	input - query_parameter - from_date and to_date and zone_id are optional
 							- default - current date is choosen
 				- store_id required
@@ -2700,10 +2700,12 @@ output -
 	otherwise
 	{'type':0, 'msg': 'Adding Feedbacks is not saved'}
 
-http://106.51.37.159:9990/get_feedback_cards_1?store_id=1&from_date=2025-03-01 GET method
+http://106.51.37.159:9990/get_feedback_cards_1?store_id=1&from_date=2025-03-01&with_open_feedbacks=0 GET method
 input - query_parameter - from_date and to_date
                                                 - default - current date is choosen
                         - store_id required
+						- with_open_feedbacks is optional, default value is 0, it can either 0 or 1
+
 header - x-access-token
 
 output -
@@ -2726,10 +2728,12 @@ output -
                 }
 
 
-http://106.51.37.159:9990/get_feedback_charts_1?store_id=1&from_date=2025-03-05 GET method
+http://106.51.37.159:9990/get_feedback_charts_1?store_id=1&from_date=2025-03-05&with_open_feedbacks=0 GET method
 input - query_parameter - from_date and to_date
                                                 - default - current date is choosen
                         - store_id required
+						- with_open_feedbacks is optional, default = 0, it can be either 0 or 1
+
 header - x-access-token
 output -
         if success
@@ -2761,7 +2765,8 @@ output -
                         "5": 1,
                         "7": 1,
                         "8": 1,
-                        "9": 1
+                        "9": 1,
+						"other": 10
                 },
                 "question_data": {
                         "1": {
@@ -2803,6 +2808,17 @@ output -
                 "type": 1
                 }
 
+			structure - 
+				for "all_ratings" parameter - key-value pairs
+					where key is the rating_id (ratings), value is the count of ratings users given.
+
+				for "feedback_counts" parameter - key-value pairs 
+					where key is feedback_row_id, value is feed_back data
+
+				for "question_data" parameter - key-value pairs
+					where key is the rating_id (ratings), value is the feedback_data pre-defined under this rating_id
+						- feedback_data is in key-value pairs, where key is the feedback_id, value is the feedbacks
+
         otherwise
                 {
                 'type': 0,
@@ -2811,10 +2827,12 @@ output -
                 'question_data': {}
                 }
 
-http://106.51.37.159:9990/get_feedback_graphs_1?store_id=1&from_date=2025-03-05 GET method
+http://106.51.37.159:9990/get_feedback_graphs_1?store_id=1&from_date=2025-03-05&with_open_feedbacks=0 GET method
 input - query_parameter - from_date and to_date
                                                 - default - last 7 days of the feedback
                         - store_id required
+						- with_open_feedbacks is optional - default is 0, it can be either 0 or 1
+
 header - x-access-token
 
 output - 
@@ -2837,4 +2855,291 @@ output -
 
         otherwise
                 {'type':0, 'data':{}}
+
+http://106.51.37.159:9990/add_open_feedbacks - POST method
+input - json format -
+	{
+		"store_id": 1,
+		"feedback": "I recently purchased the XYZ smartphone, and I must say, it has exceeded my expectations in every way. The design is sleek and modern, with a comfortable grip that makes it easy to hold. The display is vibrant and sharp, providing an excellent viewing experience for videos and photos."
+	}
+
+	store_id and feedback are needed, where feedback is the text from the customer's open feedback which is processed from speeh to text in front-end app.
+
+header - x-access-token
+
+output -
+	if success
+		{
+		"feedback_id": 3,
+		"type": 1
+		}
+	
+	otherwise
+		{'type':0, 'msg': 'Feedbacks is not saved'}
+
+http://106.51.37.159:9990/get_open_feedbacks?store_id=1&page_no=0&page_limit=25&rating=0 - GET method
+input - query_parameter
+	store_id=1
+	page_no=0 <- by default, send the page_no as 0
+	page_limit=25 <- by default, any value
+	rating=0 <- by default, any value from 0 to 5
+
+header - x-access-token
+
+output -
+	if success
+		sample output -
+			{
+				"data": {
+					"5": {
+						"1": {
+							"summary": "The reviewer is highly satisfied with their XYZ smartphone purchase, praising its sleek design, comfortable grip, and vibrant display.",
+							"timestamp": "2025-12-31T19:12:43.089751"
+						}
+					}
+				},
+				"total_count": 2,
+				"type": 1
+			}
+
+		sample structure -
+			{
+				"data": {
+					<rating_number>: {
+						<database_row_id>: {
+							"summary": "The reviewer is highly satisfied with their XYZ smartphone purchase, praising its sleek design, comfortable grip, and vibrant display.",
+							"timestamp": "2025-12-31T19:12:43.089751"
+						},
+						<database_row_id>: {
+							"summary": "The reviewer is highly satisfied with their XYZ smartphone purchase, praising its sleek design, comfortable grip, and vibrant display.",
+							"timestamp": "2025-12-31T19:12:43.089751"
+						},
+						....
+					},
+					<rating_number>: {
+						<database_row_id>: {
+							"summary": "The reviewer is highly satisfied with their XYZ smartphone purchase, praising its sleek design, comfortable grip, and vibrant display.",
+							"timestamp": "2025-12-31T19:12:43.089751"
+						},
+						....
+					},
+
+				},
+				"total_count": 2,
+				"type": 1
+			}
+
+
+	otherwise
+		{'type':0}
+
+http://192.168.20.135:9990/get_all_feedbacks?from_date=2025-12-31&to_date=2025-12-31&store_id=1&with_open_feedbacks=0
+input - query_parameter
+	store_id=1 <- needed
+	from_date <- optional 
+	to_date=25 <- optional
+	with_open_feedbacks <- optional, default=0, either 0 or 1
+
+header - x-access-token
+
+output -
+	if success
+		sample output -
+			{
+				"data": {
+					"1": {
+						"2": {
+							"feedbacks": [
+								"The staff is not cooperative",
+								"The store layout is confusing",
+								"Product availability is limited"
+							],
+							"timestamp": "2025-12-31T19:26:11.713563"
+						}
+					},
+					"2": {},
+					"3": {},
+					"4": {
+						"6": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:18:15.841047"
+						},
+						"8": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Efficient checkout process"
+							],
+							"timestamp": "2026-01-05T18:32:17.955930"
+						},
+						"9": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:32:35.879391"
+						},
+						"11": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:41:31.836875"
+						},
+						"12": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:41:39.721165"
+						},
+						"13": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:41:47.146520"
+						},
+						"14": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:41:54.467235"
+						},
+						"15": {
+							"feedbacks": [
+								"Helpful staff",
+								"Good product variety",
+								"Reasonable prices"
+							],
+							"timestamp": "2026-01-05T18:42:01.631468"
+						},
+						"16": {
+							"feedbacks": [
+								"Helpful staff"
+							],
+							"timestamp": "2026-01-05T18:42:07.568758"
+						}
+					},
+					"5": {},
+					"other": {
+						"1": {
+							"feedbacks": [
+								"The reviewer is highly satisfied with their XYZ smartphone purchase, praising its sleek design, comfortable grip, and vibrant display."
+							],
+							"timestamp": "2025-12-31T19:12:43.089751"
+						},
+						"3": {
+							"feedbacks": [
+								"The reviewer is extremely satisfied with their XYZ smartphone, praising its sleek design, comfortable grip, and high-quality display."
+							],
+							"timestamp": "2025-12-31T19:55:16.935042"
+						},
+						"4": {
+							"feedbacks": [
+								"*Good experience overall with helpful staff and a wide range of affordable products*"
+							],
+							"timestamp": "2026-01-05T17:08:21.064952"
+						}
+					}
+				},
+				"question_data": {
+					"1": "The staff is not cooperative",
+					"2": "The store layout is confusing",
+					"3": "Product availability is limited",
+					"4": "Prices are too high for the quality",
+					"5": "The checkout process is slow and inefficient",
+					"6": "The staff was unhelpful",
+					"7": "The environment was uncomfortable",
+					"8": "Limited product variety",
+					"9": "Checkout process was slow",
+					"10": "Pricing did not match the quality",
+					"11": "It was average",
+					"12": "Nothing stood out",
+					"13": "Just okay, nothing remarkable",
+					"14": "Neither good nor bad",
+					"15": "Indifferent experience",
+					"16": "Helpful staff",
+					"17": "Good product variety",
+					"18": "Reasonable prices",
+					"19": "Comfortable environment",
+					"20": "Efficient checkout process",
+					"21": "Excellent customer service",
+					"22": "Wide variety of products",
+					"23": "Great value for the price",
+					"24": "Clean and organized store",
+					"25": "Fast and smooth checkout"
+				},
+				"type": 1
+			}
+		sample structure -
+				{
+					"data": {
+						<rating_number>: {
+							<feedback_row_id>: {
+								"feedbacks": [
+									<question_data>,
+									<question_data>,
+									....
+								],
+								"timestamp": "Wed, 31 Dec 2025 19:26:11 GMT"
+							}
+						},
+						<rating_number>: {
+							<feedback_row_id>: {
+								"feedbacks": [
+									<question_data>,
+									<question_data>,
+									....
+								],
+								"timestamp": "Wed, 31 Dec 2025 19:26:11 GMT"
+							}
+						}
+					},
+					"question_data": {
+						<question_id>: <question_data>,
+						<question_id>: <question_data>,
+						...
+					},
+					"type": 1
+				}
+
+	otherwise
+		{'type':0}
+
+http://192.168.20.135:9990/get_camera_current_status?store_id=1 - GET method
+# for health monitoring
+input - query parameter
+	store_id = required parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"data": [
+				{
+					"current_camera_status": false,
+					"device_id": 1,
+					"id": 1,
+					"ip_address": "192.168.20.151",
+					"name": "cam_blr_1",
+					"rtsp_url": "rtsp://192.168.20.151:8554/mystream"
+				}
+			],
+			"type": 1
+		}
+
+	otherwise
+		{'type':0, 'msg': '...'}
 
