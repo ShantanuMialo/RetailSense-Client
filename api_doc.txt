@@ -3168,3 +3168,25 @@ output -
 		}
 
 
+http://192.168.20.135:9992/dwell_zone_report?store_id=1&from_date=2026-04-08&to_date=2026-04-08&dwell_zone_category_id=1
+#for dwell_report_generation
+input - query_parameter
+	store_id = required parameter
+	from_date = required parameter
+	to_date = required parameter
+	dwell_zone_category_id = optional parameter
+
+header - x-access-token
+output -
+	if successs
+		{
+			"file": "dwell_zone_report_20260409_151047.csv",
+			"msg": "Dwell_zone report generated successfully",
+			"type": 1
+		}	
+	otherwise
+		{
+			"msg": "",
+    		"type": 0
+		}
+			
