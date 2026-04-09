@@ -3344,11 +3344,16 @@ def dwell_zone_report(credentials):
             return jsonify({'type': 0, 'msg': 'Invalid dwell_zone_categoryid'}),400
         
         if dwell_zone_category_id == 0:
-            return jsonify({'type': 0, 'msg': 'Invalid dwell_zone_categoryd'}),400
+            return jsonify({'type': 0, 'msg': 'Invalid dwell_zone_categoryid'}),400
         
         # Date filters
         from_date_arg = request.args.get('from_date')
         to_date_arg = request.args.get('to_date')
+        if not from_date_arg or not to_date_arg:
+            return jsonify({
+                    'type': 0,
+                    'msg': 'from_date and to_date are required'
+                    }), 400
 
         from_date = None
         to_date = None
@@ -3365,6 +3370,12 @@ def dwell_zone_report(credentials):
             except Exception:
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format (YYYY-MM-DD)'}), 400
 
+        if from_date > to_date:
+            return jsonify({
+                'type': 0,
+                'msg': 'from_date cannot be greater than to_date'
+            }), 400
+        
         # Permission checks
         user_organization_id = credentials.get('user_organization_id')
         user_store_permission = credentials.get('user_store_permission')
