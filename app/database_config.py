@@ -4327,7 +4327,7 @@ class Database:
     #     return rows
 
 
-    def generate_footfall_report(self, store_id, from_date=None, to_date=None,zone_id):
+    def generate_footfall_report(self, store_id, from_date=None, to_date=None,zone_id=None):
         session = self.Session()
         try:
             q = session.query(Events).filter(
