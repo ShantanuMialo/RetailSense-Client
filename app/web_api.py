@@ -2997,6 +2997,14 @@ def sync_camera_status():
     finally:
         return jsonify({'type': flag}), 200
 
+
+@app.route('/download_report', methods=['GET'])
+def download_report():
+    file_path = str(request.args.get('file_path'))
+    return send_from_directory(os.path.join('data', 'reports'), file_path)
+
+
+
 @app.route("/get_camera_current_status", methods=["GET"])
 @token_required
 def get_camera_current_status(credentials):
@@ -3312,7 +3320,7 @@ def footfall_report(credentials):
         return jsonify({
             'type': 1,
             'msg': 'Report generated successfully',
-            'file': filename
+            'file_path': file_path
         })
 
     except Exception as e:
@@ -3408,7 +3416,7 @@ def dwell_zone_report(credentials):
         return jsonify({
             'type': 1,
             'msg': 'Dwell_zone report generated successfully',
-            'file': filename
+            'file': file_path
         })
 
     except Exception as e:

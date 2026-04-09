@@ -4454,7 +4454,7 @@ class Database:
             file_name = f"footfall_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
 
             # Save to data folder
-            folder_path = "data"
+            folder_path = os.path.join("data","report")
             os.makedirs(folder_path, exist_ok=True)
 
             file_path = os.path.join(folder_path, file_name)
@@ -4608,7 +4608,7 @@ class Database:
             file_name = f"dwell_zone_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
 
             # Save to data folder
-            folder_path = "data"
+            folder_path = os.path.join("data","report")
             os.makedirs(folder_path, exist_ok=True)
 
             file_path = os.path.join(folder_path, file_name)
