@@ -3247,6 +3247,11 @@ def footfall_report(credentials):
 
         from_date = None
         to_date = None
+        if not from_date_arg or not to_date_arg:
+            return jsonify({
+                'type': 0,
+                'msg': 'from_date and to_date are required'
+                }), 400
 
         if from_date_arg:
             try:
@@ -3260,6 +3265,21 @@ def footfall_report(credentials):
             except Exception:
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format (YYYY-MM-DD)'}), 400
 
+        if from_date > to_date:
+            return jsonify({
+                'type': 0,
+                'msg': 'from_date cannot be greater than to_date'
+            }), 400
+        
+        zone_id_raw = request.args.get('zone_id')  
+
+        zone_id = None
+
+        if zone_id_raw is not None:
+            try:
+                zone_id = int(zone_id_raw)
+            except:
+                return jsonify({'type': 0, 'msg': 'Invalid zone_id'}), 400
         # Permission checks
         user_organization_id = credentials.get('user_organization_id')
         user_store_permission = credentials.get('user_store_permission')
@@ -3278,7 +3298,7 @@ def footfall_report(credentials):
 
 
         # Generate report
-        result = db.generate_footfall_report(store_id, from_date, to_date)
+        result = db.generate_footfall_report(store_id, from_date, to_date,zone_id)
 
         if not result.get("status"):
             return jsonify({'type': 0, 'msg': result.get("msg", "Failed to generate report")}), 500

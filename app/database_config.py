@@ -4327,7 +4327,7 @@ class Database:
     #     return rows
 
 
-    def generate_footfall_report(self, store_id, from_date=None, to_date=None):
+    def generate_footfall_report(self, store_id, from_date=None, to_date=None,zone_id):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -4336,7 +4336,8 @@ class Database:
                 Events.is_deleted == False,
                 Events.event_metadata['processing_flag'].as_integer() == 2
             )
-
+            if zone_id is not None:
+                q = q.filter(Events.zone_id == zone_id)
             if from_date:
                 q = q.filter(func.date(Events.event_date) >= from_date)
             if to_date:
