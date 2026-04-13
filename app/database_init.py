@@ -1,7 +1,7 @@
 import os
 import uuid
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time, UUID
+from sqlalchemy import VARCHAR, Column, Integer, Boolean, String, Float, DateTime, Date, func, ForeignKey, and_, distinct, Time,UUID
 from sqlalchemy import create_engine
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 import datetime
