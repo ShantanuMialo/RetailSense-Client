@@ -60,32 +60,47 @@ insert into "user"(username, password, name, session_time) values('admin','$5$ro
 insert into role(role_name) values('mialo_admin');
 insert into user_role_mapping(user_id,role_id) values(1,1);
 
-insert into access_level(access_level_name) values('Zone Management');
-insert into access_level(access_level_name) values('Dwell Management');
-insert into access_level(access_level_name) values('Footfall Management');
-insert into access_level(access_level_name) values('Manned Management');
-insert into access_level(access_level_name) values('Heat');
+insert into access_level(access_level_name) values('Analytics');
+insert into access_level(access_level_name) values('Campaign Management');
+insert into access_level(access_level_name) values('System Configuration');
+insert into access_level(access_level_name) values('Report');
 insert into access_level(access_level_name) values('User Management');
-insert into access_level(access_level_name) values('Reports');
-insert into access_level(access_level_name) values('Configuration');
+insert into access_level(access_level_name) values('Notifications');
+insert into access_level(access_level_name) values('Feedback');
 
-insert into access(role_id,access_level,permission) values(1,ARRAY[1,2,3,4,5,6,7,8],ARRAY[0]);
+insert into organizations (name, organization_key, is_deleted) values('mialo', '5366f29b-ba53-484e-b427-1469ec2f33fb', false);
+insert into stores(name, organization_id, store_key, is_deleted) values('store_1', 1, '3f9f7398-3ad6-4ad3-8633-e9a547d6df1c', false);
+insert into stores(name, organization_id, store_key, is_deleted) values('store_2', 1, '96358867-b8bc-470d-ad20-451624f0bc4a', false);
 
-insert into organizations (name, organization_key) values('mialo', '5366f29b-ba53-484e-b427-1469ec2f33fb');
-insert into stores(name, organization_id, store_key) values('store_1', 1, '3f9f7398-3ad6-4ad3-8633-e9a547d6df1c');
-insert into stores(name, organization_id, store_key) values('store_2', 1, '96358867-b8bc-470d-ad20-451624f0bc4a');
+insert into access(access_id, role_id, organization_id, store_id, access_level, permission) values(1,1,1,1,ARRAY[1,2,3,4,5,6,7],ARRAY[0,1,2,3]);
+insert into access(access_id, role_id, organization_id, store_id, access_level, permission) values(1,1,1,2,ARRAY[1,2,3,4,5,6,7],ARRAY[0,1,2,3]);
 
-insert into devices(name, device_key, store_id) values('d1', 'f99eb52e-b08d-4863-8a18-076fb03d4fd5', 1);
-insert into camera(name, device_id, rtsp_url, store_id) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/', 1);
-insert into zone_category(zone_name) values('footfall_zone');
-insert into zone(zone_name, zone_category_id, roi, store_id, camera_id) values('zone_1', 1, '[50, 0, 900, 1080]', 1, 1);
+insert into devices(name, device_key, store_id, is_deleted) values('d1', 'f99eb52e-b08d-4863-8a18-076fb03d4fd5', 1, false);
+insert into camera(name, device_id, rtsp_url, store_id, is_deleted) values('mialo', 1, 'rtsp://admin:123456@192.168.20.85:554/', 1, false);
+insert into zone(name, roi, camera_id, is_deleted) values('z1', '0,0,1920,1080', 1, false);
+
+insert into zone_behaviours(id, name, code) values(1, 'Footfall', 'entry_exit');
+insert into zone_behaviours(id, name, code) values(2, 'Dwell', 'dwell_time');
+insert into zone_behaviours(id, name, code) values(3, 'Face Recognition', 'fr');
+insert into zone_behaviours(id, name, code) values(4, 'Facial Emotion Recognition', 'fer');
+insert into zone_behaviours(id, name, code) values(5, 'Demographics', 'age_n_gender');
+insert into zone_behaviours(id, name, code) values(6, 'Staff Monitoring', 'person_classification');
+
+## zone_behaviour_assignment tables "config" column for each behaviour
+behaviour_id - 1 - {"counter_line_1": [[537, 445], [1402, 311]], "counter_line_2": [[527, 580], [1436, 405]], "point_for_count": "center", "processing_flag": 0, "each_frame_proce
+ssing": true}
+
+behaviour_id - 2 - {"processing_flag": 0, "each_frame_processing": true, "minimum_time_threshold": 10}
+
+behaviour_id - 3 - {"processing_flag": 1, "fr_check_skip_value": 2, "each_frame_processing": false}
+
+behaviour_id - 4 - {"processing_flag": 1, "each_frame_processing": false} 
+
+behaviour_id - 5 - {"processing_flag": 1, "each_frame_processing": false}
+
+behaviour_id - 6 - {"processing_flag": 1, "each_frame_processing": false, "staff_interaction_flag": false}
 
 
-insert into dwell_zone_category(name) values('Cash Counter');
-insert into dwell_zone_category(name) values('Waiting Area');
-insert into dwell_zone_category(name) values('Service Area');
-insert into dwell_zone_category(name) values('Shopping Area');
-insert into dwell_zone_category(name) values('Tables');
 
 ```
 
