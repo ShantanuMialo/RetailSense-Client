@@ -1530,7 +1530,7 @@ class Database:
             return result
 
         except Exception as e:
-            logger.exception('Failed to get camera config')
+            logger.exception(f'Failed to get camera config - {e}')
             session.rollback()
             return None
         finally:
