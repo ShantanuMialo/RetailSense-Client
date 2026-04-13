@@ -3229,6 +3229,8 @@ def dwell_zone_report(credentials):
         return jsonify({'type': 0, 'msg': str(e)}), 500
 
 
+#addressed the review comments
+
 if __name__ == '__main__':
     data = get_embeddings_person_types('tom')
     print(data)
