@@ -4411,6 +4411,13 @@ class Database:
                 results = results.filter(Events.zone_id == dwell_zone_category_id)
 
             count = results.count()
+            if count == 0:
+                return {
+                    "status": False,
+                    "message": "No dwell zone data found",
+                    "data": [],
+                    "total_records": 0
+                }
             results = results.order_by(Events.id.desc())
             logger.info(f"dwell raw logs - {results.count()}")
             for result in results:
@@ -4517,6 +4524,12 @@ class Database:
 
         except Exception as e:
             logger.exception(f'error in raw_logs_dwell_zone_with_emotion_data - {e}')
+            return{
+                "status":False,
+                "message":str(e),
+                "data":[],
+                "total_records":0
+            }
 
         finally:
             session.close()
