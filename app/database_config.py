@@ -17,7 +17,6 @@ from sqlalchemy.types import Date, Time, DateTime
 
 from database_init import *
 from passlib.hash import sha256_crypt
-import datetime
 import traceback
 from PIL import Image, ImageDraw
 import pandas as pd
@@ -4343,7 +4342,7 @@ class Database:
             df = pd.DataFrame(rows)
 
             # Create file name
-            now = datetime.now()
+            now = datetime.datetime.now()
             file_name = f"footfall_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
 
             # Save to data folder
@@ -4504,7 +4503,7 @@ class Database:
             df = pd.DataFrame(data)
 
             # Create file name
-            now = datetime.now()
+            now = datetime.datetime.now()
             file_name = f"dwell_zone_report_{now.strftime('%Y%m%d_%H%M%S')}.csv"
 
             # Save to data folder
