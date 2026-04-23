@@ -7,7 +7,7 @@ os.makedirs('./data/tmp/audio_processing_stage', exist_ok=True)
 
 import json
 from database_config import Database
-from flask import Flask, jsonify, send_from_directory, request,Response,send_file
+from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
 import jwt
 from functools import wraps
@@ -27,10 +27,8 @@ import re
 from dateutil.parser import parse as dateutil_parse
 import config as main_config
 from notify import Notify
-from io import StringIO
-import csv
-import pandas as pd
-from sqlalchemy import text
+
+
 
 
 notify = Notify()
@@ -3118,8 +3116,20 @@ def footfall_report(credentials):
         # Generate report
         result = db.generate_footfall_report(store_id, from_date, to_date,zone_id)
 
+        if not result:
+            return jsonify({
+                'type': 0,
+                'msg': 'No data or internal error occurred'
+            }), 500
+
+        # Handle failure case
         if not result.get("status"):
-            return jsonify({'type': 0, 'msg': result.get("msg", "Failed to generate report")}), 500
+            return jsonify({
+                'type': 0,
+                'msg': result.get("message", "Failed to generate report"),
+                'data': result.get("data", []),
+                'total_records': result.get("total_records", 0)
+            }), 200 
         file_path = result.get("file_path")
 
         if not file_path:
@@ -3214,8 +3224,20 @@ def dwell_zone_report(credentials):
         # Generate report
         result = db.generate_dwell_zone_report(store_id, from_date, to_date,dwell_zone_category_id)
 
+        if not result:
+            return jsonify({
+                'type': 0,
+                'msg': 'No data or internal error occurred'
+            }), 500
+
+        # Handle failure case
         if not result.get("status"):
-            return jsonify({'type': 0, 'msg': result.get("msg", "Failed to generate report")}), 500
+            return jsonify({
+                'type': 0,
+                'msg': result.get("message", "Failed to generate report"),
+                'data': result.get("data", []),
+                'total_records': result.get("total_records", 0)
+            }), 200 
         file_path = result.get("file_path")
 
         if not file_path:
