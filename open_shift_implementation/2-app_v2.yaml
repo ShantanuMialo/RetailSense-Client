@@ -1,0 +1,128 @@
+# ============================================================
+# DEPLOYMENT - retailsense_client
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retailsense-client
+  namespace: retailsense
+  labels:
+    app: retailsense-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: retailsense-client
+  template:
+    metadata:
+      labels:
+        app: retailsense-client
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+      initContainers:
+        - name: wait-for-db
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for PostgreSQL..."
+              until nc -z retailsense-db 5432; do
+                echo "DB not ready... retrying in 3s"
+                sleep 3
+              done
+              echo "DB is ready! Starting app..."
+
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+            capabilities:
+              drop:
+                - ALL
+
+      containers:
+        - name: retailsense-client
+          image: mialo/retailsense:client_aap_v1
+          ports:
+            - containerPort: 9990
+
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+            capabilities:
+              drop:
+                - ALL
+
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: retailsense-db-secret
+                  key: DATABASE_URL
+
+            - name: CUDA_VISIBLE_DEVICES
+              value: "-1"
+
+          volumeMounts:
+            - name: app-data
+              mountPath: /app/data
+              subPath: data
+
+            - name: app-data
+              mountPath: /app/frozen_models
+              subPath: frozen_models
+
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "2"
+            limits:
+              memory: "4Gi"
+              cpu: "4"
+
+      volumes:
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: retailsense-app-pvc
+
+---
+# ============================================================
+# SERVICE - App
+# ============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: retailsense-client-service
+  namespace: retailsense
+spec:
+  selector:
+    app: retailsense-client
+  ports:
+    - port: 9990
+      targetPort: 9990
+
+---
+# ============================================================
+# ROUTE - External Access
+# ============================================================
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: retailsense-client-route
+  namespace: retailsense
+spec:
+  to:
+    kind: Service
+    name: retailsense-client-service
+  port:
+    targetPort: 9990
+  tls:
+    termination: edge

@@ -1,0 +1,139 @@
+# ============================================================
+# SECRET
+# ============================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: retailsense-db-secret
+  namespace: retailsense
+type: Opaque
+stringData:
+  POSTGRESQL_USER: mialo
+  POSTGRESQL_PASSWORD: admin123
+  POSTGRESQL_DATABASE: retailsense_server_new
+  DATABASE_URL: postgresql://mialo:admin123@retailsense-db:5432/retailsense_server_new
+---
+# ============================================================
+# PVC 1 - PostgreSQL Data
+# ============================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: retailsense-db-pvc
+  namespace: retailsense
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+# ============================================================
+# PVC 2 - App Data (data/ + frozen_models/ both go here)
+# ============================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: retailsense-app-pvc
+  namespace: retailsense
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 30Gi
+---
+# ============================================================
+# DEPLOYMENT - PostgreSQL (OpenShift security compliant)
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retailsense-db
+  namespace: retailsense
+  labels:
+    app: retailsense-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: retailsense-db
+  template:
+    metadata:
+      labels:
+        app: retailsense-db
+    spec:
+      securityContext:
+        runAsNonRoot: true                         # fix 2 ✅
+        seccompProfile:
+          type: RuntimeDefault                     # fix 3 ✅
+      containers:
+        - name: retailsense-db
+          image: postgres:15.3
+          ports:
+            - containerPort: 5432
+          securityContext:
+            runAsNonRoot: true                     # fix 2 ✅
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault                 # fix 3 ✅
+            capabilities:
+              drop:
+                - ALL                              # fix 1 ✅
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: retailsense-db-secret
+                  key: POSTGRESQL_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: retailsense-db-secret
+                  key: POSTGRESQL_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: retailsense-db-secret
+                  key: POSTGRESQL_DATABASE
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata   # subdir inside PVC
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1"
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - mialo
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            failureThreshold: 10
+      volumes:
+        - name: db-data
+          persistentVolumeClaim:
+            claimName: retailsense-db-pvc
+---
+# ============================================================
+# SERVICE - PostgreSQL
+# ============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: retailsense-db
+  namespace: retailsense
+spec:
+  selector:
+    app: retailsense-db
+  ports:
+    - port: 5432
+      targetPort: 5432
