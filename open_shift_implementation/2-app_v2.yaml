@@ -64,7 +64,7 @@ spec:
 
       containers:
         - name: retailsense-client
-          image: mialo/retailsense:client_aap_v1
+          image: mialo/retailsense_aap:client_aap_v1_enc
           ports:
             - containerPort: 9990
 
