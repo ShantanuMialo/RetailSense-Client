@@ -179,3 +179,8 @@ Currently working -
  
 	for docker image build without whisperX, the default, use Dockerfile_default 
 
+
+Pyarmor -
+
+	pyarmor obfuscate --recursive --with-license outer --src="app" --output=./app_secure/ main.py storage.py process_behaviours_data.py process_feedbacks.py register_face.py test.py to_run.py
+
