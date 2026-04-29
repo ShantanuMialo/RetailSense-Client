@@ -26,22 +26,7 @@ spec:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 10Gi
----
-# ============================================================
-# PVC 2 - App Data (data/ + frozen_models/ both go here)
-# ============================================================
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: retailsense-app-pvc
-  namespace: retailsense
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 30Gi
+      storage: 50Gi
 ---
 # ============================================================
 # DEPLOYMENT - PostgreSQL (OpenShift security compliant)
@@ -64,22 +49,22 @@ spec:
         app: retailsense-db
     spec:
       securityContext:
-        runAsNonRoot: true                         # fix 2 ✅
+        runAsNonRoot: true                        
         seccompProfile:
-          type: RuntimeDefault                     # fix 3 ✅
+          type: RuntimeDefault                    
       containers:
         - name: retailsense-db
           image: postgres:15.3
           ports:
             - containerPort: 5432
           securityContext:
-            runAsNonRoot: true                     # fix 2 ✅
+            runAsNonRoot: true                    
             allowPrivilegeEscalation: false
             seccompProfile:
-              type: RuntimeDefault                 # fix 3 ✅
+              type: RuntimeDefault                
             capabilities:
               drop:
-                - ALL                              # fix 1 ✅
+                - ALL                             
           env:
             - name: POSTGRES_USER
               valueFrom:
@@ -104,11 +89,11 @@ spec:
               subPath: pgdata
           resources:
             requests:
-              memory: "512Mi"
+              memory: "1Gi"
               cpu: "500m"
             limits:
-              memory: "1Gi"
-              cpu: "1"
+              memory: "2Gi"
+              cpu: "2"
           readinessProbe:
             exec:
               command:
