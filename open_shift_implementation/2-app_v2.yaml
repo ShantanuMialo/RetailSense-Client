@@ -92,6 +92,10 @@ spec:
               mountPath: /app/data
               subPath: data
 
+            - name: app-data
+              mountPath: /app/license.lic
+              subPath: license.lic
+
           resources:
             requests:
               memory: "8Gi"
