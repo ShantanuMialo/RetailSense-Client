@@ -3003,9 +3003,27 @@ def sync_camera_status():
 
 @app.route('/download_report', methods=['GET'])
 def download_report():
-    file_path = str(request.args.get('file_path'))
-    return send_from_directory(os.path.join('data', 'reports'), file_path)
-
+    try:
+        filename = request.args.get('filename')
+ 
+        if not filename:
+            return jsonify({'type': 0, 'msg': 'filename is required'}), 400
+ 
+        reports_dir = os.path.join('data', 'report')
+ 
+        file_path = os.path.join(reports_dir, filename)
+ 
+        if not os.path.exists(file_path):
+            return jsonify({'type': 0, 'msg': 'File not found'}), 404
+ 
+        return send_from_directory(
+            directory=reports_dir,
+            path=filename,
+            as_attachment=True
+        )
+ 
+    except Exception as e:
+        return jsonify({'type': 0, 'msg': str(e)}), 500
 
 
 @app.route("/get_camera_current_status", methods=["GET"])
@@ -3140,7 +3158,7 @@ def footfall_report(credentials):
         return jsonify({
             'type': 1,
             'msg': 'Report generated successfully',
-            'file_path': file_path
+            'file_path': filename
         })
 
     except Exception as e:
@@ -3248,7 +3266,7 @@ def dwell_zone_report(credentials):
         return jsonify({
             'type': 1,
             'msg': 'Dwell_zone report generated successfully',
-            'file': file_path
+            'file': filename
         })
 
     except Exception as e:
