@@ -10,3 +10,4 @@ app/models/
 app/*.txt
 venv/
 app/frozen_models/
+app_secure

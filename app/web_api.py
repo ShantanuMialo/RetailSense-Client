@@ -3273,6 +3273,10 @@ def dwell_zone_report(credentials):
         logger.exception('Error in dwell_zone_report API')
         return jsonify({'type': 0, 'msg': str(e)}), 500
 
+@app.route("/get_current_timestamp", methods=['GET'])
+def get_current_timestamp():
+	print('get_current_timestamp')
+	return jsonify({'timestamp':datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
 
 #addressed the review comments
 
