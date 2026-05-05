@@ -28,8 +28,7 @@ from dateutil.parser import parse as dateutil_parse
 import config as main_config
 from notify import Notify
 
-
-
+from crud_apis_v1 import crud_bp
 
 notify = Notify()
 storage = Storage()
@@ -44,6 +43,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 app = Flask(__name__)
 CORS(app)
+
+app.register_blueprint(crud_bp)
+logger.info("CRUD blueprint registered | prefix=/crudtest/v1")
 
 db = Database()
 
@@ -1757,6 +1759,7 @@ def sync_images():
 @token_required
 def footfall_zone_wise_analysis1(credentials):
     try:
+        api_timestamp = time.time()
         store_id_raw = request.args.get('store_id')
         if not store_id_raw:
             return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
@@ -1802,9 +1805,11 @@ def footfall_zone_wise_analysis1(credentials):
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
         else:
             to_date = datetime.date.today()
-
         # call DB helper and return response as-is
         result = db.footfall_zone_wise_analysis1(store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"])
+
+        logger.info(f"footfall_zone_wise_analysis1 timetaken {time.time()-api_timestamp:.2f}s")
+
         return jsonify(result)
 
     except Exception as e:
@@ -1817,6 +1822,8 @@ def footfall_zone_wise_analysis1(credentials):
 def getEntryExitCount(credentials):
 
     try:
+        api_timestamp = time.time()
+        
         store_id_raw = request.args.get('store_id')
         if not store_id_raw:
             return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
@@ -1867,6 +1874,9 @@ def getEntryExitCount(credentials):
         result = db.footfall_zone_summary(
             store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"]
         )
+        
+        logger.info(f"getEntryExitCount timetaken {time.time()-api_timestamp:.2f}s")
+        
         return jsonify(result)
 
     except Exception as e:
@@ -1895,6 +1905,7 @@ def get_hourly_footfall(credentials):
       "type": 1
     }
     """
+    api_timestamp = time.time()
     up_result = {"type": 1}
     try:
         date_str = request.args.get('date', None)
@@ -1946,6 +1957,9 @@ def get_hourly_footfall(credentials):
         up_result["Data"] = data
         up_result["first_entry_time"] = first_entry_time
         up_result["last_exit_time"] = last_exit_time
+        
+        logger.info(f"getHourlyFootfall timetaken {time.time()-api_timestamp:.2f}s")
+        
         return jsonify(up_result)
 
     except Exception as e:
@@ -1976,6 +1990,7 @@ def footfall_monthly_analysis(credentials):
       }
     """
     try:
+        api_timestamp = time.time()
         store_id_raw = request.args.get('store_id')
         if not store_id_raw:
             return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
@@ -2015,6 +2030,9 @@ def footfall_monthly_analysis(credentials):
 
         # call DB helper
         result = db.footfall_monthly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"])
+
+        logger.info(f"footfall_monthly_analysis timetaken {time.time()-api_timestamp:.2f}s")
+
         return jsonify(result)
 
     except Exception as e:
@@ -2041,6 +2059,8 @@ def footfall_weekly_analysis(credentials):
     }
     """
     try:
+        api_timestamp = time.time()
+        
         store_id_raw = request.args.get('store_id')
         if not store_id_raw:
             return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
@@ -2079,6 +2099,9 @@ def footfall_weekly_analysis(credentials):
             input_date = datetime.date.today()
 
         result = db.footfall_weekly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"])
+        
+        logger.info(f"footfall_weekly_analysis timetaken {time.time()-api_timestamp:.2f}s")
+        
         return jsonify(result)
 
     except Exception as e:
@@ -2105,8 +2128,8 @@ def age_gender_distribution(credentials):
       - Gender is read from event_metadata['gender'] where 0 => Female, 1 => Male.
       - Age buckets:
           Child: 0-12
-          Teen: 13-17
-          Young Adult: 18-24
+          Teen: 13-19
+          Young Adult: 20-24
           Adult: 25-44
           Middle Aged: 45-64
           Senior: 65+
@@ -2120,6 +2143,8 @@ def age_gender_distribution(credentials):
       }
     """
     try:
+        api_timestamp = time.time()
+        
         store_id_raw = request.args.get('store_id')
         if not store_id_raw:
             return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
@@ -2168,6 +2193,9 @@ def age_gender_distribution(credentials):
         result = db.age_gender_distribution(
             store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"]
         )
+        
+        logger.info(f"getDemographics timetaken {time.time()-api_timestamp:.2f}s")
+        
         return jsonify(result)
 
     except Exception as e:
@@ -2178,6 +2206,7 @@ def age_gender_distribution(credentials):
 @token_required
 def footfall_logs(credentials):
     try:
+        api_timestamp = time.time()
         store_id_raw = request.args.get('store_id', '0')
         try:
             store_id = int(store_id_raw)
@@ -2218,6 +2247,9 @@ def footfall_logs(credentials):
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
 
         result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit) #person_types=["other"]
+
+        logger.info(f"raw_logs_footfall_zone timetaken {time.time()-api_timestamp:.2f}s")
+
         return jsonify(result)
 
     except Exception as e:

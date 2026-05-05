@@ -2451,7 +2451,7 @@ class Database:
             footfall_refs = {r.reference_no for r in refs_rows if r.reference_no}
             logger.info(f"#t0 footfall_refs = {len(footfall_refs), footfall_refs}")
 
-            buckets = ["Child", "Teen", "Young Adult", "Adult", "Middle Aged", "Senior"]
+            buckets = ["Child [0-12]", "Teen [13-19]", "Young Adult [20-24]", "Adult [25-44]", "Middle Aged [45-64]", "Senior [65+]"]
             age_map = {b: {"Female": 0, "Male": 0, "Total": 0} for b in buckets}
             gender_totals = {"Female": 0, "Male": 0}
 
@@ -2559,7 +2559,7 @@ class Database:
         except Exception as e:
             logger.exception('Failed to compute age_gender_distribution')
             session.rollback()
-            buckets = ["Child", "Teen", "Young Adult", "Adult", "Middle Aged", "Senior"]
+            buckets = ["Child [0-12]", "Teen [13-19]", "Young Adult [20-24]", "Adult [25-44]", "Middle Aged [45-64]", "Senior [65+]"]
             age_map = {b: {"Female": 0, "Male": 0, "Total": 0} for b in buckets}
             gender_totals = {"Female": 0, "Male": 0}
             return {'Data': {'age': age_map, 'gender': gender_totals}, 'type': 0, 'msg': 'internal error'}
@@ -2777,7 +2777,7 @@ class Database:
                 )
                 time_str = ev.event_time.strftime("%H:%M:%S") if ev.event_time else ""
 
-                logger.info(f"ev.image_paths - {ev.image_paths}")
+                # logger.info(f"ev.image_paths - {ev.image_paths}")
                 dash_image_path = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=False) or ""
                 dash_image_path_thumbnail = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=True),
 
