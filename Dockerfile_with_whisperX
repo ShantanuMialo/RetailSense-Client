@@ -46,8 +46,8 @@ RUN pip install --upgrade pip setuptools==68.0.0 wheel && \
     pip install -r requirements_with_whisperX.txt
     
 # Copy application files
-#COPY ./app/ /app/
-COPY ./app_secure/ /app/
+COPY ./app/ /app/
+#COPY ./app_secure/ /app/
 COPY ./entrypoint_with_whisperX.sh /app/entrypoint_with_whisperX.sh
 COPY ./app/dashboard/ /app/dashboard/
 

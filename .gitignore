@@ -11,3 +11,5 @@ app/*.txt
 venv/
 app/frozen_models/
 app_secure
+app/emotion_models/
+emotion_models/
