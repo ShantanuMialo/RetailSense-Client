@@ -29,11 +29,7 @@ from database_init import (
 )
 
 # ─── Logger ───────────────────────────────────────────────────────────────────
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s | %(message)s",
-)
-logger = logging.getLogger("crud_apis_v1")
+logger = logging.getLogger(__name__)
 
 # ─── Blueprint ────────────────────────────────────────────────────────────────
 crud_bp = Blueprint("crud_v1", __name__, url_prefix="/crudtest/v1")

@@ -467,6 +467,75 @@ class Database:
         finally:
             session.close()
 
+    def get_footfall_zones(self, store_id, camera_id=None):
+        """
+        Get all footfall zones (zones with behaviour_id = 1) for a given store.
+        Optionally filter by camera_id.
+        
+        Returns formatted zone data with camera info, features, and other metadata.
+        """
+        session = self.Session()
+        try:
+            # Query zones for the store with footfall behaviour (behaviour_id = 1)
+            query = session.query(Zone, Camera, ZoneBehaviourAssignment, ZoneBehaviours).join(
+                Camera, Zone.camera_id == Camera.id
+            ).outerjoin(
+                ZoneBehaviourAssignment, and_(
+                    Zone.id == ZoneBehaviourAssignment.zone_id,
+                    ZoneBehaviourAssignment.is_deleted == False
+                )
+            ).outerjoin(
+                ZoneBehaviours, ZoneBehaviourAssignment.behaviour_id == ZoneBehaviours.id
+            ).filter(
+                Camera.store_id == store_id,
+                Zone.is_deleted == False,
+                Camera.is_deleted == False,
+                ZoneBehaviourAssignment.behaviour_id == 1  # Filter for footfall zones (behaviour_id = 1)
+            )
+            
+            # Filter by camera_id if provided
+            if camera_id:
+                query = query.filter(Zone.camera_id == camera_id)
+            
+            results = query.all()
+            
+            # Format the response data
+            formatted_data = []
+            for zone, camera, zba, behaviour in results:
+                # Get features/tags for this zone
+                zone_tags = []
+                zone_tag_names = []
+                tag_assignments = session.query(ZoneTagAssignment).filter(
+                    ZoneTagAssignment.zone_id == zone.id,
+                    ZoneTagAssignment.is_deleted == False
+                ).all()
+                for tag_assn in tag_assignments:
+                    tag = session.query(ZoneTags).filter(ZoneTags.id == tag_assn.tag_id).first()
+                    if tag:
+                        zone_tags.append(str(tag.id))
+                        zone_tag_names.append(tag.name)
+                
+                zone_data = {
+                    'camera_id': camera.id if camera else None,
+                    'camera_name': camera.name if camera else None,
+                    'features_ids': zone_tags,
+                    'features_names': zone_tag_names,
+                    'roi': zone.roi,
+                    'zone_category_id': behaviour.id if behaviour else 1,
+                    'zone_category_name': 'footfall_zone' if behaviour and behaviour.id == 1 else (behaviour.name if behaviour else 'footfall_zone'),
+                    'zone_id': zone.id,
+                    'zone_name': zone.name
+                }
+                formatted_data.append(zone_data)
+            
+            logger.info(f"Found {len(formatted_data)} footfall zones for store_id={store_id}, camera_id={camera_id}")
+            return formatted_data
+        except Exception as e:
+            logger.exception(f'Failed to get footfall zones: {e}')
+            return []
+        finally:
+            session.close()
+
     # CRUD for ZoneBehaviourAssignment
     def create_zone_behaviour_assignment(self, zone_id, behaviour_id, config, created_by):
         session = self.Session()
@@ -1553,7 +1622,6 @@ class Database:
         finally:
             session.close()
             
-            
     def add_event(self, store_id:int, payload: dict) -> Optional[int]:
         """
         Insert event into Events table.
@@ -2449,7 +2517,7 @@ class Database:
 
             refs_rows = q_refs.all()
             footfall_refs = {r.reference_no for r in refs_rows if r.reference_no}
-            logger.info(f"#t0 footfall_refs = {len(footfall_refs), footfall_refs}")
+            # logger.info(f"#t0 footfall_refs = {len(footfall_refs), footfall_refs}")
 
             buckets = ["Child [0-12]", "Teen [13-19]", "Young Adult [20-24]", "Adult [25-44]", "Middle Aged [45-64]", "Senior [65+]"]
             age_map = {b: {"Female": 0, "Male": 0, "Total": 0} for b in buckets}
@@ -2476,7 +2544,7 @@ class Database:
             # --- end person_type filter ---
 
             refs_to_consider = result = [x for x in footfall_refs if x not in footfall_emp_refs]
-            logger.info(f"#t2 refs_to_consider={len(refs_to_consider), refs_to_consider}")
+            # logger.info(f"#t2 refs_to_consider={len(refs_to_consider), refs_to_consider}")
             
             q_age = session.query(Events).filter(
                 Events.store_id == store_id,
@@ -2499,17 +2567,17 @@ class Database:
                 except Exception:
                     return None
                 if a <= 12:
-                    return "Child"
+                    return "Child [0-12]"
                 if 13 <= a <= 19:
-                    return "Teen"
+                    return "Teen [13-19]"
                 if 20 <= a <= 24:
-                    return "Young Adult"
+                    return "Young Adult [20-24]"
                 if 25 <= a <= 44:
-                    return "Adult"
+                    return "Adult [25-44]"
                 if 45 <= a <= 64:
-                    return "Middle Aged"
+                    return "Middle Aged [45-64]"
                 if a >= 65:
-                    return "Senior"
+                    return "Senior [65+]"
                 return None
 
             for ev in age_events:
@@ -3345,11 +3413,13 @@ class Database:
             if not organization_id:
                 result = session.query(Stores.id,Stores.name,Organizations.id,Organizations.name)\
                         .join(Organizations, Organizations.id==Stores.organization_id)\
+                            .filter(Stores.is_deleted==False)\
                         .all()
 
             else:
                 result = session.query(Stores.id,Stores.name,Organizations.id,Organizations.name)\
                         .join(Organizations, Organizations.id==Stores.organization_id)\
+                            .filter(Stores.is_deleted==False)\
                         .filter(Stores.organization_id == organization_id).all()
 
             for st_id,st_name,org_id,org_name in result:
@@ -4558,3 +4628,13 @@ class Database:
         finally:
             session.close()
             
+    def get_organizations(self):
+        session = self.Session()
+        try:
+            organizations = session.query(Organizations).filter(Organizations.is_deleted == False).all()
+            return [{"value": org.id, "label": org.name} for org in organizations]
+        except Exception as e:
+            logger.exception(f"Failed to get organizations - {e}")
+            return []
+        finally:
+            session.close()

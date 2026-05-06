@@ -1613,6 +1613,51 @@ def get_all_zones():
         logger.exception('Error in get_all_zones')
         return jsonify({'data': [], 'status': 0, 'error': str(e)})
 
+# Get footfall zones for a store (zones with behaviour_id = 1)
+@app.route('/get_footfall_zones', methods=['GET'])
+@token_required
+def get_footfall_zones(credentials):
+    """
+    Get all footfall zones for a given store.
+    Query parameters:
+        - store_id (required): integer
+        - camera_id (optional): integer
+    
+    Returns zones with behaviour_id = 1 (footfall zones)
+    """
+    try:
+        store_id = request.args.get('store_id')
+        camera_id = request.args.get('camera_id')
+        
+        # Validate store_id
+        if not store_id:
+            logger.warning('get_footfall_zones: store_id is required')
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        
+        try:
+            store_id = int(store_id)
+        except (ValueError, TypeError):
+            logger.warning(f'get_footfall_zones: Invalid store_id: {store_id}')
+            return jsonify({'type': 0, 'msg': 'store_id must be an integer'}), 400
+        
+        # Convert camera_id to int if provided
+        if camera_id:
+            try:
+                camera_id = int(camera_id)
+            except (ValueError, TypeError):
+                logger.warning(f'get_footfall_zones: Invalid camera_id: {camera_id}')
+                return jsonify({'type': 0, 'msg': 'camera_id must be an integer'}), 400
+        
+        # Get footfall zones from database
+        data = db.get_footfall_zones(store_id, camera_id)
+        
+        logger.info(f'Successfully retrieved {len(data)} footfall zones for store_id={store_id}')
+        return jsonify({'data': data, 'type': 1}), 200
+        
+    except Exception as e:
+        logger.exception(f'Error in get_footfall_zones: {str(e)}')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
+
 # Get all ZoneBehaviourAssignments
 @app.route('/zone_behaviour_assignments/all', methods=['GET'])
 def get_all_zone_behaviour_assignments():
@@ -3309,6 +3354,12 @@ def dwell_zone_report(credentials):
 def get_current_timestamp():
 	print('get_current_timestamp')
 	return jsonify({'timestamp':datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+
+@app.route("/getOrganization", methods=['GET'])
+def get_organizations():
+    # get_organization_id_by_role_id
+    data = db.get_organizations()
+    return jsonify({'data': data})
 
 #addressed the review comments
 
