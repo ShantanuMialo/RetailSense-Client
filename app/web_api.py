@@ -1665,6 +1665,51 @@ def get_footfall_zones(credentials):
         logger.exception(f'Error in get_footfall_zones: {str(e)}')
         return jsonify({'type': 0, 'msg': str(e)}), 500
 
+# Get dwell zones for a store (zones with behaviour_id = 2)
+@app.route('/get_dwell_zone_category', methods=['GET'])
+@token_required
+def get_dwell_zone_category(credentials):
+    """
+    Get all dwell zones for a given store.
+    Query parameters:
+        - store_id (required): integer
+        - camera_id (optional): integer
+    
+    Returns zones with behaviour_id = 2 (dwell zones)
+    """
+    try:
+        store_id = request.args.get('store_id')
+        camera_id = request.args.get('camera_id')
+        
+        # Validate store_id
+        if not store_id:
+            logger.warning('get_dwell_zone_category: store_id is required')
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        
+        try:
+            store_id = int(store_id)
+        except (ValueError, TypeError):
+            logger.warning(f'get_dwell_zone_category: Invalid store_id: {store_id}')
+            return jsonify({'type': 0, 'msg': 'store_id must be an integer'}), 400
+        
+        # Convert camera_id to int if provided
+        if camera_id:
+            try:
+                camera_id = int(camera_id)
+            except (ValueError, TypeError):
+                logger.warning(f'get_dwell_zone_category: Invalid camera_id: {camera_id}')
+                return jsonify({'type': 0, 'msg': 'camera_id must be an integer'}), 400
+        
+        # Get dwell zones from database
+        data = db.get_dwell_zones(store_id, camera_id)
+        
+        logger.info(f'Successfully retrieved {len(data)} dwell zones for store_id={store_id}')
+        return jsonify({'data': data, 'type': 1}), 200
+        
+    except Exception as e:
+        logger.exception(f'Error in get_dwell_zone_category: {str(e)}')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
+
 # Get all ZoneBehaviourAssignments
 @app.route('/zone_behaviour_assignments/all', methods=['GET'])
 def get_all_zone_behaviour_assignments():

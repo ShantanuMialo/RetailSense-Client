@@ -536,6 +536,75 @@ class Database:
         finally:
             session.close()
 
+    def get_dwell_zones(self, store_id, camera_id=None):
+        """
+        Get all dwell zones (zones with behaviour_id = 2) for a given store.
+        Optionally filter by camera_id.
+        
+        Returns formatted zone data with camera info, features, and other metadata.
+        """
+        session = self.Session()
+        try:
+            # Query zones for the store with dwell behaviour (behaviour_id = 2)
+            query = session.query(Zone, Camera, ZoneBehaviourAssignment, ZoneBehaviours).join(
+                Camera, Zone.camera_id == Camera.id
+            ).outerjoin(
+                ZoneBehaviourAssignment, and_(
+                    Zone.id == ZoneBehaviourAssignment.zone_id,
+                    ZoneBehaviourAssignment.is_deleted == False
+                )
+            ).outerjoin(
+                ZoneBehaviours, ZoneBehaviourAssignment.behaviour_id == ZoneBehaviours.id
+            ).filter(
+                Camera.store_id == store_id,
+                Zone.is_deleted == False,
+                Camera.is_deleted == False,
+                ZoneBehaviourAssignment.behaviour_id == 2  # Filter for dwell zones (behaviour_id = 2)
+            )
+            
+            # Filter by camera_id if provided
+            if camera_id:
+                query = query.filter(Zone.camera_id == camera_id)
+            
+            results = query.all()
+            
+            # Format the response data
+            formatted_data = []
+            for zone, camera, zba, behaviour in results:
+                # Get features/tags for this zone
+                zone_tags = []
+                zone_tag_names = []
+                tag_assignments = session.query(ZoneTagAssignment).filter(
+                    ZoneTagAssignment.zone_id == zone.id,
+                    ZoneTagAssignment.is_deleted == False
+                ).all()
+                for tag_assn in tag_assignments:
+                    tag = session.query(ZoneTags).filter(ZoneTags.id == tag_assn.tag_id).first()
+                    if tag:
+                        zone_tags.append(str(tag.id))
+                        zone_tag_names.append(tag.name)
+                
+                zone_data = {
+                    'camera_id': camera.id if camera else None,
+                    'camera_name': camera.name if camera else None,
+                    'features_ids': zone_tags,
+                    'features_names': zone_tag_names,
+                    'roi': zone.roi,
+                    'zone_category_id': behaviour.id if behaviour else 2,
+                    'zone_category_name': 'dwell_zone' if behaviour and behaviour.id == 2 else (behaviour.name if behaviour else 'dwell_zone'),
+                    'zone_id': zone.id,
+                    'zone_name': zone.name
+                }
+                formatted_data.append(zone_data)
+            
+            logger.info(f"Found {len(formatted_data)} dwell zones for store_id={store_id}, camera_id={camera_id}")
+            return formatted_data
+        except Exception as e:
+            logger.exception(f'Failed to get dwell zones: {e}')
+            return []
+        finally:
+            session.close()
+
     # CRUD for ZoneBehaviourAssignment
     def create_zone_behaviour_assignment(self, zone_id, behaviour_id, config, created_by):
         session = self.Session()
@@ -1817,6 +1886,7 @@ class Database:
         
         session = self.Session()
         try:
+            # logger.info(f"footfall_zone_summary - store_id: {store_id}, from_date: {from_date}, to_date: {to_date}, zone_id: {zone_id}, person_types: {person_types}")
             q = session.query(Events).filter(
                 Events.store_id == store_id,
                 Events.is_deleted == False,
@@ -1830,6 +1900,8 @@ class Database:
             events = q.all()
             events_visitors = q.all()
             events_emp = q.all()
+            
+            # logger.info(f"footfall_zone_summary - total events fetched: {len(events), len(events_visitors), len(events_emp)}")
 
             # --- person_type filter ---
             if person_types is not None:
@@ -1840,6 +1912,8 @@ class Database:
                         Events.store_id == store_id,
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
+                        func.date(Events.event_date) >= from_date,
+                        func.date(Events.event_date) <= to_date,
                         Events.reference_no.in_(list(ref_nos)),
                         Events.event_metadata['person_type'].astext.notin_(person_types),
                         Events.event_metadata['processing_flag'].as_integer() == 2
@@ -1851,6 +1925,8 @@ class Database:
                         Events.store_id == store_id,
                         Events.behaviour_id == 3,
                         Events.is_deleted == False,
+                        func.date(Events.event_date) >= from_date,
+                        func.date(Events.event_date) <= to_date,
                         Events.reference_no.in_(list(ref_nos)),
                         Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
@@ -1863,16 +1939,20 @@ class Database:
                                 try:
                                     meta = json.loads(ev.event_metadata)
                                 except Exception:
-                                    meta = {}
+                                    meta = {}   
                         emp_id = meta.get('employee_id') if isinstance(meta, dict) else None
                         if emp_id and ev.reference_no:
                             valid_ref_nos.add(ev.reference_no)
 
                 else:
                     valid_ref_nos = set()
+                    
+                # logger.info(f"footfall_zone_summary - valid_ref_nos count after person_type filter: {len(valid_ref_nos)}")
 
-                events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_zone_summary after person_type filter - {len(events)}")
+                if valid_ref_nos:
+                    events = [e for e in events if e.reference_no in valid_ref_nos]
+
+                # logger.info(f"footfall_zone_summary after person_type filter - {len(events)}")
             # --- end person_type filter ---
 
             entry_count = 0
@@ -1937,6 +2017,7 @@ class Database:
             period_days = (to_date - from_date).days + 1
             prev_to = from_date - datetime.timedelta(days=1)
             prev_from = prev_to - datetime.timedelta(days=period_days - 1)
+            # logger.info(f"footfall_zone_summary - prev_from: {prev_from}, prev_to: {prev_to}")
 
             q_prev = session.query(Events).filter(
                 Events.store_id == store_id,
@@ -1949,6 +2030,8 @@ class Database:
                 q_prev = q_prev.filter(Events.zone_id == zone_id)
 
             prev_events = q_prev.all()
+            
+            # logger.info(f"footfall_zone_summary - prev_events count: {len(prev_events)}")
 
             # apply same person_type filter to prev_events
             if person_types is not None:
@@ -1958,6 +2041,8 @@ class Database:
                         Events.store_id == store_id,
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
+                        func.date(Events.event_date) >= prev_from,
+                        func.date(Events.event_date) <= prev_to,
                         Events.reference_no.in_(list(prev_ref_nos)),
                         Events.event_metadata['person_type'].astext.in_(person_types),
                         Events.event_metadata['processing_flag'].as_integer() == 2
@@ -1965,7 +2050,11 @@ class Database:
                     prev_valid_ref_nos = {row.reference_no for row in prev_behaviour6_rows}
                 else:
                     prev_valid_ref_nos = set()
-                prev_events = [e for e in prev_events if e.reference_no in prev_valid_ref_nos]
+                
+                if prev_valid_ref_nos:
+                    prev_events = [e for e in prev_events if e.reference_no in prev_valid_ref_nos]
+
+            # logger.info(f"footfall_zone_summary - prev_events count after filtering with person_types: {len(prev_events)}")
 
             prev_entry_count = 0
             for ev in prev_events:
@@ -1994,6 +2083,8 @@ class Database:
                     except Exception:
                         pass
 
+            # logger.info(f"footfall_zone_summary - prev_entry_count: {prev_entry_count}")
+            
             growth_percentage = "0.0"
             try:
                 if prev_entry_count == 0:
