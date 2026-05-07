@@ -1731,6 +1731,7 @@ def get_camera_config():
 @app.route("/event_log_sync", methods=["POST"])
 def event_log_sync():
     try:
+        # api_timestamp = time.time()
         data = request.get_json(force=True)
         # handle double-encoded JSON string
         if isinstance(data, str):
@@ -1768,6 +1769,8 @@ def event_log_sync():
             flag = db.add_event(store_id, ev_payload)
             if flag:
                 added_keys.append(record.get("id"))
+
+        # logger.info(f"event_log_sync timetaken {time.time()-api_timestamp:.2f}s")
 
         if added_keys:
             return jsonify({'type': 1, 'keys': added_keys})

@@ -100,9 +100,31 @@ behaviour_id - 5 - {"processing_flag": 1, "each_frame_processing": false}
 
 behaviour_id - 6 - {"processing_flag": 1, "each_frame_processing": false, "staff_interaction_flag": false}
 
+```
 
+For creating new organization with new user - Can acheived from the database insert statements
 
 ```
+
+1. Create new organization
+2. Create new stores
+3. Create new user
+4. Create new role
+5. Create new user_role_mapping
+6. Create new access
+
+```
+
+For creating the super admin - 
+
+```
+Create a new role for super admin
+create new user for super admin
+create user_role_mapping
+create new access row/record with organization_id as Nune/null
+```
+
+Each unique role_id should have access to only one organization
 
 For adding feedback question in the database-
 
