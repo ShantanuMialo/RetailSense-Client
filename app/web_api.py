@@ -91,6 +91,7 @@ def token_required(f):
             access_level_data = db.get_raw_access_levels()
 
             user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id=0)
+            logger.info(f"User {credentials['user_id']} belongs to organization {user_organization_id} with store permissions: {user_store_permission}")
 
             credentials['user_organization_id'] = user_organization_id
             credentials['user_store_permission'] = user_store_permission
@@ -196,27 +197,33 @@ def login_check():
 @app.route('/getAccessLevels', methods=['GET'])
 @token_required
 def get_access_levels(credentials):
-    store_id = int(request.args.get('store_id')) # store_id is necessary and it should not be 0
-    #print('input', credentials['user_id'], store_id)
-    #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
-    user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
-    #print('user_organization_id', user_organization_id, user_store_permission)
+    try:
+        store_id = int(request.args.get('store_id')) # store_id is necessary and it should not be 0
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        logger.info(f"Fetching access levels for user_id={credentials['user_id']} on store_id={store_id}")
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+        logger.info(f"User organization ID: {user_organization_id}, User store permissions: {user_store_permission}")
 
-    if user_organization_id != None:
-        #print('user_store_permission, user_store_permission')
-        if user_store_permission:
-            user_stores = list(user_store_permission.keys())
-            #print('?', user_stores, store_id)
-            if store_id not in user_stores:
-                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
-        else:
-            return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+        if user_organization_id != None:
+            #print('user_store_permission, user_store_permission')
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                #print('?', user_stores, store_id)
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
 
-    #elif user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
-    #    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
-
-    data = db.get_access_levels(credentials['user_id'], user_organization_id, store_id)
-    return jsonify({'data':data})
+        #elif user_organization_id == None and not user_store_permission:#If the store_id is not created or belongs to other organization
+        #    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+        
+        data = db.get_access_levels(credentials['user_id'], user_organization_id, store_id)
+        logger.info(f"access level data fetched successfully: {data}")
+        return jsonify({'data':data})
+    
+    except Exception as e:
+        logger.exception(f"Error in get_access_levels: {e}")
+        return jsonify({'type':0, 'msg':'An error occurred while fetching access levels'})
 
 @app.route('/addRole', methods=['POST'])
 @token_required

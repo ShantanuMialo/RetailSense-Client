@@ -46,11 +46,11 @@ def generate_duration_event_time(base_date):
 
 def generate_duration_events(db, store_id, zone_id, camera_id, behaviour_id, days=90):
     now = datetime.now()
-    start_date = now - timedelta(days=days)
+    start_date = now #- timedelta(days=days)
 
     total_inserted = 0
 
-    for day in range(days+1):
+    for day in range(days):
         base_date = start_date + timedelta(days=day)
 
         # vary events per day
@@ -96,12 +96,39 @@ def generate_duration_events(db, store_id, zone_id, camera_id, behaviour_id, day
         print(f"📅 {base_date.date()} -> {events_today} duration events")
 
     print(f"\n✅ Total duration events inserted: {total_inserted}")
-    
+
+generate_duration_events(
+    db=db,
+    store_id=4,
+    camera_id=6,
+    zone_id=3,
+    behaviour_id=2,  # e.g. dwell behaviour
+    days=1
+)
+
+generate_duration_events(
+    db=db,
+    store_id=4,
+    camera_id=7,
+    zone_id=4,
+    behaviour_id=2,  # e.g. dwell behaviour
+    days=1
+)
+
+generate_duration_events(
+    db=db,
+    store_id=4,
+    camera_id=8,
+    zone_id=5,
+    behaviour_id=2,  # e.g. dwell behaviour
+    days=1
+)
+
 generate_duration_events(
     db=db,
     store_id=4,
     camera_id=9,
     zone_id=6,
     behaviour_id=2,  # e.g. dwell behaviour
-    days=90
+    days=1
 )

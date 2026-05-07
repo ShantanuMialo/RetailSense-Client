@@ -776,6 +776,7 @@ class Database:
         session = self.Session()
         output = {}#{'read':False, 'write':False, 'delete':False}
         organization_id = None
+        # logger.info(f'Checking permissions for user_id={user_id} on store_id={store_id}')
         try:
             current_user_role_data = session.query(UserRoleMapping).filter(UserRoleMapping.user_id==user_id).first()
             current_user_role_id = current_user_role_data.role_id
