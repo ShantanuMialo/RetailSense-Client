@@ -1,3 +1,6 @@
+# Common Parameters
+ORGANIZATION_ID = 3
+
 # Models Parameters
 
 MODEL_LOAD_FLAG = True

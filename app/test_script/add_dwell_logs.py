@@ -9,7 +9,7 @@ db = Database()
 
 def random_bboxes():
     boxes = []
-    for _ in range(random.randint(2, 4)):
+    for _ in range(1): #random.randint(2, 4)
         x1 = random.randint(0, 1500)
         y1 = random.randint(0, 800)
         x2 = x1 + random.randint(50, 400)

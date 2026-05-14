@@ -60,6 +60,20 @@ class Database:
         finally:
             session.close()
 
+    def get_stores_by_organization_id(self, organization_id):
+        session = self.Session()
+        try:
+            stores = session.query(Stores).filter(
+                Stores.organization_id == organization_id,
+                Stores.is_deleted == False
+            ).all()
+            return [
+                {c.name: getattr(store, c.name) for c in Stores.__table__.columns}
+                for store in stores
+            ]
+        finally:
+            session.close()
+
     def get_all_devices(self):
         session = self.Session()
         try:
@@ -160,6 +174,7 @@ class Database:
             return tags
         finally:
             session.close()
+
     # CRUD for Organizations
     def create_organization(self, name, created_by):
         session = self.Session()
@@ -4172,9 +4187,10 @@ class Database:
             result = session.query(PersonType)
                 
             for row in result:
-                embedding = eval(row.embedding)
-                employee_embeddings.append(embedding)
-                person_type.append(row.person_type_name)
+                if row.embedding is not None:
+                    embedding = eval(row.embedding)
+                    employee_embeddings.append(embedding)
+                    person_type.append(row.person_type_name)
         except Exception as e:
             logger.exception(f'Failed to get employee embeddings - {e}')
             session.rollback()
@@ -4730,3 +4746,133 @@ class Database:
             return []
         finally:
             session.close()
+
+    def get_events_by_date_and_behaviours(self, store_id=None, date=None, behaviour_ids=None):
+        
+        if date is None:
+            date = datetime.date.today()
+        
+        session = self.Session()
+        
+        try:
+            if behaviour_ids is None:
+                all_behaviours = session.query(ZoneBehaviours).all()
+                behaviour_ids = [b.id for b in all_behaviours]
+
+            query = session.query(Events, EventsPersonEmbeddings).outerjoin(
+                EventsPersonEmbeddings,
+                Events.id == EventsPersonEmbeddings.event_id
+            ).filter(
+                func.date(Events.event_date) == date,
+                Events.behaviour_id.in_(behaviour_ids),
+                Events.is_deleted == False
+            )
+            
+            if store_id:
+                query = query.filter(Events.store_id == store_id)
+                
+            rows = query.all()
+            
+            result = []
+            for event, emb in rows:
+                event_dict = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
+                event_dict['event_person_embedding'] = None
+                if emb:
+                    event_dict['event_person_embedding'] = emb.embedding
+                result.append(event_dict)
+                
+            return result
+        
+        except Exception as e:
+            logger.exception(f"Error fetching events by date and behaviours - {e}")
+            
+            return []
+        
+        finally:
+            session.close()
+
+    def get_events_for_embedding(self, store_id=None, date=None, limit=None, latest=True):
+        session = self.Session()
+        try:
+            query = session.query(Events).filter(
+                or_(
+                        Events.is_embeddings_saved == False,
+                        Events.is_embeddings_saved == None
+                    ),
+                Events.is_deleted == False
+            )
+            
+            if store_id:
+                query = query.filter(Events.store_id == store_id)
+
+            if date is not None:
+                if isinstance(date, str):
+                    try:
+                        date = datetime.datetime.fromisoformat(date).date()
+                    except ValueError:
+                        date = timestamp_parse(date).date()
+                elif isinstance(date, datetime.datetime):
+                    date = date.date()
+
+                query = query.filter(func.date(Events.event_date) == date)
+
+            if latest:
+                query = query.order_by(Events.event_date.desc(), Events.id.desc())
+            else:
+                query = query.order_by(Events.event_date.asc(), Events.id.asc())
+
+            if limit is not None:
+                query = query.limit(limit)
+
+            events = query.all()
+            result = []
+            for event in events:
+                event_dict = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
+                result.append(event_dict)
+
+            return result
+        except Exception as e:
+            logger.exception(f"Error fetching embedding events - {e}")
+            return []
+        finally:
+            session.close()
+
+    def save_event_person_embedding(self, event_id, embedding):
+        session = self.Session()
+        try:
+            event = session.query(Events).filter_by(id=event_id, is_deleted=False).first()
+            if not event:
+                logger.warning(f"Event not found or deleted for event_id={event_id}")
+                return None
+
+            record = EventsPersonEmbeddings(event_id=event_id, embedding=embedding)
+            session.add(record)
+            event.is_embeddings_saved = True
+            session.commit()
+            session.refresh(record)
+            return record.id
+        
+        except Exception as e:
+            logger.exception(f"Failed to save event person embedding - {e}")
+            session.rollback()
+            return None
+        
+        finally:
+            session.close()
+
+    def save_unique_person_embeddings(self, unique_reference_nos):
+        try:
+            session = self.Session()
+            
+            for log_id, unique_reference_no in unique_reference_nos.items():
+                events = session.query(Events).filter(Events.id == log_id, Events.is_deleted == False).first()
+                if events:
+                    events.unique_reference_no = unique_reference_no
+
+            session.commit()
+            return True
+        
+        except Exception as e:
+            logger.exception(f"Failed to save unique person embeddings - {e}")
+            session.rollback()
+            return False

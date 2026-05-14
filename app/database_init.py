@@ -147,7 +147,9 @@ class Events(Base):
     event_time = Column(Time)
     image_paths = Column(String)
     event_metadata = Column(JSONB)  # Additional metadata for the event
-    reference_no = Column(String)
+    reference_no = Column(String) # for finding unique person across different events occurs in a timestamp
+    unique_reference_no = Column(String) # for finding unique person across different events occurs in different timestamp [finding unique person across different timestamp]
+    is_embeddings_saved = Column(Boolean, default=False) # whether the person embeddings for the event has been saved or not
     
     name = Column(VARCHAR(50))
     code = Column(VARCHAR(50))
@@ -158,6 +160,13 @@ class Events(Base):
     modified_at = Column(DateTime, default=datetime.datetime.now)
     is_deleted = Column(Boolean, default=False)  # Soft delete flag
 
+class EventsPersonEmbeddings(Base):
+    __tablename__ = 'events_person_embeddings'
+    __table_args__ = {'extend_existing': True}
+    id = Column(Integer, primary_key=True)
+    event_id = Column(Integer)
+    embedding = Column(String)
+    
 class PersonType(Base):
     __tablename__ = 'person_type'
     __table_args__ = {'extend_existing': True}

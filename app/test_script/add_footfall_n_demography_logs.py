@@ -20,7 +20,7 @@ def random_bbox():
 
 def random_bboxes():
     boxes = []
-    for _ in range(random.randint(2, 5)):
+    for _ in range(1): #random.randint(2, 5)
         boxes.append([
             random.randint(0, 1500),
             random.randint(0, 800),
