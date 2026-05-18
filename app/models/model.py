@@ -113,22 +113,23 @@ class Model:
     def classify_gender(self, person_image):
         # {0:"Male", 1:"Female"}
         if not self.gender_face_classifier_flag:
-            genders, agelist, _ = self.gender_classifier.classify_without_face_img([person_image])
+            genders, agelist, _ = self.gender_classifier.classify_without_face_img([person_image]) # age_n_gender model takes bgr image
             return genders, agelist
         else:
-            face_images, face_boxes, face_confs, face_landmarks, face_time = self.face_detector.detect(person_image)
+            face_images, face_boxes, face_confs, face_landmarks, face_time = self.face_detector.detect(person_image[:, :, ::-1])
             if face_images:
                 logger.info(f"face is detected for the age_n_gender model")
                 max_face_conf_index = np.argmax(face_confs)
 
                 face_image, face_box, face_conf, face_landmark = \
                     face_images[max_face_conf_index], face_boxes[max_face_conf_index], face_confs[max_face_conf_index], face_landmarks[max_face_conf_index]
-
-                genders, agelist, _ = self.gender_classifier.classify_with_face_img([face_image], [person_image])
+                
+                face_image = cv2.cvtColor(face_image, cv2.COLOR_RGB2BGR)
+                genders, agelist, _ = self.gender_classifier.classify_with_face_img([face_image], [person_image]) # age_n_gender model takes bgr image
                 return genders, agelist
             else:
                 logger.info(f"face is not detected for the age_n_gender model")
-                genders, agelist, _ = self.gender_classifier.classify_without_face_img([person_image])
+                genders, agelist, _ = self.gender_classifier.classify_without_face_img([person_image]) # age_n_gender model takes bgr image
                 #return None, []
                 return genders, agelist
     

@@ -5433,6 +5433,8 @@ class Database:
                                 break
                 grouped = {k: v for k, v in grouped.items() if k in valid_groups}
 
+            logger.info(f"get_shopper_journey - grouped after filter the employees - {len(grouped)}")
+
             result_groups = []
             total_duration_seconds = 0.0
             groups_with_check_zone = 0
@@ -5445,10 +5447,12 @@ class Database:
                 ))
 
                 if not events:
+                    logger.info(f"get_shopper_journey - no events {len(events)}")
                     continue
 
-                if events[0].get('behaviour_id') != 1 or events[-1].get('behaviour_id') != 1:
-                    continue
+                # if events[0].get('behaviour_id') != 1 or events[-1].get('behaviour_id') != 1:
+                #     logger.info(f"get_shopper_journey - no events because the 1st and last behaviour id is not footfall")
+                #     continue
 
                 zone_data = []
                 group_duration = 0.0

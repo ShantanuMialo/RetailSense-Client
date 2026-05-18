@@ -22,7 +22,7 @@ MODEL_LOAD_FLAG = True
 # Age and Gender PARAMETERS
 AGE_N_GENDER_FLAG = True # to run and load the age n gender model
 GENDER_CLASSIFIER = './frozen_models/model_imdb_cross_person_4.22_99.46.pth.tar'
-GENDER_CLASSIFIER_FACE_IMG = False
+GENDER_CLASSIFIER_FACE_IMG = True
 
 # Person ReID PARAMETERS
 PERSON_TYPE_DATA_FLAG = True # to run and load the person type model

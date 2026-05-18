@@ -121,7 +121,7 @@ class GenderClassifier():
             print("utk")
             model_input = person_input
         if 'imdb' in str(self.model_path.split('/')[-1]):
-            print("imdb")
+            # print("imdb")
             model_input = torch.cat((face_input, person_input), dim=1)
 
         preds = self.sess2.inference(model_input=model_input)
