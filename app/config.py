@@ -1,7 +1,7 @@
 # Unique Visitors Parameters
-ORGANIZATION_ID = 3
-UNIQUE_VISITORS_FLAG = True
-PROCESSING_INTERVAL = 60*60 # in seconds
+ORGANIZATION_ID = 1
+UNIQUE_VISITORS_FLAG = False
+PROCESSING_INTERVAL = 60*2 # in seconds
 PROCESSING_BEHAVIOURS = [0] # list of necessary behaviours to process and find unique visitors
                             #0 for all, 1 for footfall, 2 for dwell, .. as per the ZoneBehaviours table in the database 
 PROCESSING_ZONES = {
@@ -12,7 +12,7 @@ PROCESSING_ZONES = {
 }
 
 # Process Data
-process_data_event_flag = True
+process_data_event_flag = False
 process_data_event_interval = 60*10 # in seconds
 
 # Models Parameters

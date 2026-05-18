@@ -79,7 +79,7 @@ class Person:
         logger.info(f'Loading Person ReID model... - {detection_model, PERSON_REID}')
         self.model = YOLO(detection_model)
         self.person_reid = PersonReID(PERSON_REID)
-        logger.info(f'Person ReID model loaded successfully - {self.model, self.person_reid}')
+        # logger.info(f'Person ReID model loaded successfully - {self.model, self.person_reid}')
 
     def crop_persons_from_image(self, img: np.ndarray, conf_thresh: float = 0.5):
         """

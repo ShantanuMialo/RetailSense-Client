@@ -591,7 +591,7 @@ class ProcessBehavioursData:
                     for stores_datum in stores_data:
                         self.process_person_embeddings(stores_datum)
 
-                    if True:# time.time()-self.unique_visitors_timestamp >= config.PROCESSING_INTERVAL:
+                    if time.time()-self.unique_visitors_timestamp >= config.PROCESSING_INTERVAL:
                         # process the logs and find the unique person
                         # for stores_datum in stores_data:
                         for store_id, zone_data in config.PROCESSING_ZONES.items():

@@ -5196,8 +5196,8 @@ class Database:
                         
             for result in results:
                 
-                logger.info(f"result.Events.reference_no - {result.Events.reference_no, result.Events.behaviour_id}")
-                logger.info(f"result.Events.event_metadata - {result.Events.event_metadata}")
+                # logger.info(f"result.Events.reference_no - {result.Events.reference_no, result.Events.behaviour_id}")
+                # logger.info(f"result.Events.event_metadata - {result.Events.event_metadata}")
                 meta = {}
                 if result.Events.event_metadata:
                     if isinstance(result.Events.event_metadata, dict):
@@ -5388,7 +5388,8 @@ class Database:
                     'average_time': 0,
                     'no_of_groups_have_check_zone_id': 0,
                     'no_of_groups_do_not_have_check_zone_id': 0,
-                    'data': []
+                    'data': [],
+                    'msg': 'target date is not provided'
                 }
 
             session = self.Session()
@@ -5400,7 +5401,9 @@ class Database:
                     func.date(Events.event_date) == target_date,
                     Events.unique_reference_no.isnot(None),
                     Events.unique_reference_no != ''
-                ).order_by(Events.event_date.asc(), Events.event_time.asc())
+                ).order_by(Events.event_date.desc(), Events.event_time.desc())
+            
+            logger.info(f'#t1 - {query.count()}')
 
             rows = []
             for event, zone_name in query.all():
@@ -5411,6 +5414,8 @@ class Database:
             grouped = {}
             for row in rows:
                 grouped.setdefault(row['unique_reference_no'], []).append(row)
+                
+            logger.info(f'#grouped - {len(grouped)}')
 
             if person_types is not None:
                 if isinstance(person_types, str):
@@ -5504,7 +5509,8 @@ class Database:
                 'average_time': 0,
                 'no_of_groups_have_check_zone_id': 0,
                 'no_of_groups_do_not_have_check_zone_id': 0,
-                'data': []
+                'data': [],
+                'msg': 'not successfull data extraction'
             }
         finally:
             try:
