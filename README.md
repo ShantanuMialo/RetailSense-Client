@@ -204,5 +204,4 @@ Currently working -
 
 Pyarmor -
 
-	pyarmor obfuscate --recursive --with-license outer --src="app" --output=./app_secure/ main.py storage.py process_behaviours_data.py process_feedbacks.py register_face.py test.py to_run.py
-
+	pyarmor obfuscate --recursive --with-license outer --src="app" --output=./app_secure/ main.py storage.py process_behaviours_data.py process_feedbacks.py register_face.py test.py to_run.py process_data.py

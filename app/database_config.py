@@ -1974,8 +1974,8 @@ class Database:
             
             logger.info(f"footfall_zone_summary - total events fetched: {len(events), len(events_visitors), len(events_emp)}")
             
-            for ev in events_visitors:
-                print('#t1', ev.id)
+            # for ev in events_visitors:
+            #     print('#t1', ev.id)
 
             # --- person_type filter ---
             if person_types is not None:
@@ -2037,15 +2037,15 @@ class Database:
             exit_unique_visitor_reference_ids = []
 
             for ev in events_visitors:
-                print()
-                print('?', ev.id)
+                # print()
+                # print('?', ev.id)
                 if ev.behaviour_id != 1:
                     continue
                 
                 if ev.reference_no in valid_ref_nos:
                     continue
                 
-                print('??', ev.id)
+                # print('??', ev.id)
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -2963,11 +2963,11 @@ class Database:
             if to_date:
                 q = q.filter(func.date(Events.event_date) <= to_date)
             
-            print("?", len(q.all()))
+            # print("?", len(q.all()))
             if unique_visitor_flag:
-                print("??", unique_visitor_flag)
+                # print("??", unique_visitor_flag)
                 q = q.distinct(Events.unique_reference_no)
-            print("???", len(q.all()))
+            # print("???", len(q.all()))
 
             # --- person_type filter ---
             if person_types is not None:

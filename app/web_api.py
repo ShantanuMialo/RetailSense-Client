@@ -2749,7 +2749,7 @@ def get_all_feedbacks(credentials):
         to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
 
     data = db.get_all_feedbacks(store_id, from_date, to_date, with_open_feedbacks)
-    print('data', data)
+    # print('data', data)
 
     return jsonify(data)
 
@@ -2804,7 +2804,7 @@ def add_open_feedbacks(credentials):
             return jsonify({'type':0, 'msg':'Feedback text is empty'})
 
         user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
-        print('?', user_organization_id, '-', user_store_permission)
+        # print('?', user_organization_id, '-', user_store_permission)
         logger.info(f"add_open_feedbacks - t0")
 
         if user_organization_id != None:
@@ -3423,7 +3423,7 @@ def dwell_zone_report(credentials):
 
 @app.route("/get_current_timestamp", methods=['GET'])
 def get_current_timestamp():
-	print('get_current_timestamp')
+	# print('get_current_timestamp')
 	return jsonify({'timestamp':datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
 
 @app.route("/getOrganization", methods=['GET'])
