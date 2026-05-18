@@ -332,7 +332,7 @@ class ProcessBehavioursData:
             logger.exception(f"Exception in process_Agglomerative_clustering: {e}")
             return []
 
-    def process_behaviours_data(self, store_id):
+    def process_behaviours_data(self, store_id=None):
         logs = self.db.get_unprocessed_data_logs(store_id)
         # logs = self.db.get_unprocessed_data_logs_v2(store_id)
 
@@ -427,10 +427,13 @@ class ProcessBehavioursData:
 
                 logger.info(f"process_behaviours_data - Processed log ID {log_id} for behaviour {behaviour_id} - {flag}")
 
-    def process_person_embeddings(self, stores_datum):
+    def process_person_embeddings(self, stores_datum=None):
         try:
-            logs = self.db.get_events_for_embedding(store_id=stores_datum['id'], limit=100, latest=False)
-
+            if stores_datum:
+                logs = self.db.get_events_for_embedding(store_id=stores_datum['id'], limit=100, latest=False)
+            else:
+                logs = self.db.get_events_for_embedding(store_id=None, limit=100, latest=False)
+                
             if logs:
                 logger.info(f"process_person_embeddings - Found {len(logs)} unprocessed logs")
 
@@ -576,7 +579,7 @@ class ProcessBehavioursData:
         except Exception as e:
             logger.exception(f"Exception in process_unique_person_embeddings: {e}")
 
-    def run_process_behaviours_data(self):
+    def run_process_behaviours_data_by_org_id(self):
         logger.info(f"Started run_process_behaviours_data")
         while True:
             try:
@@ -617,6 +620,43 @@ class ProcessBehavioursData:
             except Exception as e:
                 logger.exception(f"Exception in run_process_behaviours_data: {e}")
 
+    def run_process_behaviours_data(self):
+        logger.info(f"Started run_process_behaviours_data")
+        while True:
+            try:
+
+                # process behaviours data
+                self.process_behaviours_data()
+                
+                if config.UNIQUE_VISITORS_FLAG:
+                    # process the logs and save the person_embeddings
+                    self.process_person_embeddings()
+
+                    if time.time()-self.unique_visitors_timestamp >= config.PROCESSING_INTERVAL:
+                        # process the logs and find the unique person
+                        # for stores_datum in stores_data:
+                        for store_id, zone_data in config.PROCESSING_ZONES.items():
+                            for zone_processing_type, zone_ids in zone_data.items():
+                                
+                                if not zone_ids:
+                                    continue
+                                
+                                if zone_processing_type == "separate_processing":
+                                    logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {store_id} and separate zone processing with zone_ids {zone_ids}")
+                                    for zone_id in zone_ids:
+                                        self.process_unique_person_embeddings({'id': store_id}, [zone_id], 0.20)
+                                
+                                elif zone_processing_type == "combined_processing":
+                                    logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {store_id} and combined_processing with zone_ids {zone_ids}")
+                                    self.process_unique_person_embeddings({'id': store_id}, zone_ids, 0.25)
+
+                        self.unique_visitors_timestamp = time.time()
+
+                time.sleep(1)  # Add a small delay to prevent excessive CPU usage
+                # break
+            
+            except Exception as e:
+                logger.exception(f"Exception in run_process_behaviours_data: {e}")
 
 if __name__ == "__main__":
     logger.info(f"Starting ProcessBehavioursData")

@@ -1,5 +1,4 @@
 # Unique Visitors Parameters
-ORGANIZATION_ID = 1
 UNIQUE_VISITORS_FLAG = False
 PROCESSING_INTERVAL = 60*2 # in seconds
 PROCESSING_BEHAVIOURS = [0] # list of necessary behaviours to process and find unique visitors

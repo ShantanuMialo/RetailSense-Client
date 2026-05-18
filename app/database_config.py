@@ -4443,11 +4443,16 @@ class Database:
         session.close()
         return employee_embeddings, person_type
 
-    def get_unprocessed_data_logs(self, store_id, limit=100):
+    def get_unprocessed_data_logs(self, store_id=None, limit=100):
         try:
             session = self.Session()
             result = session.query(Events).filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
-                .filter(Events.is_deleted == False, Events.store_id==store_id) \
+                .filter(Events.is_deleted == False)
+                
+            if store_id:
+                result = result.filter(Events.store_id==store_id)
+            
+            result = result\
                 .order_by(Events.id)\
                 .limit(limit)\
                 .all()
