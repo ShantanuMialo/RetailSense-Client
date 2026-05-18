@@ -2994,7 +2994,7 @@ class Database:
 
             offset_val = (page_no - 1) * page_limit
             sub_q = (
-                q.order_by(Events.unique_reference_no, Events.event_date.desc(), Events.event_time.desc())
+                q.order_by(Events.event_date.desc(), Events.event_time.desc(), Events.unique_reference_no)
                 .offset(offset_val)
                 .limit(page_limit)
                 .subquery()
@@ -5392,15 +5392,15 @@ class Database:
                 }
 
             session = self.Session()
-            query = session.query(Events, Zone.name.label('zone_name')).join(
-                Zone, Events.zone_id == Zone.id, isouter=True
-            ).filter(
-                Events.store_id == store_id,
-                Events.is_deleted == False,
-                func.date(Events.event_date) == target_date,
-                Events.unique_reference_no.isnot(None),
-                Events.unique_reference_no != ''
-            ).order_by(Events.event_date.asc(), Events.event_time.asc())
+            query = session.query(Events, Zone.name.label('zone_name'))\
+                .join(Zone, Events.zone_id == Zone.id, isouter=True)\
+                .filter(
+                    Events.store_id == store_id,
+                    Events.is_deleted == False,
+                    func.date(Events.event_date) == target_date,
+                    Events.unique_reference_no.isnot(None),
+                    Events.unique_reference_no != ''
+                ).order_by(Events.event_date.asc(), Events.event_time.asc())
 
             rows = []
             for event, zone_name in query.all():

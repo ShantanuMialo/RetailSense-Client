@@ -77,12 +77,12 @@ class ProcessData:
                     visitor_to_time = dateutil_parse(meta["to_time"])
                     
                     staff_interaction_flag = False
-                    logger.info(f"???????????? {type(visitor_from_time), type(visitor_to_time), visitor_from_time, visitor_to_time}")
+                    # logger.info(f"???????????? {type(visitor_from_time), type(visitor_to_time), visitor_from_time, visitor_to_time}")
 
                     for employee_datum in employee_data:
                         employee_from_time = dateutil_parse(employee_datum["from_time"])
                         employee_to_time = dateutil_parse(employee_datum["to_time"])
-                        logger.info(f"!!!!!!!!!!!!!!!! {type(employee_from_time), type(employee_to_time), employee_from_time, employee_to_time}")
+                        # logger.info(f"!!!!!!!!!!!!!!!! {type(employee_from_time), type(employee_to_time), employee_from_time, employee_to_time}")
 
                         if visitor_from_time <= employee_to_time and employee_from_time <= visitor_to_time:
                             staff_interaction_flag = True
