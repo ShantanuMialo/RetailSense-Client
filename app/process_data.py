@@ -23,7 +23,9 @@ class ProcessData:
         from_date = datetime.datetime.now().date()
         to_date = datetime.datetime.now().date()
 
-        stores_data = self.db.get_stores_by_organization_id(config.ORGANIZATION_ID)
+        # stores_data = self.db.get_stores_by_organization_id(config.ORGANIZATION_ID)
+        stores_data = self.db.get_all_stores_dict()
+        
         for stores_datum in stores_data:
             store_id = stores_datum['id']
             store_name = stores_datum['name']

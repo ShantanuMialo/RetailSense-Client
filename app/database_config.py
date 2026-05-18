@@ -60,6 +60,23 @@ class Database:
         finally:
             session.close()
 
+    def get_all_stores_dict(self):
+        session = self.Session()
+        try:
+            stores = session.query(Stores).filter_by(is_deleted=False).all()
+
+            return [
+                {c.name: getattr(store, c.name) for c in Stores.__table__.columns}
+                for store in stores
+            ]
+        
+        except Exception as e:
+            logger.exception(f"error in get_all_stores_dict - {e}")
+            return []
+        
+        finally:
+            session.close()
+
     def get_stores_by_organization_id(self, organization_id):
         session = self.Session()
         try:

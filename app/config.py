@@ -5,10 +5,12 @@ PROCESSING_BEHAVIOURS = [0] # list of necessary behaviours to process and find u
                             #0 for all, 1 for footfall, 2 for dwell, .. as per the ZoneBehaviours table in the database 
 PROCESSING_ZONES = {
                 6:{
-                    "separate_processing": [], # process the zones separately
-                    "combined_processing": [15, 21], # process the zones combanined
+                    "separate_processing": [], # process the zones separately - list of zone_id
+                    "combined_processing": [15, 21], # process the zones combanined - list of zone_id
                     }
 }
+# PROCESSING_ZONES - dict type
+#                       key = store_id, value = dict
 
 # Process Data
 process_data_event_flag = False
