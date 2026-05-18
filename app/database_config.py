@@ -10,7 +10,7 @@ from typing import Optional
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy.exc import SQLAlchemyError
 import datetime
-from sqlalchemy import func, text, cast, Float, and_, or_
+from sqlalchemy import func, text, cast, Float, and_, or_, distinct
 from sqlalchemy.types import Date, Time, DateTime
 
 from database_init import *
@@ -95,6 +95,24 @@ class Database:
         try:
             zones = session.query(Zone).filter_by(is_deleted=False).all()
             return zones
+        finally:
+            session.close()
+
+    def get_zones_by_store_id(self, store_id):
+        session = self.Session()
+        try:
+            zones = session.query(Zone)\
+                .join(Camera, Zone.camera_id == Camera.id)\
+                .filter(
+                    Camera.store_id == store_id,
+                    Camera.is_deleted == False,
+                    Zone.is_deleted == False,
+                )\
+                .all()
+            return [
+                {c.name: getattr(zone, c.name) for c in Zone.__table__.columns}
+                for zone in zones
+            ]
         finally:
             session.close()
 
@@ -1794,7 +1812,7 @@ class Database:
             logger.warning(f"Failed to decode/save image {filename}: {e}")
             return False
         
-    def footfall_zone_wise_analysis1(self, store_id, from_date, to_date, zone_id=0, person_types=None):
+    def footfall_zone_wise_analysis1(self, store_id, from_date, to_date, zone_id=0, person_types=None, unique_visitor_flag=0):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -1808,37 +1826,66 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
+            q_entry = q.filter(Events.event_metadata['direction'].as_integer() == 0)
+            q_exit = q.filter(Events.event_metadata['direction'].as_integer() == 1)
+            
             # events = q.all()
-            events_all = q.all()
-            logger.info(f"footfall_zone_wise_events - {len(events_all)}")
+            events_all_entry = q_entry.all()
+            events_all_exit = q_exit.all()
+            logger.info(f"footfall_zone_wise_events - entry - {len(events_all_entry)}, exit - {len(events_all_exit)}")
 
             # --- person_type filter ---
             if person_types is not None:
                 # get all reference_nos from behaviour_id=1 events
-                ref_nos = {e.reference_no for e in events_all}
+                ref_nos_entry = {e.reference_no for e in events_all_entry}
 
-                if ref_nos:
+                if ref_nos_entry:
                     # find rows with behaviour_id=6 whose person_type matches
                     behaviour6_rows = session.query(Events.reference_no).filter(
                         Events.store_id == store_id,
                         Events.behaviour_id == 6,
                         Events.is_deleted == False,
-                        Events.reference_no.in_(list(ref_nos)),
+                        Events.reference_no.in_(list(ref_nos_entry)),
                         Events.event_metadata['person_type'].astext.notin_(person_types),
                         Events.event_metadata['processing_flag'].as_integer() == 2
                     ).all()
 
-                    valid_ref_nos = {row.reference_no for row in behaviour6_rows}
+                    valid_ref_nos_entry = {row.reference_no for row in behaviour6_rows}
                 else:
-                    valid_ref_nos = set()
+                    valid_ref_nos_entry = set()
 
                 # keep only events whose reference_no is in valid set
                 # events = [e for e in events_all]
-                logger.info(f"footfall_zone_wise_events after person_type filter - {len(valid_ref_nos)}")
+                logger.info(f"footfall_zone_wise_events employee ref nos entry - {len(valid_ref_nos_entry)}")
+
+                ref_nos_exit = {e.reference_no for e in events_all_exit}
+
+                if ref_nos_exit:
+                    # find rows with behaviour_id=6 whose person_type matches
+                    behaviour6_rows = session.query(Events.reference_no).filter(
+                        Events.store_id == store_id,
+                        Events.behaviour_id == 6,
+                        Events.is_deleted == False,
+                        Events.reference_no.in_(list(ref_nos_exit)),
+                        Events.event_metadata['person_type'].astext.notin_(person_types),
+                        Events.event_metadata['processing_flag'].as_integer() == 2
+                    ).all()
+
+                    valid_ref_nos_exit = {row.reference_no for row in behaviour6_rows}
+                else:
+                    valid_ref_nos_exit = set()
+
+                # keep only events whose reference_no is in valid set
+                # events = [e for e in events_all]
+                logger.info(f"footfall_zone_wise_events emp refs no exit - {len(valid_ref_nos_exit)}")
+
             # --- end person_type filter ---
 
             # fetch zone names
-            zone_ids = {e.zone_id for e in events_all if e.zone_id is not None}
+            zone_ids = {e.zone_id for e in events_all_entry if e.zone_id is not None}
+            for e in events_all_exit:
+                zone_ids.add(e.zone_id)
+                
             zones_map = {}
             if zone_ids:
                 zones = session.query(Zone.id, Zone.name).filter(Zone.id.in_(list(zone_ids))).all()
@@ -1846,62 +1893,71 @@ class Database:
 
             # accumulate counts
             zone_counts = {}
-            for ev in events_all:
-                if ev.reference_no in valid_ref_nos:
-                    continue
+            for events_to_consider, employee_ref_nos_to_consider in zip([events_all_entry, events_all_exit],
+                                                                     [valid_ref_nos_entry, valid_ref_nos_exit]):
+                unique_ref_nos_to_consider = []
+                
+                for ev in events_to_consider:
+                    if ev.reference_no in employee_ref_nos_to_consider:
+                        continue
+                    
+                    if unique_visitor_flag and ev.unique_reference_no in unique_ref_nos_to_consider:
+                        continue
+                    
+                    unique_ref_nos_to_consider.append(ev.unique_reference_no)
 
-                zid = ev.zone_id
-                zone_name = zones_map.get(zid, f"Zone {zid}" if zid is not None else "Unknown Zone")
-                if zone_name not in zone_counts:
-                    zone_counts[zone_name] = {'entry_count': 0, 'exit_count': 0}
+                    zid = ev.zone_id
+                    zone_name = zones_map.get(zid, f"Zone {zid}" if zid is not None else "Unknown Zone")
+                    if zone_name not in zone_counts:
+                        zone_counts[zone_name] = {'entry_count': 0, 'exit_count': 0}
 
-                meta = {}
-                if ev.event_metadata:
-                    if isinstance(ev.event_metadata, dict):
-                        meta = ev.event_metadata
-                    elif isinstance(ev.event_metadata, str):
+                    meta = {}
+                    if ev.event_metadata:
+                        if isinstance(ev.event_metadata, dict):
+                            meta = ev.event_metadata
+                        elif isinstance(ev.event_metadata, str):
+                            try:
+                                meta = json.loads(ev.event_metadata)
+                            except Exception:
+                                meta = {}
+
+                    direction_val = None
+                    if isinstance(meta, dict):
+                        if 'direction' in meta:
+                            direction_val = meta.get('direction')
+
+                    direction_label = None
+                    if direction_val is not None:
                         try:
-                            meta = json.loads(ev.event_metadata)
+                            d = int(direction_val)
+                            if d == 0:
+                                direction_label = 'entry'
+                            elif d == 1:
+                                direction_label = 'exit'
                         except Exception:
-                            meta = {}
+                            direction_label = None
 
-                direction_val = None
-                if isinstance(meta, dict):
-                    if 'direction' in meta:
-                        direction_val = meta.get('direction')
-
-                direction_label = None
-                if direction_val is not None:
-                    try:
-                        d = int(direction_val)
-                        if d == 0:
-                            direction_label = 'entry'
-                        elif d == 1:
-                            direction_label = 'exit'
-                    except Exception:
-                        direction_label = None
-
-                if direction_label == 'entry':
-                    zone_counts[zone_name]['entry_count'] += 1
-                elif direction_label == 'exit':
-                    zone_counts[zone_name]['exit_count'] += 1
-                else:
-                    continue
+                    if direction_label == 'entry':
+                        zone_counts[zone_name]['entry_count'] += 1
+                    elif direction_label == 'exit':
+                        zone_counts[zone_name]['exit_count'] += 1
+                    else:
+                        continue
 
             return {'data': zone_counts, 'msg': '', 'type': 1}
 
         except Exception as e:
-            logger.exception('Failed to compute footfall_zone_wise_analysis1')
+            logger.exception(f'Failed to compute footfall_zone_wise_analysis1 - {e}')
             session.rollback()
             return {'data': {}, 'msg': 'internal error', 'type': 0}
         finally:
             session.close()
 
-    def footfall_zone_summary(self, store_id, from_date, to_date, zone_id=0, person_types=None):
+    def footfall_zone_summary(self, store_id, from_date, to_date, zone_id=0, person_types=None, unique_visitor_flag=0):
         
         session = self.Session()
         try:
-            # logger.info(f"footfall_zone_summary - store_id: {store_id}, from_date: {from_date}, to_date: {to_date}, zone_id: {zone_id}, person_types: {person_types}")
+            logger.info(f"footfall_zone_summary - store_id: {store_id}, from_date: {from_date}, to_date: {to_date}, zone_id: {zone_id}, person_types: {person_types}")
             q = session.query(Events).filter(
                 Events.store_id == store_id,
                 Events.is_deleted == False,
@@ -1911,12 +1967,15 @@ class Database:
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
-
+                            
             events = q.all()
             events_visitors = q.all()
             events_emp = q.all()
             
-            # logger.info(f"footfall_zone_summary - total events fetched: {len(events), len(events_visitors), len(events_emp)}")
+            logger.info(f"footfall_zone_summary - total events fetched: {len(events), len(events_visitors), len(events_emp)}")
+            
+            for ev in events_visitors:
+                print('#t1', ev.id)
 
             # --- person_type filter ---
             if person_types is not None:
@@ -1962,25 +2021,31 @@ class Database:
                 else:
                     valid_ref_nos = set()
                     
-                # logger.info(f"footfall_zone_summary - valid_ref_nos count after person_type filter: {len(valid_ref_nos)}")
+                logger.info(f"footfall_zone_summary - valid_ref_nos count after person_type filter: {len(valid_ref_nos)}")
 
                 if valid_ref_nos:
                     events = [e for e in events if e.reference_no in valid_ref_nos]
 
-                # logger.info(f"footfall_zone_summary after person_type filter - {len(events)}")
+                logger.info(f"footfall_zone_summary after person_type filter - {len(events)}")
             # --- end person_type filter ---
 
             entry_count = 0
             exit_count = 0
             entry_hours = {}
+            
+            entry_unique_visitor_reference_ids = []
+            exit_unique_visitor_reference_ids = []
 
             for ev in events_visitors:
+                print()
+                print('?', ev.id)
                 if ev.behaviour_id != 1:
                     continue
                 
                 if ev.reference_no in valid_ref_nos:
                     continue
                 
+                print('??', ev.id)
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -2008,23 +2073,49 @@ class Database:
                         dir_label = None
 
                 if dir_label == 'entry':
-                    entry_count += 1
-                    hour = None
-                    if ev.event_time:
-                        try:
-                            hour = ev.event_time.hour
-                        except Exception:
-                            hour = None
-                    if hour is None and ev.event_date:
-                        try:
-                            hour = ev.event_date.hour
-                        except Exception:
-                            hour = None
-                    if hour is not None:
-                        entry_hours[hour] = entry_hours.get(hour, 0) + 1
+                    peak_hour_uniqueness_flag = False
+                    
+                    if unique_visitor_flag:
+                        if ev.unique_reference_no not in entry_unique_visitor_reference_ids:
+                            entry_unique_visitor_reference_ids.append(ev.unique_reference_no)
+                            entry_count += 1
+                            peak_hour_uniqueness_flag = True
+
+                    else:
+                        if ev.unique_reference_no not in entry_unique_visitor_reference_ids:
+                            entry_unique_visitor_reference_ids.append(ev.unique_reference_no)
+
+                        entry_count += 1
+                        peak_hour_uniqueness_flag = True
+                    
+                    if peak_hour_uniqueness_flag:
+                        hour = None
+                        if ev.event_time:
+                            try:
+                                hour = ev.event_time.hour
+                            except Exception:
+                                hour = None
+                        if hour is None and ev.event_date:
+                            try:
+                                hour = ev.event_date.hour
+                            except Exception:
+                                hour = None
+                        if hour is not None:
+                            entry_hours[hour] = entry_hours.get(hour, 0) + 1
 
                 elif dir_label == 'exit':
-                    exit_count += 1
+
+                    if unique_visitor_flag:
+                        if ev.unique_reference_no not in exit_unique_visitor_reference_ids:
+                            exit_unique_visitor_reference_ids.append(ev.unique_reference_no)
+                            exit_count += 1
+
+                    else:
+                        if ev.unique_reference_no not in exit_unique_visitor_reference_ids:
+                            exit_unique_visitor_reference_ids.append(ev.unique_reference_no)
+                            
+                        exit_count += 1
+
                 else:
                     continue
 
@@ -2072,6 +2163,7 @@ class Database:
             # logger.info(f"footfall_zone_summary - prev_events count after filtering with person_types: {len(prev_events)}")
 
             prev_entry_count = 0
+            prev_entry_unique_visitor_reference_ids = []
             for ev in prev_events:
                 if ev.behaviour_id != 1:
                     continue
@@ -2094,7 +2186,12 @@ class Database:
                     try:
                         d = int(direction_val)
                         if d == 0:
-                            prev_entry_count += 1
+                            if unique_visitor_flag and ev.unique_reference_no not in prev_entry_unique_visitor_reference_ids:
+                                prev_entry_unique_visitor_reference_ids.append(ev.unique_reference_no)
+                                prev_entry_count += 1
+
+                            else:
+                                prev_entry_count += 1
                     except Exception:
                         pass
 
@@ -2132,6 +2229,7 @@ class Database:
             # --- employee count ---
             reference_nos = {ev.reference_no for ev in events_emp if ev.reference_no}
             employee_refs = set()
+            unique_employee_reference_ids = []
             if reference_nos:
                 # behaviour_id = 3 → employee_id present in metadata
                 q_emp_b3 = session.query(Events).filter(
@@ -2158,7 +2256,11 @@ class Database:
                                 meta = {}
                     emp_id = meta.get('employee_id') if isinstance(meta, dict) else None
                     if emp_id and ev.reference_no:
-                        employee_refs.add(ev.reference_no)
+                        if unique_visitor_flag and ev.unique_reference_no not in unique_employee_reference_ids:
+                            unique_employee_reference_ids.append(ev.unique_reference_no)
+                            employee_refs.add(ev.reference_no)
+                        else:
+                            employee_refs.add(ev.reference_no)
 
                 # behaviour_id = 6 → person_type != "other"
                 q_emp_b6 = session.query(Events).filter(
@@ -2185,9 +2287,16 @@ class Database:
                                 meta = {}
                     person_type = meta.get('person_type', 'other') if isinstance(meta, dict) else 'other'
                     if person_type != 'other' and ev.reference_no:
-                        employee_refs.add(ev.reference_no)
+                        
+                        if unique_visitor_flag and ev.unique_reference_no not in unique_employee_reference_ids:
+                            unique_employee_reference_ids.append(ev.unique_reference_no)
+                            employee_refs.add(ev.reference_no)
+                        else:
+                            unique_employee_reference_ids.append(ev.unique_reference_no)
+                            employee_refs.add(ev.reference_no)
 
             employee_count = len(employee_refs)
+            unique_employee_count = len(unique_employee_reference_ids)
 
             response = {
                 "employee_count": employee_count,
@@ -2201,18 +2310,21 @@ class Database:
                     "time_range": peak_time_range,
                     "visitor_count": peak_visitor_count
                 },
+                "unique_visitor_count_entry": len(entry_unique_visitor_reference_ids),
+                "unique_visitor_count_exit": len(exit_unique_visitor_reference_ids),
+                "unique_employee_count": unique_employee_count,
                 "type": 1
             }
             return response
 
         except Exception as e:
-            logger.exception('Failed to compute footfall_zone_summary')
+            logger.exception(f'Failed to compute footfall_zone_summary - {e}')
             session.rollback()
-            return {"employee_count": 0, "exit_count": 0, "msg": "internal error", "total_visit": {"count": 0, "growth_percentage": "0.0"}, "total_visit_peak_hour": {"time_range": "", "visitor_count": 0}, "type": 0}
+            return {"employee_count": 0, "exit_count": 0, "msg": "internal error", "total_visit": {"count": 0, "growth_percentage": "0.0"}, "total_visit_peak_hour": {"time_range": "", "visitor_count": 0}, "unique_visitor_count_entry":0, "unique_visitor_count_exit":0, "unique_employee_count":0, "type": 0}
         finally:
             session.close()
 
-    def footfall_hourly_count(self, date_str, store_id, zone_id=0, person_types=None):
+    def footfall_hourly_count(self, date_str, store_id, zone_id=0, person_types=None, unique_visitor_flag=0):
         session = self.Session()
         try:
             try:
@@ -2227,10 +2339,14 @@ class Database:
                 Events.behaviour_id == 1,
                 func.date(Events.event_date) == target_date,
                 Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.event_metadata['direction'].as_integer() == 0,
             )
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
+            if unique_visitor_flag:
+                q = q.distinct(Events.unique_reference_no)
+                
             events_all = q.all()
 
             # --- person_type filter ---
@@ -2259,7 +2375,7 @@ class Database:
                 #     continue
                 footfall_refs.add(ev.reference_no)
 
-            logger.info(f"footfall_hourly_count - footfall_refs after filtering: {len(footfall_refs)}")
+            logger.info(f"footfall_hourly_count - footfall_refs after filtering employees logs: {len(footfall_refs)}")
             # --- end person_type filter ---
 
             hourly = {str(h): {"Total": 0, "Male": 0, "Female": 0} for h in range(24)}
@@ -2323,7 +2439,50 @@ class Database:
             first_entry_dt = None
             last_exit_dt = None
 
-            for ev in events_all:
+            q = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.is_deleted == False,
+                Events.behaviour_id == 1,
+                func.date(Events.event_date) == target_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.event_metadata['direction'].as_integer() == 1,
+            )
+            if zone_id and zone_id != 0:
+                q = q.filter(Events.zone_id == zone_id)
+
+            if unique_visitor_flag:
+                q = q.distinct(Events.unique_reference_no)
+                
+            events_all_exit = q.all()
+
+            ref_nos_exit = {e.reference_no for e in events_all_exit if e.reference_no is not None}
+            excluded_ref_nos_exit = set()
+
+            if ref_nos_exit:
+                behaviour6_rows = session.query(Events).filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,
+                    Events.is_deleted == False,
+                    Events.reference_no.in_(list(ref_nos_exit)),
+                    Events.event_metadata['person_type'].astext.notin_(person_types),
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                ).all()
+
+                excluded_ref_nos_exit = {e.reference_no for e in behaviour6_rows if e.reference_no is not None}
+
+            footfall_refs_exit = set()
+            for ev in events_all_exit:
+                if not ev.reference_no:
+                    continue
+                if ev.reference_no in excluded_ref_nos_exit:
+                    continue
+                # if valid_ref_nos is not None and ev.reference_no not in valid_ref_nos:
+                #     continue
+                footfall_refs_exit.add(ev.reference_no)
+
+            logger.info(f"footfall_hourly_count - footfall_refs after filtering employees logs - exit - : {len(footfall_refs_exit)}")
+
+            for ev in events_all: # entry logs check to get first entry time
                 if not ev.reference_no or ev.reference_no not in footfall_refs:
                     continue
 
@@ -2361,7 +2520,46 @@ class Database:
                     if event_dt:
                         if first_entry_dt is None or event_dt < first_entry_dt:
                             first_entry_dt = event_dt
-                elif dir_int == 1:
+                # elif dir_int == 1:
+                #     if event_dt:
+                #         if last_exit_dt is None or event_dt > last_exit_dt:
+                #             last_exit_dt = event_dt
+
+            for ev in events_all_exit: # exit log check to get the last exit time
+                if not ev.reference_no or ev.reference_no not in footfall_refs_exit:
+                    continue
+
+                meta = {}
+                if ev.event_metadata:
+                    if isinstance(ev.event_metadata, dict):
+                        meta = ev.event_metadata
+                    elif isinstance(ev.event_metadata, str):
+                        try:
+                            meta = json.loads(ev.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                direction_val = None
+                if isinstance(meta, dict):
+                    if 'direction' in meta:
+                        direction_val = meta.get('direction')
+
+                try:
+                    dir_int = int(direction_val) if direction_val is not None else None
+                except Exception:
+                    dir_int = None
+
+                event_dt = None
+                try:
+                    if ev.event_time and ev.event_date:
+                        dt_date = ev.event_date.date() if isinstance(ev.event_date, datetime.datetime) else ev.event_date
+                        event_dt = datetime.datetime.combine(dt_date, ev.event_time)
+                    elif ev.event_date:
+                        event_dt = ev.event_date if isinstance(ev.event_date, datetime.datetime) else datetime.datetime.combine(ev.event_date, datetime.time())
+                except Exception:
+                    event_dt = None
+
+                if dir_int == 1:
                     if event_dt:
                         if last_exit_dt is None or event_dt > last_exit_dt:
                             last_exit_dt = event_dt
@@ -2378,7 +2576,7 @@ class Database:
         finally:
             session.close()
             
-    def footfall_monthly_analysis(self, store_id, date, zone_id=0, person_types=None):
+    def footfall_monthly_analysis(self, store_id, date, zone_id=0, person_types=None, unique_visitor_flag=0):
         import calendar
         session = self.Session()
         try:
@@ -2406,6 +2604,9 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
+            if unique_visitor_flag:
+                q = q.distinct(Events.unique_reference_no)
+
             # events = q.all()
             events_all = q.all()
 
@@ -2426,7 +2627,7 @@ class Database:
                     valid_ref_nos = set()
 
                 # events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_monthly_analysis after person_type filter - {len(valid_ref_nos)}")
+                logger.info(f"footfall_monthly_analysis after employee ref nos - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
             for ev in events_all:
@@ -2486,7 +2687,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_weekly_analysis(self, store_id, date, zone_id=0, person_types=None):
+    def footfall_weekly_analysis(self, store_id, date, zone_id=0, person_types=None, unique_visitor_flag=0):
         session = self.Session()
         try:
             weekday = date.weekday()
@@ -2511,6 +2712,9 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
+            if unique_visitor_flag:
+                q = q.distinct(Events.unique_reference_no)
+                
             # events = q.all()
             events_all = q.all()
 
@@ -2531,7 +2735,7 @@ class Database:
                     valid_ref_nos = set()
 
                 # events = [e for e in events if e.reference_no in valid_ref_nos]
-                logger.info(f"footfall_weekly_analysis after person_type filter - {len(valid_ref_nos)}")
+                logger.info(f"footfall_weekly_analysis after employee ref nos - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
             for ev in events_all:
@@ -2607,7 +2811,7 @@ class Database:
         finally:
             session.close()
 
-    def age_gender_distribution(self, store_id, from_date, to_date, zone_id=0, person_types=None):
+    def age_gender_distribution(self, store_id, from_date, to_date, zone_id=0, person_types=None, unique_visitor_flag=0):
         session = self.Session()
         try:
             q_refs = session.query(Events.reference_no).filter(
@@ -2621,6 +2825,9 @@ class Database:
             )
             if zone_id and zone_id != 0:
                 q_refs = q_refs.filter(Events.zone_id == zone_id)
+            
+            if unique_visitor_flag:
+                q_refs = q_refs.distinct(Events.unique_reference_no)
 
             refs_rows = q_refs.all()
             footfall_refs = {r.reference_no for r in refs_rows if r.reference_no}
@@ -2741,7 +2948,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None):
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -2755,6 +2962,12 @@ class Database:
                 q = q.filter(func.date(Events.event_date) >= from_date)
             if to_date:
                 q = q.filter(func.date(Events.event_date) <= to_date)
+            
+            print("?", len(q.all()))
+            if unique_visitor_flag:
+                print("??", unique_visitor_flag)
+                q = q.distinct(Events.unique_reference_no)
+            print("???", len(q.all()))
 
             # --- person_type filter ---
             if person_types is not None:
@@ -2780,12 +2993,17 @@ class Database:
             total_count = q.count()
 
             offset_val = (page_no - 1) * page_limit
-            events = (
-                q.order_by(Events.event_date.desc(), Events.event_time.desc())
+            sub_q = (
+                q.order_by(Events.unique_reference_no, Events.event_date.desc(), Events.event_time.desc())
                 .offset(offset_val)
                 .limit(page_limit)
-                .all()
+                .subquery()
             )
+            
+            events = session.query(Events) \
+                        .filter(Events.id.in_(session.query(sub_q.c.id))) \
+                        .order_by(Events.event_date.desc(), Events.event_time.desc()) \
+                        .all()
 
             if not events:
                 return {"count": 0, "data": [], "type": 1}
@@ -3389,6 +3607,21 @@ class Database:
                 Events.event_metadata['processing_flag'].as_integer() == 2
             ).subquery()
 
+            staff_subquery = session.query(
+                Events.reference_no,
+                Events.event_metadata['person_type'].label('person_type'),
+                Events.event_metadata['staff_interaction_flag'].label('staff_interaction_flag'),
+                Events.event_metadata['first_staff_interaction_timestamp'].label('first_staff_interaction_timestamp'),
+                Events.event_metadata['staff_interaction_from_timestamp'].label('staff_interaction_from_timestamp'),
+                Events.event_metadata['staff_interaction_to_timestamp'].label('staff_interaction_to_timestamp'),
+                Events.event_metadata['staff_interaction_duration'].label('staff_interaction_duration'),
+                Events.id.label('staff_event_id')
+            ).filter(
+                Events.behaviour_id == 6,
+                Events.is_deleted == False,
+                Events.event_metadata['processing_flag'].as_integer() == 2
+            ).subquery()
+
             # Main query for dwell events with emotion data joined
             results = session.query(
                     Events,
@@ -3396,11 +3629,18 @@ class Database:
                     Stores,
                     emotion_subquery.c.emotion_durations,
                     emotion_subquery.c.emotion_engagement,
-                    emotion_subquery.c.emotion_event_id
+                    emotion_subquery.c.emotion_event_id,
+                    staff_subquery.c.person_type,
+                    staff_subquery.c.staff_interaction_flag,
+                    staff_subquery.c.first_staff_interaction_timestamp,
+                    staff_subquery.c.staff_interaction_from_timestamp,
+                    staff_subquery.c.staff_interaction_to_timestamp,
+                    staff_subquery.c.staff_interaction_duration,
                 ) \
                 .join(Zone, Zone.id == Events.zone_id) \
                 .join(Stores, Stores.id == Events.store_id) \
                 .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no) \
+                .outerjoin(staff_subquery, Events.reference_no == staff_subquery.c.reference_no) \
                 .filter(
                     Events.behaviour_id == 2,  # Dwell events
                     Events.is_deleted == False,
@@ -3409,7 +3649,7 @@ class Database:
                     Events.store_id == store_id,
                     Events.event_metadata['processing_flag'].as_integer() == 2
                 )
-            
+
             if dwell_zone_category_id:
                 # Filter by zone_id if category is provided (assuming category maps to zone)
                 results = results.filter(Events.zone_id == dwell_zone_category_id)
@@ -3503,6 +3743,11 @@ class Database:
                     'image_thumbnail': dash_image_path_thumbnail,
                     'emotion_duration_percentage': emotion_duration_percentage,
                     'emotion_engagement': emotion_engagement,
+                    'staff_interaction_flag': result.staff_interaction_flag,
+                    'first_staff_interaction_timestamp': result.first_staff_interaction_timestamp,
+                    'staff_interaction_from_timestamp': result.staff_interaction_from_timestamp,
+                    'staff_interaction_to_timestamp': result.staff_interaction_to_timestamp,
+                    'staff_interaction_duration': result.staff_interaction_duration,
                 })
 
         except Exception as e:
@@ -4198,11 +4443,11 @@ class Database:
         session.close()
         return employee_embeddings, person_type
 
-    def get_unprocessed_data_logs(self, limit=100):
+    def get_unprocessed_data_logs(self, store_id, limit=100):
         try:
             session = self.Session()
             result = session.query(Events).filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
-                .filter(Events.is_deleted == False) \
+                .filter(Events.is_deleted == False, Events.store_id==store_id) \
                 .order_by(Events.id)\
                 .limit(limit)\
                 .all()
@@ -4218,7 +4463,7 @@ class Database:
         finally:
             session.close()
 
-    def get_unprocessed_data_logs_v2(self, limit=100):
+    def get_unprocessed_data_logs_v2(self, store_id, limit=100):
         try:
             session = self.Session()
 
@@ -4227,6 +4472,7 @@ class Database:
                 .filter(Events.behaviour_id == 1)\
                 .filter(Events.is_deleted == False)\
                 .filter(Events.reference_no != None)\
+                .filter(Events.store_id==store_id)\
                 .distinct()\
                 .subquery()
 
@@ -4235,6 +4481,7 @@ class Database:
                 .filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
                 .filter(Events.is_deleted == False)\
                 .filter(Events.reference_no.in_(reference_nos_with_behaviour_1))\
+                .filter(Events.store_id==store_id)\
                 .order_by(Events.id)\
                 .limit(limit)\
                 .all()
@@ -4441,6 +4688,7 @@ class Database:
             events = q.order_by(Events.event_date.desc(), Events.event_time.desc()).all()
 
             if not events:
+                logger.info(f"No footfall data found for store_id={store_id} in the given date range - {from_date} to {to_date}.")
                 return {"status": False, "msg": "No data found"}
 
             # Collect reference + zones
@@ -4562,7 +4810,7 @@ class Database:
             }
 
         except Exception as e:
-            logger.exception("Error generating report")
+            logger.exception(f"Error generating report-{e}")
             session.rollback()
             return {"status": False, "msg": "Error generating report"}
 
@@ -4747,6 +4995,49 @@ class Database:
         finally:
             session.close()
 
+    def get_events_by_date_and_zone(self, store_id=None, date=None, zone_ids=None):
+        
+        if date is None:
+            date = datetime.date.today()
+        
+        session = self.Session()
+        
+        try:
+
+            query = session.query(Events, EventsPersonEmbeddings).outerjoin(
+                EventsPersonEmbeddings,
+                Events.id == EventsPersonEmbeddings.event_id
+            ).filter(
+                Events.is_deleted == False,
+                func.date(Events.event_date) == date,
+            )
+            
+            if store_id:
+                query = query.filter(Events.store_id == store_id)
+            
+            if zone_ids:
+                query = query.filter(Events.zone_id.in_(zone_ids))
+            
+            rows = query.all()
+            
+            result = []
+            for event, emb in rows:
+                event_dict = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
+                event_dict['event_person_embedding'] = None
+                if emb:
+                    event_dict['event_person_embedding'] = emb.embedding
+                result.append(event_dict)
+                
+            return result
+        
+        except Exception as e:
+            logger.exception(f"Error fetching events by date and behaviours - {e}")
+            
+            return []
+        
+        finally:
+            session.close()
+
     def get_events_by_date_and_behaviours(self, store_id=None, date=None, behaviour_ids=None):
         
         if date is None:
@@ -4876,3 +5167,347 @@ class Database:
             logger.exception(f"Failed to save unique person embeddings - {e}")
             session.rollback()
             return False
+    
+    def get_staff_interaction_counts(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            flag = False
+            with_interaction_count = 0
+            without_interaction_count = 0
+
+            session = self.Session()
+
+            results = session.query(Zone.name.label('zone_name'), Events)\
+                .join(Zone, Zone.id == Events.zone_id)\
+                .filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.event_metadata['person_type'].astext.in_(person_types),
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.event_metadata.has_key('staff_interaction_flag')
+                )
+            
+            if zone_id:
+                results = results.filter(Events.zone_id==zone_id)
+            
+            results = results.all()
+                        
+            for result in results:
+                
+                logger.info(f"result.Events.reference_no - {result.Events.reference_no, result.Events.behaviour_id}")
+                logger.info(f"result.Events.event_metadata - {result.Events.event_metadata}")
+                meta = {}
+                if result.Events.event_metadata:
+                    if isinstance(result.Events.event_metadata, dict):
+                        meta = result.Events.event_metadata
+                    elif isinstance(result.Events.event_metadata, str):
+                        try:
+                            meta = json.loads(result.Events.event_metadata)
+                        except Exception:
+                            meta = {}
+
+                try:
+                    if meta["staff_interaction_flag"]:
+                        with_interaction_count += 1
+                    else:
+                        without_interaction_count += 1
+
+                except Exception as e1:
+                    logger.exception(f"error in key {result.Events.reference_no}, {type(meta), meta}")
+                    break
+
+            flag = True
+            
+        except Exception as e:
+            logger.exception(f" error in get_staff_interaction_counts - {e}")
+            
+        finally:
+            session.close()
+            return flag, with_interaction_count, without_interaction_count
+
+    def get_data_to_map_staff_interactions(self, store_id, from_date, to_date, zone_id):
+        try:
+            session = self.Session()
+
+            # get employee data
+            employee_results_dwell = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 2,
+                Events.is_deleted == False,
+                Events.event_date >= from_date,
+                Events.event_date <= to_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+            )
+
+            if zone_id:
+                employee_results_dwell = employee_results_dwell.filter(Events.zone_id==zone_id)
+            
+            employee_results_dwell = employee_results_dwell.all()
+            employee_ref_nos = {row.reference_no for row in employee_results_dwell}
+
+            # get the employee interactions with behaviour_id 6
+            employee_results_staff = session.query(Events).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 6,
+                Events.is_deleted == False,
+                Events.event_date >= from_date,
+                Events.event_date <= to_date,
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.event_metadata['person_type'].astext.notin_(["other"]),
+            )
+
+            if zone_id:
+                employee_results_staff = employee_results_staff.filter(Events.zone_id==zone_id)
+            
+            employee_results_staff = employee_results_staff.all()
+            employee_ref_nos_staff = {row.reference_no for row in employee_results_staff}
+
+            employee_data_to_consider = []
+            employee_ref_nos_to_consider = []
+            for employee_result in employee_results_dwell:
+                if employee_result.reference_no in employee_ref_nos_staff:
+                    employee_data_to_consider.append(employee_result)
+                    employee_ref_nos_to_consider.append(employee_result.reference_no)
+
+            # get visitor data where the staff_interaction_flag is False
+            visitor_results = session.query(Events)\
+                .filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 2,  # Dwell zone behaviour
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                )
+                
+            if zone_id:
+                visitor_results = visitor_results.filter(Events.zone_id==zone_id)
+
+            if employee_ref_nos_to_consider:
+                visitor_results = visitor_results.filter(Events.reference_no.notin_(employee_ref_nos_to_consider))
+
+            visitor_results = visitor_results.all()
+            
+            visitor_ref_nos = [result.reference_no for result in visitor_results]
+            
+            behaviour6_visitor_results = session.query(Events)\
+                .filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                )
+                
+            if zone_id:
+                behaviour6_visitor_results = behaviour6_visitor_results.filter(Events.zone_id==zone_id)
+
+            if visitor_ref_nos:
+                behaviour6_visitor_results = behaviour6_visitor_results.filter(Events.reference_no.in_(visitor_ref_nos))
+            
+            behaviour6_visitor_results = behaviour6_visitor_results.all()
+                
+            return visitor_results, visitor_ref_nos, employee_data_to_consider, employee_ref_nos_to_consider, behaviour6_visitor_results
+            
+        except Exception as e:
+            logger.exception(f" error in get_data_to_map_staff_interactions - {e}")
+            return [], [], [], [], []
+        
+    def update_staff_interaction_flag(self, data):
+        try:
+            flag = False
+            session = self.Session()
+            for event_id, update_data in data.items():
+                
+                event_row = session.query(Events)\
+                    .filter(Events.id == event_id).first()
+                    
+                meta = dict(event_row.event_metadata)
+                meta["staff_interaction_flag"] = update_data["staff_interaction_flag"]
+                meta["staff_interaction_from_timestamp"] = str(update_data["interaction_from_time"])
+                meta["staff_interaction_to_timestamp"] = str(update_data["interaction_to_time"])
+                meta["staff_interaction_duration"] = str(update_data["interaction_duration"])
+                
+                event_row.event_metadata = meta
+                
+                session.commit()
+
+            flag = True
+            
+        except Exception as e:
+            session.rollback()
+            logger.exception(f"error in update_staff_interaction_flag - {e}")
+            
+        finally:
+            session.close()
+            return flag
+        
+    def get_shoppers_journey(self, store_id, target_date, person_types=None, check_zone_id=None):
+        def parse_target_date(date_value):
+            if date_value is None:
+                return None
+            if isinstance(date_value, str):
+                try:
+                    parsed = timestamp_parse(date_value)
+                    return parsed.date()
+                except Exception:
+                    return None
+            if isinstance(date_value, datetime.datetime):
+                return date_value.date()
+            if isinstance(date_value, datetime.date):
+                return date_value
+            return None
+
+        def parse_event_timestamp(event):
+            if event.get('event_date') is not None and event.get('event_time') is not None:
+                try:
+                    return datetime.datetime.combine(event['event_date'].date(), event['event_time'])
+                except Exception:
+                    return event['event_date']
+            return event.get('event_date')
+
+        def parse_metadata(metadata):
+            if not metadata:
+                return {}
+            if isinstance(metadata, dict):
+                return metadata
+            try:
+                return json.loads(metadata)
+            except Exception:
+                return {}
+
+        try:
+            target_date = parse_target_date(target_date)
+            if target_date is None:
+                return {
+                    'type': 0,
+                    'total_groups': 0,
+                    'average_time': 0,
+                    'no_of_groups_have_check_zone_id': 0,
+                    'no_of_groups_do_not_have_check_zone_id': 0,
+                    'data': []
+                }
+
+            session = self.Session()
+            query = session.query(Events, Zone.name.label('zone_name')).join(
+                Zone, Events.zone_id == Zone.id, isouter=True
+            ).filter(
+                Events.store_id == store_id,
+                Events.is_deleted == False,
+                func.date(Events.event_date) == target_date,
+                Events.unique_reference_no.isnot(None),
+                Events.unique_reference_no != ''
+            ).order_by(Events.event_date.asc(), Events.event_time.asc())
+
+            rows = []
+            for event, zone_name in query.all():
+                row = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
+                row['zone_name'] = zone_name
+                rows.append(row)
+
+            grouped = {}
+            for row in rows:
+                grouped.setdefault(row['unique_reference_no'], []).append(row)
+
+            if person_types is not None:
+                if isinstance(person_types, str):
+                    person_types_set = {person_types}
+                else:
+                    person_types_set = set(person_types)
+
+                valid_groups = set()
+                for unique_ref, events in grouped.items():
+                    for row in events:
+                        if row.get('behaviour_id') == 6:
+                            metadata = parse_metadata(row.get('event_metadata'))
+                            if metadata.get('person_type') in person_types_set:
+                                valid_groups.add(unique_ref)
+                                break
+                grouped = {k: v for k, v in grouped.items() if k in valid_groups}
+
+            result_groups = []
+            total_duration_seconds = 0.0
+            groups_with_check_zone = 0
+            groups_without_check_zone = 0
+
+            for unique_ref, events in grouped.items():
+                events.sort(key=lambda item: (
+                    item.get('event_date') or datetime.datetime.min,
+                    item.get('event_time') or datetime.time.min
+                ))
+
+                if not events:
+                    continue
+
+                if events[0].get('behaviour_id') != 1 or events[-1].get('behaviour_id') != 1:
+                    continue
+
+                zone_data = []
+                group_duration = 0.0
+                has_check_zone = False
+                for idx, row in enumerate(events):
+                    entry_timestamp = parse_event_timestamp(row)
+                    next_timestamp = parse_event_timestamp(events[idx + 1]) if idx + 1 < len(events) else None
+                    duration = 0.0
+                    if entry_timestamp and next_timestamp:
+                        duration = (next_timestamp - entry_timestamp).total_seconds()
+                        if duration < 0:
+                            duration = 0.0
+                    row_entry_time = entry_timestamp.isoformat() if entry_timestamp else None
+                    zone_data.append({
+                        'zone_name': row.get('zone_name'),
+                        'entry_time': row_entry_time,
+                        'duration': duration,
+                        'image_path': row.get('image_paths')
+                    })
+                    group_duration += duration
+                    if check_zone_id is not None and row.get('zone_id') == check_zone_id:
+                        has_check_zone = True
+
+                if has_check_zone:
+                    groups_with_check_zone += 1
+                else:
+                    groups_without_check_zone += 1
+
+                total_duration_seconds += group_duration
+
+                first_event_ts = parse_event_timestamp(events[0])
+                last_event_ts = parse_event_timestamp(events[-1])
+                result_groups.append({
+                    'id': unique_ref,
+                    'entry_time': first_event_ts.isoformat() if first_event_ts else None,
+                    'exit_time': last_event_ts.isoformat() if last_event_ts else None,
+                    'total_duration': group_duration,
+                    'visited_check_zone_id': has_check_zone,
+                    'zone_data': zone_data
+                })
+
+            total_groups = len(result_groups)
+            average_time = total_duration_seconds / total_groups if total_groups else 0.0
+
+            return {
+                'type': 1,
+                'total_groups': total_groups,
+                'average_time': average_time,
+                'no_of_groups_have_check_zone_id': groups_with_check_zone,
+                'no_of_groups_do_not_have_check_zone_id': groups_without_check_zone,
+                'data': result_groups
+            }
+        except Exception as e:
+            logger.exception(f"get_shoppers_journey - {e}")
+            return {
+                'type': 0,
+                'total_groups': 0,
+                'average_time': 0,
+                'no_of_groups_have_check_zone_id': 0,
+                'no_of_groups_do_not_have_check_zone_id': 0,
+                'data': []
+            }
+        finally:
+            try:
+                session.close()
+            except Exception:
+                pass

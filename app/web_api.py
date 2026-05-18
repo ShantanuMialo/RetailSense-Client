@@ -1875,6 +1875,7 @@ def footfall_zone_wise_analysis1(credentials):
             zone_id = int(zone_id_raw)
         except Exception:
             zone_id = 0
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
 
         # permission checks (keeps your original logic)
         user_organization_id = credentials.get('user_organization_id')
@@ -1906,7 +1907,8 @@ def footfall_zone_wise_analysis1(credentials):
         else:
             to_date = datetime.date.today()
         # call DB helper and return response as-is
-        result = db.footfall_zone_wise_analysis1(store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"])
+        result = db.footfall_zone_wise_analysis1(store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
+                                                 unique_visitor_flag=unique_visitor_flag)
 
         logger.info(f"footfall_zone_wise_analysis1 timetaken {time.time()-api_timestamp:.2f}s")
 
@@ -1915,7 +1917,6 @@ def footfall_zone_wise_analysis1(credentials):
     except Exception as e:
         logger.exception('Error in footfall_zone_wise_analysis1')
         return jsonify({'type': 0, 'msg': str(e)}), 500
-    
     
 @app.route('/getEntryExitCount', methods=['GET'])
 @token_required
@@ -1939,6 +1940,8 @@ def getEntryExitCount(credentials):
             zone_id = int(zone_id_raw)
         except ValueError:
             zone_id = 0
+        
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
 
         # permissions (keeps original behaviour)
         user_organization_id = credentials.get('user_organization_id')
@@ -1972,7 +1975,8 @@ def getEntryExitCount(credentials):
 
         # call DB helper
         result = db.footfall_zone_summary(
-            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"]
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
+            unique_visitor_flag=unique_visitor_flag
         )
         
         logger.info(f"getEntryExitCount timetaken {time.time()-api_timestamp:.2f}s")
@@ -2011,6 +2015,7 @@ def get_hourly_footfall(credentials):
         date_str = request.args.get('date', None)
         store_id_raw = request.args.get('store_id')
         zone_id_raw = request.args.get('zone_id', '0')
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
 
         if not store_id_raw:
             up_result["type"] = 0
@@ -2052,7 +2057,8 @@ def get_hourly_footfall(credentials):
             up_result["type"] = 0
             return jsonify(up_result)
 
-        data, first_entry_time, last_exit_time = db.footfall_hourly_count(date_str, store_id, zone_id, person_types=["other"])
+        data, first_entry_time, last_exit_time = db.footfall_hourly_count(date_str, store_id, zone_id, person_types=["other"],
+                                                                          unique_visitor_flag=unique_visitor_flag)
 
         up_result["Data"] = data
         up_result["first_entry_time"] = first_entry_time
@@ -2106,6 +2112,8 @@ def footfall_monthly_analysis(credentials):
         except Exception:
             zone_id = 0
 
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
+
         # permission checks (same as your existing pattern)
         user_organization_id = credentials.get('user_organization_id')
         user_store_permission = credentials.get('user_store_permission')
@@ -2129,7 +2137,8 @@ def footfall_monthly_analysis(credentials):
             input_date = datetime.date.today()
 
         # call DB helper
-        result = db.footfall_monthly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"])
+        result = db.footfall_monthly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"],
+                                              unique_visitor_flag=unique_visitor_flag)
 
         logger.info(f"footfall_monthly_analysis timetaken {time.time()-api_timestamp:.2f}s")
 
@@ -2176,6 +2185,8 @@ def footfall_weekly_analysis(credentials):
         except Exception:
             zone_id = 0
 
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
+
         # permission checks (same pattern as your other endpoints)
         user_organization_id = credentials.get('user_organization_id')
         user_store_permission = credentials.get('user_store_permission')
@@ -2198,7 +2209,8 @@ def footfall_weekly_analysis(credentials):
         else:
             input_date = datetime.date.today()
 
-        result = db.footfall_weekly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"])
+        result = db.footfall_weekly_analysis(store_id=store_id, date=input_date, zone_id=zone_id, person_types=["other"],
+                                             unique_visitor_flag=unique_visitor_flag)
         
         logger.info(f"footfall_weekly_analysis timetaken {time.time()-api_timestamp:.2f}s")
         
@@ -2261,6 +2273,8 @@ def age_gender_distribution(credentials):
         except Exception:
             zone_id = 0
 
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
+
         # permission checks (same pattern as your other endpoints)
         user_organization_id = credentials.get('user_organization_id')
         user_store_permission = credentials.get('user_store_permission')
@@ -2291,7 +2305,8 @@ def age_gender_distribution(credentials):
             to_date = datetime.date.today()
 
         result = db.age_gender_distribution(
-            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"]
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
+            unique_visitor_flag=unique_visitor_flag
         )
         
         logger.info(f"getDemographics timetaken {time.time()-api_timestamp:.2f}s")
@@ -2319,6 +2334,7 @@ def footfall_logs(credentials):
         to_date_arg = request.args.get('to_date')
         page_no = int(request.args.get('page_no', 1))
         page_limit = int(request.args.get('page_limit', 10))
+        unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
 
         # permission checks
         user_organization_id = credentials.get('user_organization_id')
@@ -2346,7 +2362,7 @@ def footfall_logs(credentials):
             except Exception:
                 return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
 
-        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit) #person_types=["other"]
+        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit, unique_visitor_flag=unique_visitor_flag) #person_types=["other"]
 
         logger.info(f"raw_logs_footfall_zone timetaken {time.time()-api_timestamp:.2f}s")
 
@@ -3294,7 +3310,7 @@ def footfall_report(credentials):
         })
 
     except Exception as e:
-        logger.exception('Error in footfall_report API')
+        logger.exception(f'Error in footfall_report API: {e}')
         return jsonify({'type': 0, 'msg': str(e)}), 500
 
 
@@ -3415,6 +3431,86 @@ def get_organizations():
     # get_organization_id_by_role_id
     data = db.get_organizations()
     return jsonify({'data': data})
+
+@app.route("/get_staff_interaction_counts", methods=['GET'])
+@token_required
+def get_staff_interaction_counts(credentials):
+    try:
+        store_id = int(request.args.get('store_id'))
+        from_date = request.args.get('from_date', None)
+        to_date = request.args.get('to_date', None)
+        zone_id = int(request.args.get('zone_id', 0))
+        dwell_zone_category_id = int(request.args.get('dwell_zone_category_id', 0))
+
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            if not credentials['access_level_data']['Analytics']:
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        if from_date:
+            from_date = datetime.datetime.strptime(from_date + '_00-00-00', '%Y-%m-%d_%H-%M-%S')
+        else:
+            from_date = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        if to_date:
+            to_date = datetime.datetime.strptime(to_date + '_23-59-59', '%Y-%m-%d_%H-%M-%S')
+        else:
+            to_date = datetime.datetime.now().replace(hour=23, minute=59, second=59)
+
+        flag, with_interaction_count, without_interaction_count = db.get_staff_interaction_counts(store_id, from_date, to_date, zone_id, person_types=["other"])
+        if flag:
+            return jsonify({'type':1, 'with_interaction_count':with_interaction_count,
+                            'without_interaction_count':without_interaction_count})
+        else:
+            return jsonify({'type':0, 'with_interaction_count':with_interaction_count,
+                            'without_interaction_count':without_interaction_count})
+
+    except Exception as e:
+        logger.exception(f"error in get_staff_interaction_counts - {e}")
+        return jsonify({'type':0, 'with_interaction_count':0,
+                        'without_interaction_count':0, 'msg':'not successfull'})
+
+@app.route("/get_shoppers_journey", methods=['GET'])
+@token_required
+def get_shoppers_journey(credentials):
+    try:
+        store_id = int(request.args.get('store_id'))
+        date_str = request.args.get('date', None)
+
+        #!user_organization_id, user_store_permission = db.check_user_permission(credentials['user_id'], store_id)
+        user_organization_id, user_store_permission = credentials['user_organization_id'], credentials['user_store_permission']
+
+        if user_organization_id != None:
+            if user_store_permission:
+                user_stores = list(user_store_permission.keys())
+                if store_id not in user_stores:
+                    return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store'})
+            else:
+                return jsonify({'type':0, 'msg':'User doesnot have Permission to the Store1'})
+
+            #!if not db.check_user_access_level(credentials['user_id'], user_organization_id, 'Analytics'):
+            if not credentials['access_level_data']['Analytics']:
+                return jsonify({'type':0, 'msg':'User doesnot have Access'})
+
+        if date_str:
+            target_date = datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
+        else:
+            target_date = datetime.datetime.now().date().strftime('%Y-%m-%d')
+
+        data = db.get_shoppers_journey(store_id, target_date, person_types=["other"])
+        return jsonify(data)
+
+    except Exception as e:
+        logger.exception(f"error in get_staff_interaction_counts - {e}")
 
 #addressed the review comments
 

@@ -57,6 +57,8 @@ class ProcessBehavioursData:
 
         fr_data.init(self.db)
         person_type_data.init(self.db)
+        
+        self.unique_visitors_timestamp = time.time()
 
         logger.info(f"Initializing ProcessBehavioursData DB and Model - Completed")
 
@@ -270,39 +272,39 @@ class ProcessBehavioursData:
             
         return embeddings
     
-    def process_DBSCAN_clustering(self, embeddings):
+    def process_DBSCAN_clustering(self, embeddings, best_eps):
         try:
             embeddings = normalize(embeddings, norm='l2')
             
-            # Finding the best eps for DBSCAN using elbow method on distances to nearest neighbor
-            nbrs = NearestNeighbors(n_neighbors=2, metric='cosine').fit(embeddings)
-            distances, _ = nbrs.kneighbors(embeddings)
+            # # Finding the best eps for DBSCAN using elbow method on distances to nearest neighbor
+            # nbrs = NearestNeighbors(n_neighbors=2, metric='cosine').fit(embeddings)
+            # distances, _ = nbrs.kneighbors(embeddings)
 
-            # Sort distances
-            distances = np.sort(distances[:, 1])
+            # # Sort distances
+            # distances = np.sort(distances[:, 1])
 
-            # ── Elbow detection using maximum curvature ──────────────────────────
-            n_points = len(distances)
-            all_coords = np.column_stack([np.arange(n_points), distances])
+            # # ── Elbow detection using maximum curvature ──────────────────────────
+            # n_points = len(distances)
+            # all_coords = np.column_stack([np.arange(n_points), distances])
 
-            # Vector from first to last point
-            line_vec = all_coords[-1] - all_coords[0]
-            line_vec_norm = line_vec / np.linalg.norm(line_vec)
+            # # Vector from first to last point
+            # line_vec = all_coords[-1] - all_coords[0]
+            # line_vec_norm = line_vec / np.linalg.norm(line_vec)
 
-            # Distance from each point to the line
-            vec_from_first = all_coords - all_coords[0]
-            scalar_proj = np.dot(vec_from_first, line_vec_norm)
-            proj = np.outer(scalar_proj, line_vec_norm)
-            rejection = vec_from_first - proj
-            distances_to_line = np.linalg.norm(rejection, axis=1)
+            # # Distance from each point to the line
+            # vec_from_first = all_coords - all_coords[0]
+            # scalar_proj = np.dot(vec_from_first, line_vec_norm)
+            # proj = np.outer(scalar_proj, line_vec_norm)
+            # rejection = vec_from_first - proj
+            # distances_to_line = np.linalg.norm(rejection, axis=1)
 
-            # Elbow = point with max distance from the line
-            elbow_idx = np.argmax(distances_to_line)
-            best_eps = distances[elbow_idx]
+            # # Elbow = point with max distance from the line
+            # elbow_idx = np.argmax(distances_to_line)
+            # best_eps = distances[elbow_idx]
 
-            logger.info(f"process_unique_person_embeddings - Best eps for DBSCAN determined as {best_eps} using elbow method")
+            # logger.info(f"process_unique_person_embeddings - Best eps for DBSCAN determined as {best_eps} using elbow method")
             
-            best_eps = 0.20
+            # best_eps = 0.25
 
             db = DBSCAN(eps=best_eps, min_samples=1, metric='cosine')
             
@@ -330,12 +332,12 @@ class ProcessBehavioursData:
             logger.exception(f"Exception in process_Agglomerative_clustering: {e}")
             return []
 
-    def process_behaviours_data(self):
-        # logs = self.db.get_unprocessed_data_logs()
-        logs = self.db.get_unprocessed_data_logs_v2()
+    def process_behaviours_data(self, store_id):
+        logs = self.db.get_unprocessed_data_logs(store_id)
+        # logs = self.db.get_unprocessed_data_logs_v2(store_id)
 
         if logs:
-            logger.info(f"process_behaviours_data - Found {len(logs)} unprocessed logs")
+            logger.info(f"process_behaviours_data - Found {len(logs)} unprocessed logs on store_id = {store_id}")
 
         for log in logs:
             log_id = log['id']
@@ -452,7 +454,8 @@ class ProcessBehavioursData:
                     image_paths = []
                 
                 if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
-                    behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
+                    if isinstance(behaviour_meta_data['bboxes'], str):
+                        behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
                     behaviour_meta_data['bboxes'] = [[int(coord) for coord in bbox] for bbox in behaviour_meta_data['bboxes']]
                 else:
                     behaviour_meta_data['bboxes'] = []
@@ -500,9 +503,17 @@ class ProcessBehavioursData:
         except Exception as e:
             logger.exception(f"Exception in process_person_embeddings: {e}")
 
-    def process_unique_person_embeddings(self, stores_datum):
+    def process_unique_person_embeddings(self, stores_datum, zone_ids_to_process, best_eps):
         try:
-            logs = self.db.get_events_by_date_and_behaviours(store_id=stores_datum['id'])
+            # if 0 in config.PROCESSING_BEHAVIOURS:
+            #     behaviour_ids_to_process = None
+            # else:
+            #     behaviour_ids_to_process = config.PROCESSING_BEHAVIOURS
+                
+            # logs = self.db.get_events_by_date_and_behaviours(store_id=stores_datum['id'], behaviour_ids=behaviour_ids_to_process)
+            
+                            
+            logs = self.db.get_events_by_date_and_zone(store_id=stores_datum['id'], zone_ids=zone_ids_to_process)
 
             if logs:
                 logger.info(f"process_unique_person_embeddings - Found {len(logs)} logs with embeddings")
@@ -531,10 +542,21 @@ class ProcessBehavioursData:
 
             logger.info(f"process_unique_person_embeddings - Total embeddings collected - {len(embeddings), len(log_ids)}")
 
+            if not embeddings:
+                logger.info(f"process_unique_person_embeddings - No embeddings found for store ID {stores_datum['id']}")
+                return
+            
             embeddings = np.array(embeddings)
             logger.info(f"process_unique_person_embeddings - Embeddings converted to numpy array - {embeddings.shape}")
-            
-            labels = self.process_DBSCAN_clustering(embeddings)
+
+            # if 0 in config.PROCESSING_BEHAVIOURS:
+            #     best_eps = 0.25
+            # elif len(list(set(config.PROCESSING_BEHAVIOURS))) == 1:
+            #     best_eps = 0.20
+            # else:
+            #     best_eps = 0.25
+
+            labels = self.process_DBSCAN_clustering(embeddings, best_eps)
             logger.info(f"process_unique_person_embeddings - DBSCAN clustering completed - len - {len(labels)}, and unique persons - {len(set(labels))}")
 
             # save the unique person embeddings to db
@@ -558,20 +580,40 @@ class ProcessBehavioursData:
         logger.info(f"Started run_process_behaviours_data")
         while True:
             try:
-                # process behaviours data
-                # self.process_behaviours_data()
-                
                 stores_data = self.db.get_stores_by_organization_id(config.ORGANIZATION_ID)
 
-                # process the logs and save the person_embeddings
+                # process behaviours data
                 for stores_datum in stores_data:
-                    self.process_person_embeddings(stores_datum)
+                    self.process_behaviours_data(stores_datum['id'])
+                
+                if config.UNIQUE_VISITORS_FLAG:
+                    # process the logs and save the person_embeddings
+                    for stores_datum in stores_data:
+                        self.process_person_embeddings(stores_datum)
 
-                # process the logs and find the unique person
-                for stores_datum in stores_data:
-                    self.process_unique_person_embeddings(stores_datum)
+                    if True:# time.time()-self.unique_visitors_timestamp >= config.PROCESSING_INTERVAL:
+                        # process the logs and find the unique person
+                        # for stores_datum in stores_data:
+                        for store_id, zone_data in config.PROCESSING_ZONES.items():
+                            for zone_processing_type, zone_ids in zone_data.items():
+                                
+                                if not zone_ids:
+                                    continue
+                                
+                                if zone_processing_type == "separate_processing":
+                                    logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {stores_datum['id']} and separate zone processing with zone_ids {zone_ids}")
+                                    for zone_id in zone_ids:
+                                        self.process_unique_person_embeddings({'id': store_id}, [zone_id], 0.20)
+                                
+                                elif zone_processing_type == "combined_processing":
+                                    logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {stores_datum['id']} and zone_processing_type {zone_processing_type} with zone_ids {zone_ids}")
+                                    self.process_unique_person_embeddings({'id': store_id}, zone_ids, 0.25)
 
-                break
+                        self.unique_visitors_timestamp = time.time()
+
+                time.sleep(1)  # Add a small delay to prevent excessive CPU usage
+                # break
+            
             except Exception as e:
                 logger.exception(f"Exception in run_process_behaviours_data: {e}")
 

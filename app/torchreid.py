@@ -76,10 +76,12 @@ class OnnxPersonReID:
 class Person:
 
     def __init__(self, detection_model, PERSON_REID):
+        logger.info(f'Loading Person ReID model... - {detection_model, PERSON_REID}')
         self.model = YOLO(detection_model)
         self.person_reid = PersonReID(PERSON_REID)
+        logger.info(f'Person ReID model loaded successfully - {self.model, self.person_reid}')
 
-    def crop_persons_from_image(self, img: np.ndarray, conf_thresh: float = 0.9):
+    def crop_persons_from_image(self, img: np.ndarray, conf_thresh: float = 0.5):
         """
         Detect persons and return list of cropped person images.
         Args:
@@ -88,6 +90,7 @@ class Person:
         Returns:
             List[np.ndarray]: List of cropped person images.
         """
+        logger.info(f'Running person detection... - {img.shape, conf_thresh}')
         crops = []
 
         # Run prediction (no verbose printing)

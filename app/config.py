@@ -1,5 +1,19 @@
-# Common Parameters
+# Unique Visitors Parameters
 ORGANIZATION_ID = 3
+UNIQUE_VISITORS_FLAG = True
+PROCESSING_INTERVAL = 60*60 # in seconds
+PROCESSING_BEHAVIOURS = [0] # list of necessary behaviours to process and find unique visitors
+                            #0 for all, 1 for footfall, 2 for dwell, .. as per the ZoneBehaviours table in the database 
+PROCESSING_ZONES = {
+                6:{
+                    "separate_processing": [], # process the zones separately
+                    "combined_processing": [15, 21], # process the zones combanined
+                    }
+}
+
+# Process Data
+process_data_event_flag = True
+process_data_event_interval = 60*10 # in seconds
 
 # Models Parameters
 
@@ -37,7 +51,7 @@ FER_SIDE_FACE_THRESHOLD = 0.2
 FER_ENGAGEMENT_MODEL = 'emotion_models/engagement_single_attention.h5'
 
 #Email Parameters
-email_notification = True
+email_notification = False
 
 smtp_address = "smtp.gmail.com"
 smtp_port = 587
