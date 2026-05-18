@@ -76,7 +76,7 @@ class ProcessBehavioursData:
             for frame, person_bbox in zip(frames, person_bboxes):
                 x1, y1, x2, y2 = person_bbox
                 start_time = time.time()
-                person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+                person_img = frame[y1:y2, x1:x2]
                 gender, age = self.rb.classify_gender(person_img)
                 logger.info(f"a_n_g time - {time.time() - start_time}")
                 
