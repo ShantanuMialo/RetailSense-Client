@@ -4464,8 +4464,7 @@ class Database:
         try:
             session = self.Session()
             result = session.query(Events).filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
-                .filter(Events.is_deleted == False)\
-                .filter(Events.behaviour_id.in_([1,2]))
+                .filter(Events.is_deleted == False)
                 
             if store_id:
                 result = result.filter(Events.store_id==store_id)
@@ -5033,6 +5032,7 @@ class Database:
             ).filter(
                 Events.is_deleted == False,
                 func.date(Events.event_date) == date,
+                Events.behaviour_id.in_([1,2]),
             )
             
             if store_id:
