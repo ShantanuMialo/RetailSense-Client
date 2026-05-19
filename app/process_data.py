@@ -87,6 +87,7 @@ class ProcessData:
                         # logger.info(f"!!!!!!!!!!!!!!!! {type(employee_from_time), type(employee_to_time), employee_from_time, employee_to_time}")
 
                         if visitor_from_time <= employee_to_time and employee_from_time <= visitor_to_time:
+                            logger.info(f"process_staff_interactions - interaction found for the visitor event_id - {visitor_result.id} with the employee event_id - {employee_datum.id}")
                             staff_interaction_flag = True
 
                             # overlap start = latest of the two start times

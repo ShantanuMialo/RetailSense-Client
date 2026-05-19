@@ -1792,12 +1792,12 @@ class Database:
             session.add(event)
             session.commit()
             return True
-        except SQLAlchemyError:
-            logger.exception("DB error in add_event")
-            session.rollback()
-            return False
-        except Exception:
-            logger.exception("Unexpected error in add_event")
+        # except SQLAlchemyError:
+        #     logger.exception("DB error in add_event")
+        #     session.rollback()
+        #     return False
+        except Exception as e:
+            logger.exception(f"Unexpected error in add_event-{e}")
             session.rollback()
             return False
         finally:
@@ -4464,7 +4464,8 @@ class Database:
         try:
             session = self.Session()
             result = session.query(Events).filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
-                .filter(Events.is_deleted == False)
+                .filter(Events.is_deleted == False)\
+                .filter(Events.behaviour_id.in_([1,2]))
                 
             if store_id:
                 result = result.filter(Events.store_id==store_id)
@@ -5309,10 +5310,8 @@ class Database:
 
             if employee_ref_nos_to_consider:
                 visitor_results = visitor_results.filter(Events.reference_no.notin_(employee_ref_nos_to_consider))
-
-            visitor_results = visitor_results.all()
             
-            visitor_ref_nos = [result.reference_no for result in visitor_results]
+            visitor_ref_nos = [result.reference_no for result in visitor_results.all()]
             
             behaviour6_visitor_results = session.query(Events)\
                 .filter(
@@ -5322,6 +5321,8 @@ class Database:
                     Events.event_date >= from_date,
                     Events.event_date <= to_date,
                     Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.event_metadata.has_key('staff_interaction_flag'),
+                    Events.event_metadata['staff_interaction_flag'].as_boolean() != True,
                 )
                 
             if zone_id:
@@ -5331,7 +5332,13 @@ class Database:
                 behaviour6_visitor_results = behaviour6_visitor_results.filter(Events.reference_no.in_(visitor_ref_nos))
             
             behaviour6_visitor_results = behaviour6_visitor_results.all()
-                
+            
+            behaviour6_visitor_rf_ids = [b_result.reference_no for b_result in behaviour6_visitor_results]
+            if behaviour6_visitor_rf_ids:
+                visitor_results = visitor_results.filter(Events.reference_no.in_(behaviour6_visitor_rf_ids))
+            
+            visitor_results = visitor_results.all()
+
             return visitor_results, visitor_ref_nos, employee_data_to_consider, employee_ref_nos_to_consider, behaviour6_visitor_results
             
         except Exception as e:
