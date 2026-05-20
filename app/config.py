@@ -9,12 +9,17 @@ PROCESSING_ZONES = {
                     "combined_processing": [15, 21], # process the zones combanined - list of zone_id
                     }
 }
+# For unique visitor calculations - use PROCESSING_ZONES variable only, 
+#                                - PROCESSING_BEHAVIOURS is not needed
+
 # PROCESSING_ZONES - dict type
 #                       key = store_id, value = dict
 
 # Process Data
 process_data_event_flag = True
 process_data_event_interval = 60*10 # in seconds
+# process data is used to run separate programs like cron jobs
+# in process data - currently implemented only mapping staff interaction between employee logs and visitor logs - with dwell and person classification behaviours
 
 # Models Parameters
 
