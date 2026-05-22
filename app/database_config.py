@@ -539,7 +539,7 @@ class Database:
             ).filter(
                 Camera.store_id == store_id,
                 Zone.is_deleted == False,
-                Camera.is_deleted == False,
+                # Camera.is_deleted == False,
                 ZoneBehaviourAssignment.behaviour_id == 1  # Filter for footfall zones (behaviour_id = 1)
             )
             
@@ -1763,13 +1763,16 @@ class Database:
             event.event_type = payload.get("event_type")
             
             images_name = payload.get("images")
+            image_paths = []
             if images_name:
                 images_name = eval(images_name)
-            image_paths = []
-            for image_name in images_name:
-                image_paths.append(image_name)
+                for image_name in images_name:
+                    image_paths.append(image_name)
             
-            event.image_paths = str(image_paths)
+            if image_paths:
+                event.image_paths = str(image_paths)
+            else:
+                event.image_paths = None
 
             event.reference_no = payload.get("reference_no")
 
