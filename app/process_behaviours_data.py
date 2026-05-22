@@ -333,7 +333,8 @@ class ProcessBehavioursData:
             return []
 
     def process_behaviours_data(self, store_id=None):
-        logs = self.db.get_unprocessed_data_logs(store_id)
+        logs = self.db.get_unprocessed_data_logs_v3(store_id)
+        # logs = self.db.get_unprocessed_data_logs(store_id)
         # logs = self.db.get_unprocessed_data_logs_v2(store_id)
 
         if logs:

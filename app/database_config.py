@@ -1918,7 +1918,7 @@ class Database:
                     if ev.reference_no in employee_ref_nos_to_consider:
                         continue
                     
-                    if unique_visitor_flag and ev.unique_reference_no in unique_ref_nos_to_consider:
+                    if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_nos_to_consider:
                         continue
                     
                     unique_ref_nos_to_consider.append(ev.unique_reference_no)
@@ -2038,12 +2038,12 @@ class Database:
                 else:
                     valid_ref_nos = set()
                     
-                logger.info(f"footfall_zone_summary - valid_ref_nos count after person_type filter: {len(valid_ref_nos)}")
+                logger.info(f"footfall_zone_summary - employee count : {len(valid_ref_nos)}")
 
                 if valid_ref_nos:
                     events = [e for e in events if e.reference_no in valid_ref_nos]
 
-                logger.info(f"footfall_zone_summary after person_type filter - {len(events)}")
+                logger.info(f"footfall_zone_summary employee count 1 - {len(events)}")
             # --- end person_type filter ---
 
             entry_count = 0
@@ -2062,7 +2062,7 @@ class Database:
                 if ev.reference_no in valid_ref_nos:
                     continue
                 
-                # print('??', ev.id)
+                # print('row??', ev.id)
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -2093,13 +2093,13 @@ class Database:
                     peak_hour_uniqueness_flag = False
                     
                     if unique_visitor_flag:
-                        if ev.unique_reference_no not in entry_unique_visitor_reference_ids:
+                        if ev.unique_reference_no not in entry_unique_visitor_reference_ids or not ev.unique_reference_no:
                             entry_unique_visitor_reference_ids.append(ev.unique_reference_no)
                             entry_count += 1
                             peak_hour_uniqueness_flag = True
 
                     else:
-                        if ev.unique_reference_no not in entry_unique_visitor_reference_ids:
+                        if ev.unique_reference_no not in entry_unique_visitor_reference_ids or not ev.unique_reference_no:
                             entry_unique_visitor_reference_ids.append(ev.unique_reference_no)
 
                         entry_count += 1
@@ -2123,12 +2123,12 @@ class Database:
                 elif dir_label == 'exit':
 
                     if unique_visitor_flag:
-                        if ev.unique_reference_no not in exit_unique_visitor_reference_ids:
+                        if ev.unique_reference_no not in exit_unique_visitor_reference_ids or not ev.unique_reference_no:
                             exit_unique_visitor_reference_ids.append(ev.unique_reference_no)
                             exit_count += 1
 
                     else:
-                        if ev.unique_reference_no not in exit_unique_visitor_reference_ids:
+                        if ev.unique_reference_no not in exit_unique_visitor_reference_ids or not ev.unique_reference_no:
                             exit_unique_visitor_reference_ids.append(ev.unique_reference_no)
                             
                         exit_count += 1
@@ -2203,7 +2203,7 @@ class Database:
                     try:
                         d = int(direction_val)
                         if d == 0:
-                            if unique_visitor_flag and ev.unique_reference_no not in prev_entry_unique_visitor_reference_ids:
+                            if unique_visitor_flag and (ev.unique_reference_no not in prev_entry_unique_visitor_reference_ids or not ev.unique_reference_no):
                                 prev_entry_unique_visitor_reference_ids.append(ev.unique_reference_no)
                                 prev_entry_count += 1
 
@@ -2273,7 +2273,7 @@ class Database:
                                 meta = {}
                     emp_id = meta.get('employee_id') if isinstance(meta, dict) else None
                     if emp_id and ev.reference_no:
-                        if unique_visitor_flag and ev.unique_reference_no not in unique_employee_reference_ids:
+                        if unique_visitor_flag and (ev.unique_reference_no not in unique_employee_reference_ids or not ev.unique_reference_no):
                             unique_employee_reference_ids.append(ev.unique_reference_no)
                             employee_refs.add(ev.reference_no)
                         else:
@@ -2361,8 +2361,8 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            if unique_visitor_flag:
-                q = q.distinct(Events.unique_reference_no)
+            # if unique_visitor_flag:
+            #     q = q.distinct(Events.unique_reference_no)
                 
             events_all = q.all()
 
@@ -2382,7 +2382,7 @@ class Database:
 
                 excluded_ref_nos = {e.reference_no for e in behaviour6_rows if e.reference_no is not None}
 
-            footfall_refs = set()
+            footfall_refs = set()            
             for ev in events_all:
                 if not ev.reference_no:
                     continue
@@ -2396,11 +2396,18 @@ class Database:
             # --- end person_type filter ---
 
             hourly = {str(h): {"Total": 0, "Male": 0, "Female": 0} for h in range(24)}
+            unique_ref_ids_entry = []
 
             for ev in events_all:
                 if not ev.reference_no or ev.reference_no not in footfall_refs:
                     continue
-
+                
+                if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_ids_entry:
+                    continue
+                
+                if ev.unique_reference_no and ev.unique_reference_no not in unique_ref_ids_entry:
+                    unique_ref_ids_entry.append(ev.unique_reference_no)
+                
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -2467,8 +2474,8 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            if unique_visitor_flag:
-                q = q.distinct(Events.unique_reference_no)
+            # if unique_visitor_flag:
+            #     q = q.distinct(Events.unique_reference_no)
                 
             events_all_exit = q.all()
 
@@ -2499,9 +2506,16 @@ class Database:
 
             logger.info(f"footfall_hourly_count - footfall_refs after filtering employees logs - exit - : {len(footfall_refs_exit)}")
 
+            unique_ref_ids_entry_2 = []
             for ev in events_all: # entry logs check to get first entry time
                 if not ev.reference_no or ev.reference_no not in footfall_refs:
                     continue
+                    
+                if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_ids_entry_2:
+                    continue
+                
+                if ev.unique_reference_no and ev.unique_reference_no not in unique_ref_ids_entry_2:
+                    unique_ref_ids_entry_2.append(ev.unique_reference_no)
 
                 meta = {}
                 if ev.event_metadata:
@@ -2542,9 +2556,16 @@ class Database:
                 #         if last_exit_dt is None or event_dt > last_exit_dt:
                 #             last_exit_dt = event_dt
 
+            unique_ref_ids_exit = []
             for ev in events_all_exit: # exit log check to get the last exit time
                 if not ev.reference_no or ev.reference_no not in footfall_refs_exit:
                     continue
+
+                if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_ids_exit:
+                    continue
+                
+                if ev.unique_reference_no and ev.unique_reference_no not in unique_ref_ids_exit:
+                    unique_ref_ids_exit.append(ev.unique_reference_no)
 
                 meta = {}
                 if ev.event_metadata:
@@ -2621,8 +2642,8 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            if unique_visitor_flag:
-                q = q.distinct(Events.unique_reference_no)
+            # if unique_visitor_flag:
+            #     q = q.distinct(Events.unique_reference_no)
 
             # events = q.all()
             events_all = q.all()
@@ -2647,9 +2668,16 @@ class Database:
                 logger.info(f"footfall_monthly_analysis after employee ref nos - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
+            unique_ref_ids = []
             for ev in events_all:
+                if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_ids:
+                    continue
+                
                 if ev.reference_no in valid_ref_nos:
                     continue
+                
+                if ev.unique_reference_no and ev.unique_reference_no not in unique_ref_ids:
+                    unique_ref_ids.append(ev.unique_reference_no)
 
                 meta = {}
                 if ev.event_metadata:
@@ -2729,9 +2757,9 @@ class Database:
             if zone_id and zone_id != 0:
                 q = q.filter(Events.zone_id == zone_id)
 
-            if unique_visitor_flag:
-                q = q.distinct(Events.unique_reference_no)
-                
+            # if unique_visitor_flag:
+            #     q = q.distinct(Events.unique_reference_no)
+                            
             # events = q.all()
             events_all = q.all()
 
@@ -2755,10 +2783,16 @@ class Database:
                 logger.info(f"footfall_weekly_analysis after employee ref nos - {len(valid_ref_nos)}")
             # --- end person_type filter ---
 
+            unique_ref_ids = []
             for ev in events_all:
+                if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_ids:
+                    continue
                 
                 if ev.reference_no in valid_ref_nos:
                     continue
+                
+                if ev.unique_reference_no and ev.unique_reference_no not in unique_ref_ids:
+                    unique_ref_ids.append(ev.unique_reference_no)
 
                 meta = {}
                 if ev.event_metadata:
@@ -2843,8 +2877,8 @@ class Database:
             if zone_id and zone_id != 0:
                 q_refs = q_refs.filter(Events.zone_id == zone_id)
             
-            if unique_visitor_flag:
-                q_refs = q_refs.distinct(Events.unique_reference_no)
+            # if unique_visitor_flag:
+            #     q_refs = q_refs.distinct(Events.unique_reference_no)
 
             refs_rows = q_refs.all()
             footfall_refs = {r.reference_no for r in refs_rows if r.reference_no}
@@ -2911,7 +2945,14 @@ class Database:
                     return "Senior [65+]"
                 return None
 
+            unique_ref_ids = []
             for ev in age_events:
+                if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no in unique_ref_ids:
+                    continue
+                
+                if ev.unique_reference_no and ev.unique_reference_no not in unique_ref_ids:
+                    unique_ref_ids.append(ev.unique_reference_no)
+                
                 meta = {}
                 if ev.event_metadata:
                     if isinstance(ev.event_metadata, dict):
@@ -4481,6 +4522,39 @@ class Database:
             return logs
         except Exception as e:
             logger.exception(f"Failed to get_unprocessed_data_logs - {e}")
+            return []
+        finally:
+            session.close()
+
+    def get_unprocessed_data_logs_v3(self, store_id=None, limit=100):
+        try:
+            session = self.Session()
+            result = session.query(Events).filter(Events.event_metadata['processing_flag'].as_integer() == 1)\
+                .filter(Events.is_deleted == False)
+                
+            if store_id:
+                result = result.filter(Events.store_id==store_id)
+            
+            result = result\
+                .order_by(Events.id)\
+                .all()
+
+            logs = []
+            for row in result:
+                if row.image_paths:
+                    image_paths = eval(row.image_paths)
+                    for img_path in image_paths:
+                        if not os.path.exists(os.path.join("data", "img", img_path)):
+                            break
+                        
+                        logs.append(row.__dict__)
+            
+            if limit:
+                logs = logs[:limit]
+                        
+            return logs
+        except Exception as e:
+            logger.exception(f"Failed to get_unprocessed_data_logs_v3 - {e}")
             return []
         finally:
             session.close()
