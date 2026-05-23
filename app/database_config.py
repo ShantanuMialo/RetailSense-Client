@@ -3232,8 +3232,13 @@ class Database:
                 time_str = ev.event_time.strftime("%H:%M:%S") if ev.event_time else ""
 
                 # logger.info(f"ev.image_paths - {ev.image_paths}")
-                dash_image_path = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=False) or ""
-                dash_image_path_thumbnail = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=True),
+                dash_image_path =""
+                dash_image_path_thumbnail = ""
+                try:
+                    dash_image_path = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=False) or ""
+                    dash_image_path_thumbnail = image_util.get_image_url(eval(ev.image_paths)[0], thumbnail=True),
+                except:
+                    ...
 
                 record = {
                     "log_id": ev.id,
