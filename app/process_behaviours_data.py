@@ -362,12 +362,17 @@ class ProcessBehavioursData:
                 else:
                     image_paths = []
                 
-                if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
-                    behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
-                    behaviour_meta_data['bboxes'] = [[int(coord) for coord in bbox] for bbox in behaviour_meta_data['bboxes']]
-                else:
+                try:
+                    if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
+                        if isinstance(behaviour_meta_data['bboxes'], str):
+                            behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
+                        behaviour_meta_data['bboxes'] = [[int(coord) for coord in bbox] for bbox in behaviour_meta_data['bboxes']]
+                    else:
+                        behaviour_meta_data['bboxes'] = []
+                except Exception as e_bbox:
+                    logger.error(f"process_behaviours_data - Failed to parse bboxes for log ID {log_id} - {e_bbox}")
                     behaviour_meta_data['bboxes'] = []
-
+                    
                 logger.info(f"process_behaviours_data - log ID {log_id} - image_paths: {image_paths}, bboxes: {behaviour_meta_data['bboxes']}")
                 if len(image_paths) != len(behaviour_meta_data['bboxes']):
                     logger.error(f"process_behaviours_data - image_paths and bboxes are not matched - {log_id}")
