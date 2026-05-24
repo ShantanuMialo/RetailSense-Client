@@ -5212,6 +5212,7 @@ class Database:
                         Events.is_embeddings_saved == False,
                         Events.is_embeddings_saved == None
                     ),
+                Events.behaviour_id.in_([1,2]),
                 Events.is_deleted == False
             )
             
