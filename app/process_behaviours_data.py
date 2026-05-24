@@ -424,10 +424,15 @@ class ProcessBehavioursData:
                         flag = False
                         output = {"age": None, "age_average": None, "gender": None}
                 elif behaviour_id == 6:
-                    flag, output = self.person_classification_process_frames(
-                        images, bboxes,
-                        event_timestamp, track_id
-                    )
+                    if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1) or \
+                        self.db.check_event_by_reference_no_and_behaviour(reference_id, 2):
+                        flag, output = self.person_classification_process_frames(
+                            images, bboxes,
+                            event_timestamp, track_id
+                        )
+                    else:
+                        flag = False
+                        output = {"person_type": None, "current_person_type": None, "current_person_distance": None}
 
                 # save the output to db
                 for behaviour_meta_data_k, behaviour_meta_data_v in behaviour_meta_data.items():
