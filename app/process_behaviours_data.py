@@ -479,9 +479,9 @@ class ProcessBehavioursData:
                     behaviour_meta_data['bboxes'] = []
 
                 logger.info(f"process_person_embeddings - log ID {log_id} - image_paths: {image_paths}, bboxes: {behaviour_meta_data['bboxes']}")
-                if len(image_paths) != len(behaviour_meta_data['bboxes']):
-                    logger.error(f"process_person_embeddings - image_paths and bboxes are not matched - {log_id}")
-                    continue
+                # if len(image_paths) != len(behaviour_meta_data['bboxes']):
+                #     logger.error(f"process_person_embeddings - image_paths and bboxes are not matched - {log_id}")
+                #     continue
 
                 images = []
                 bboxes = []
@@ -506,14 +506,13 @@ class ProcessBehavioursData:
 
                 if not images or not bboxes:
                     logger.error(f"process_person_embeddings - No valid images or bboxes for log ID {log_id}")
-                    continue
-
-                
-                embeddings = self.get_person_embeddings(images, bboxes)
-                if embeddings:
-                    embeddings = str(embeddings)
-                else:
                     embeddings = None
+                else:
+                    embeddings = self.get_person_embeddings(images, bboxes)
+                    if embeddings:
+                        embeddings = str(embeddings)
+                    else:
+                        embeddings = None
                     
                 save_embedding_log_id = self.db.save_event_person_embedding(log_id, embeddings)
                 logger.info(f"process_person_embeddings - Saved person embeddings for log ID {log_id} - embedding log ID {save_embedding_log_id}")
