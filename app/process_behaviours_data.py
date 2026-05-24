@@ -421,7 +421,7 @@ class ProcessBehavioursData:
                             event_timestamp, track_id
                         )
                     else:
-                        flag = False
+                        flag = True
                         output = {"age": None, "age_average": None, "gender": None}
                 elif behaviour_id == 6:
                     if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1) or \
@@ -431,7 +431,7 @@ class ProcessBehavioursData:
                             event_timestamp, track_id
                         )
                     else:
-                        flag = False
+                        flag = True
                         output = {"person_type": None, "current_person_type": None, "current_person_distance": None}
 
                 # save the output to db
