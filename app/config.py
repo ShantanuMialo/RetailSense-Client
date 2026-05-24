@@ -1,12 +1,19 @@
 # Unique Visitors Parameters
 UNIQUE_VISITORS_FLAG = True
-PROCESSING_INTERVAL = 60*2 # in seconds
 PROCESSING_BEHAVIOURS = [0] # list of necessary behaviours to process and find unique visitors
                             #0 for all, 1 for footfall, 2 for dwell, .. as per the ZoneBehaviours table in the database 
 PROCESSING_ZONES = {
-                6:{
-                    "separate_processing": [], # process the zones separately - list of zone_id
-                    "combined_processing": [15, 21], # process the zones combanined - list of zone_id
+                13:{
+                    "separate_processing": [28], # process the zones separately - list of zone_id
+                    "combined_processing": [], # process the zones combanined - list of zone_id
+                    },
+                14:{
+                    "separate_processing": [29], # process the zones separately - list of zone_id
+                    "combined_processing": [], # process the zones combanined - list of zone_id
+                    },
+                15:{
+                    "separate_processing": [30, 31], # process the zones separately - list of zone_id
+                    "combined_processing": [], # process the zones combanined - list of zone_id
                     }
 }
 # For unique visitor calculations - use PROCESSING_ZONES variable only, 
@@ -16,10 +23,12 @@ PROCESSING_ZONES = {
 #                       key = store_id, value = dict
 
 # Process Data
-process_data_event_flag = True
-process_data_event_interval = 60*10 # in seconds
 # process data is used to run separate programs like cron jobs
+process_data_interval_in_hr = 1 # in hour
+staff_customer_interaction_flag = True
 # in process data - currently implemented only mapping staff interaction between employee logs and visitor logs - with dwell and person classification behaviours
+employee_finding_flag = True
+employee_finding_unique_ref_id_threshold = 5 # minimum number of unique reference ids for an person to be considered as a staff on a particular day
 
 # Models Parameters
 

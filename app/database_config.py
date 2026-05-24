@@ -2295,6 +2295,8 @@ class Database:
                 if zone_id and zone_id != 0:
                     q_emp_b6 = q_emp_b6.filter(Events.zone_id == zone_id)
 
+                logger.info(f"footfall_zone_summary - employee behaviour_id 6 count: {q_emp_b6.count()}")
+                
                 for ev in q_emp_b6.all():
                     meta = {}
                     if ev.event_metadata:
@@ -2307,13 +2309,16 @@ class Database:
                                 meta = {}
                     person_type = meta.get('person_type', 'other') if isinstance(meta, dict) else 'other'
                     if person_type != 'other' and ev.reference_no:
-                        
-                        if unique_visitor_flag and ev.unique_reference_no not in unique_employee_reference_ids:
+                                                
+                        if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
                             unique_employee_reference_ids.append(ev.unique_reference_no)
                             employee_refs.add(ev.reference_no)
                         else:
-                            unique_employee_reference_ids.append(ev.unique_reference_no)
-                            employee_refs.add(ev.reference_no)
+                            if ev.unique_reference_no:
+                                unique_employee_reference_ids.append(ev.unique_reference_no)
+                                employee_refs.add(ev.reference_no)
+            
+            logger.info(f"footfall_zone_summary - unique_employee_reference_ids count: {len(unique_employee_reference_ids), unique_employee_reference_ids}")
 
             employee_count = len(employee_refs)
             unique_employee_count = len(unique_employee_reference_ids)
@@ -2458,9 +2463,9 @@ class Database:
 
                 if age_n_gender_data:
                     if int(age_n_gender_data.event_metadata["processing_flag"]) == 2:
-                        if int(age_n_gender_data.event_metadata["gender"]) == 0:
+                        if age_n_gender_data.event_metadata["gender"] and int(age_n_gender_data.event_metadata["gender"]) == 0:
                             hourly[str(int(hour))]["Male"] += 1
-                        elif int(age_n_gender_data.event_metadata["gender"]) == 1:
+                        elif age_n_gender_data.event_metadata["gender"] and int(age_n_gender_data.event_metadata["gender"]) == 1:
                             hourly[str(int(hour))]["Female"] += 1
 
             first_entry_dt = None
@@ -2611,7 +2616,7 @@ class Database:
             return hourly, first_entry_time, last_exit_time
 
         except Exception as e:
-            logger.exception("Failed in footfall_hourly_count")
+            logger.exception(f"Failed in footfall_hourly_count-{e}")
             data_zero = {str(h): {"Total": 0} for h in range(24)}
             return data_zero, "", ""
         finally:
@@ -5653,3 +5658,113 @@ class Database:
                 session.close()
             except Exception:
                 pass
+            
+    def get_logs_by_behaviour_ids(self, primary_behaviour_id:int, secondary_behaviour_ids:list, from_date, to_date):
+        def parse_date(value, end_of_day=False):
+            if value is None:
+                return None
+            if isinstance(value, datetime.datetime):
+                parsed = value
+            elif isinstance(value, datetime.date):
+                parsed = datetime.datetime.combine(value, datetime.time.max if end_of_day else datetime.time.min)
+            elif isinstance(value, str):
+                try:
+                    parsed = timestamp_parse(value)
+                except Exception:
+                    return None
+                if end_of_day and parsed.time() == datetime.time.min:
+                    parsed = parsed.replace(hour=23, minute=59, second=59, microsecond=999999)
+            else:
+                return None
+            return parsed
+
+        def serialize_event(event_row):
+            return {c.name: getattr(event_row, c.name) for c in Events.__table__.columns}
+
+        try:
+            if secondary_behaviour_ids is None:
+                secondary_behaviour_ids = []
+            elif isinstance(secondary_behaviour_ids, (str, int)):
+                secondary_behaviour_ids = [int(secondary_behaviour_ids)]
+            else:
+                secondary_behaviour_ids = [int(item) for item in secondary_behaviour_ids if item is not None]
+
+            start_dt = parse_date(from_date, end_of_day=False)
+            end_dt = parse_date(to_date, end_of_day=True)
+            if start_dt is None or end_dt is None:
+                return []
+
+            session = self.Session()
+            primary_query = session.query(Events).filter(
+                Events.behaviour_id == primary_behaviour_id,
+                Events.is_deleted == False,
+                Events.event_date >= start_dt,
+                Events.event_date <= end_dt
+            ).order_by(Events.event_date.asc(), Events.event_time.asc())
+
+            primary_rows = primary_query.all()
+            if not primary_rows:
+                return []
+
+            reference_nos = {row.reference_no for row in primary_rows if row.reference_no}
+            secondary_event_map = {}
+            if reference_nos and secondary_behaviour_ids:
+                secondary_query = session.query(Events).filter(
+                    Events.behaviour_id.in_(secondary_behaviour_ids),
+                    Events.is_deleted == False,
+                    Events.event_date >= start_dt,
+                    Events.event_date <= end_dt,
+                    Events.reference_no.in_(reference_nos)
+                ).order_by(
+                    Events.reference_no.asc(),
+                    Events.behaviour_id.asc(),
+                    Events.event_date.asc(),
+                    Events.event_time.asc()
+                )
+
+                for event_row in secondary_query.all():
+                    reference_no = event_row.reference_no
+                    behaviour_id = event_row.behaviour_id
+                    secondary_event_map.setdefault(reference_no, {})
+                    if behaviour_id not in secondary_event_map[reference_no]:
+                        secondary_event_map[reference_no][behaviour_id] = serialize_event(event_row)
+
+            result = []
+            for primary_row in primary_rows:
+                reference_no = primary_row.reference_no
+                secondary_behaviour = {}
+                for behaviour_id in secondary_behaviour_ids:
+                    secondary_behaviour[behaviour_id] = None
+                    if reference_no and reference_no in secondary_event_map:
+                        secondary_behaviour[behaviour_id] = secondary_event_map[reference_no].get(behaviour_id)
+
+                result.append({
+                    'primary_behaviour_id': serialize_event(primary_row),
+                    'secondary_behaviour': secondary_behaviour
+                })
+
+            return result
+        except Exception as e:
+            logger.exception(f"get_logs_by_behaviour_ids - {e}")
+            return []
+        finally:
+            try:
+                session.close()
+            except Exception:
+                pass
+
+    def mark_logs_as_employee(self, unique_ref_no):
+        try:
+            session = self.Session()
+            session.query(Events).filter(Events.unique_reference_no==unique_ref_no,
+                                         Events.behaviour_id==6,
+                                         )\
+                .update({"person_type": "Employee_detected_from_logs"}, synchronize_session=False)
+            session.commit()
+            return True
+        except Exception as e:
+            logger.exception(f"Failed to mark logs as employee - {e}")
+            session.rollback()
+            return False
+        finally:
+            session.close()

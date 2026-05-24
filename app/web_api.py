@@ -1799,6 +1799,10 @@ def event_log_sync():
         added_keys = []
 
         for record in payload_map:
+            if main_config.employee_finding_flag and int(record.get("behaviour_code", 0)) in [6]:
+                metadata_json = record.get("metadata_json") or {}
+                metadata_json["processing_flag"] = 2
+                
             ev_payload = {
                 "zone_id": record.get("zone_id"),
                 "camera_id": record.get("camera_id"),
@@ -1807,7 +1811,7 @@ def event_log_sync():
                 "event_type": record.get("behaviour_code"),
                 "event_timestamp": record.get("event_timestamp"),
                 "images": record.get("image_paths"),
-                "metadata_json": record.get("metadata_json") or {},
+                "metadata_json": metadata_json,
                 "reference_no": record.get("reference_id"),
             }
 
@@ -1820,8 +1824,8 @@ def event_log_sync():
         if added_keys:
             return jsonify({'type': 1, 'keys': added_keys})
         return jsonify({'type': 0})
-    except Exception:
-        logger.exception("event_log_sync FAILED")
+    except Exception as e:
+        logger.exception(f"event_log_sync FAILED - {e}")
         return jsonify({'type': 0}), 500
 
 @app.route("/sync_images", methods=["POST"])
@@ -1851,8 +1855,8 @@ def sync_images():
         if saved_images:
             return jsonify({'status': 1, 'saved': saved_images})
         return jsonify({'status': 0})
-    except Exception:
-        logger.exception("sync_images FAILED")
+    except Exception as e:
+        logger.exception(f"sync_images FAILED - {e}")
         return jsonify({'status': 0}), 500
 
 @app.route('/footfall_zone_wise_analysis1', methods=['GET'])

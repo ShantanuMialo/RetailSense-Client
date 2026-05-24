@@ -8,8 +8,8 @@ python3 process_data.py &
 
 exec gunicorn \
     --bind 0.0.0.0:9990 \
-    --workers 4 \
-    --threads 8 \
+    --workers 3 \
+    --threads 4 \
     --worker-class gthread \
     --timeout 240 \
     --max-requests 2000 \

@@ -1,0 +1,55 @@
+FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+ENV PYTHONUNBUFFERED=1
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-dev \
+    ffmpeg \
+    pkg-config \
+    libavformat-dev \
+    libavcodec-dev \
+    libavdevice-dev \
+    libavutil-dev \
+    libswscale-dev \
+    libswresample-dev \
+    libavfilter-dev \
+    libsm6 \
+    libxext6 \
+    vim \
+    tzdata \
+    procps \
+    gcc \
+    g++ \
+    build-essential && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN ln -s /usr/bin/python3 /usr/bin/python
+
+WORKDIR /app
+
+RUN pip install --upgrade pip setuptools wheel
+
+# GPU version of torch
+RUN pip install torch torchvision torchaudio \
+    --index-url https://download.pytorch.org/whl/cu121
+
+RUN pip install av==17.0.0
+RUN pip install --no-build-isolation openai-whisper==20231117
+
+
+COPY requirements_with_whisperX.txt .
+RUN pip install -r requirements_with_whisperX.txt
+
+COPY ./app/ /app/
+COPY ./entrypoint_with_whisperX.sh /app/entrypoint_with_whisperX.sh
+COPY ./app/dashboard/ /app/dashboard/
+
+EXPOSE 9990
+
+CMD ["sh", "entrypoint_with_whisperX.sh"]
