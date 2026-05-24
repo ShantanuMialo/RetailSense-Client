@@ -1799,10 +1799,10 @@ def event_log_sync():
         added_keys = []
 
         for record in payload_map:
-            if main_config.employee_finding_flag and int(record.get("behaviour_code", 0)) in [6]:
-                metadata_json = record.get("metadata_json") or {}
+            metadata_json = record.get("metadata_json") or {}
+            if main_config.employee_finding_flag and int(record.get("behaviour_id", 0)) in [6]:
                 metadata_json["processing_flag"] = 2
-                
+
             ev_payload = {
                 "zone_id": record.get("zone_id"),
                 "camera_id": record.get("camera_id"),
