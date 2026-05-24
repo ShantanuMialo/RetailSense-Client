@@ -4633,11 +4633,14 @@ class Database:
             return False
         try:
             session = self.Session()
-            exists = session.query(Events).filter(
+            query = session.query(Events).filter(
                 Events.reference_no == reference_no,
                 Events.behaviour_id == behaviour_id,
                 Events.is_deleted == False
-            ).first() is not None
+            )
+            if behaviour_id == 1:
+                query = query.filter(Events.event_metadata['direction'].as_integer() == 0)
+            exists = query.first() is not None
             return exists
         except Exception as e:
             logger.exception(f"Failed to check_event_by_reference_no_and_behaviour - {e}")
