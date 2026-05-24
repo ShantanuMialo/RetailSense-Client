@@ -415,10 +415,14 @@ class ProcessBehavioursData:
                         event_timestamp, track_id
                     )
                 elif behaviour_id == 5:
-                    flag, output = self.age_n_gender_process_frames(
-                        images, bboxes,
-                        event_timestamp, track_id
-                    )
+                    if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1):
+                        flag, output = self.age_n_gender_process_frames(
+                            images, bboxes,
+                            event_timestamp, track_id
+                        )
+                    else:
+                        flag = False
+                        output = {"age": None, "age_average": None, "gender": None}
                 elif behaviour_id == 6:
                     flag, output = self.person_classification_process_frames(
                         images, bboxes,

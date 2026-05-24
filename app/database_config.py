@@ -4628,6 +4628,23 @@ class Database:
         finally:
             session.close()
 
+    def check_event_by_reference_no_and_behaviour(self, reference_no, behaviour_id):
+        if not reference_no:
+            return False
+        try:
+            session = self.Session()
+            exists = session.query(Events).filter(
+                Events.reference_no == reference_no,
+                Events.behaviour_id == behaviour_id,
+                Events.is_deleted == False
+            ).first() is not None
+            return exists
+        except Exception as e:
+            logger.exception(f"Failed to check_event_by_reference_no_and_behaviour - {e}")
+            return False
+        finally:
+            session.close()
+
     def add_camera_log(self, camera_id, store_id, offline_timestamp, online_timestamp, duration, camera_status):
         try:
             session = self.Session()
