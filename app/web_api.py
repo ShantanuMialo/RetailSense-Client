@@ -2334,8 +2334,8 @@ def footfall_logs(credentials):
         if store_id == 0:
             return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
 
-        from_date_arg = request.args.get('from_date')
-        to_date_arg = request.args.get('to_date')
+        from_date_arg = request.args.get('from_date', None)
+        to_date_arg = request.args.get('to_date', None)
         page_no = int(request.args.get('page_no', 1))
         page_limit = int(request.args.get('page_limit', 10))
         unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
@@ -2360,11 +2360,16 @@ def footfall_logs(credentials):
                 from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
             except Exception:
                 return jsonify({'type': 0, 'msg': 'Invalid from_date format, expected YYYY-MM-DD'}), 400
+        else:
+            from_date = datetime.datetime.now().date()
+
         if to_date_arg:
             try:
                 to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
             except Exception:
-                return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+                    return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+        else:
+            to_date = datetime.datetime.now().date()
 
         result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit, unique_visitor_flag=unique_visitor_flag) #person_types=["other"]
 
@@ -2373,7 +2378,7 @@ def footfall_logs(credentials):
         return jsonify(result)
 
     except Exception as e:
-        logger.exception('Error in footfall_logs')
+        logger.exception(f'Error in footfall_logs-{e}')
         return jsonify({'count': 0, 'data': [], 'type': 0, 'msg': str(e)}), 500
 
 @app.route('/average_dwellzone_chart', methods=['GET'])
