@@ -1800,6 +1800,12 @@ def event_log_sync():
 
         for record in payload_map:
             metadata_json = record.get("metadata_json") or {}
+            if isinstance(metadata_json, str):
+                try:
+                    metadata_json = json.loads(metadata_json)
+                except Exception:
+                    metadata_json = {}
+
             if main_config.employee_finding_flag and int(record.get("behaviour_id", 0)) in [6]:
                 metadata_json["processing_flag"] = 2
 
@@ -1818,6 +1824,50 @@ def event_log_sync():
             flag = db.add_event(store_id, ev_payload)
             if flag:
                 added_keys.append(record.get("id"))
+            
+            if int(record.get("behaviour_id", 0)) == 1:
+                age_gender_metadata = {
+                    "age": None, 
+                    "age_average": None, 
+                    "gender": None, 
+                    "processing_flag": 1, 
+                    "bboxes": metadata_json.get("bboxes", [])
+                }
+                age_gender_payload = {
+                    "zone_id": record.get("zone_id"),
+                    "camera_id": record.get("camera_id"),
+                    "behaviour_id": 5,
+                    "track_id": record.get("track_id"),
+                    "event_type": 'age_n_gender',
+                    "event_timestamp": record.get("event_timestamp"),
+                    "images": record.get("image_paths"),
+                    "metadata_json": age_gender_metadata,
+                    "reference_no": record.get("reference_id"),
+                }
+                db.add_event(store_id, age_gender_payload)
+
+                person_classification_metadata = {
+                    "person_type": None, 
+                    "current_person_type": None, 
+                    "current_person_distance": None, 
+                    "staff_interaction_flag": False, 
+                    "first_staff_interaction_timestamp": None, 
+                    "staff_interaction_duration": 0, 
+                    "processing_flag": 2, 
+                    "bboxes": metadata_json.get("bboxes", [])
+                }
+                person_classification_payload = {
+                    "zone_id": record.get("zone_id"),
+                    "camera_id": record.get("camera_id"),
+                    "behaviour_id": record.get("behaviour_id"),
+                    "track_id": record.get("track_id"),
+                    "event_type": record.get("behaviour_code"),
+                    "event_timestamp": record.get("event_timestamp"),
+                    "images": record.get("image_paths"),
+                    "metadata_json": person_classification_metadata,
+                    "reference_no": record.get("reference_id"),
+                }
+                db.add_event(store_id, person_classification_payload)
 
         # logger.info(f"event_log_sync timetaken {time.time()-api_timestamp:.2f}s")
 
