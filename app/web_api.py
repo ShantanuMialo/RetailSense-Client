@@ -1859,9 +1859,9 @@ def event_log_sync():
                 person_classification_payload = {
                     "zone_id": record.get("zone_id"),
                     "camera_id": record.get("camera_id"),
-                    "behaviour_id": record.get("behaviour_id"),
+                    "behaviour_id": 6,
                     "track_id": record.get("track_id"),
-                    "event_type": record.get("behaviour_code"),
+                    "event_type": "person_classification",
                     "event_timestamp": record.get("event_timestamp"),
                     "images": record.get("image_paths"),
                     "metadata_json": person_classification_metadata,
