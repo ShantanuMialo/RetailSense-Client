@@ -2310,14 +2310,18 @@ class Database:
                     person_type = meta.get('person_type', 'other') if isinstance(meta, dict) else 'other'
                     if person_type != 'other' and person_type != None and ev.reference_no:
                                                 
-                        if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
-                            unique_employee_reference_ids.append(ev.unique_reference_no)
+                        if unique_visitor_flag:
                             employee_refs.add(ev.reference_no)
-                        else:
-                            if ev.unique_reference_no:
+    
+                            if ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
                                 unique_employee_reference_ids.append(ev.unique_reference_no)
-                                employee_refs.add(ev.reference_no)
-            
+                        else:
+                            # if ev.unique_reference_no:
+                            if ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
+                                unique_employee_reference_ids.append(ev.unique_reference_no)
+    
+                            employee_refs.add(ev.reference_no)
+        
             logger.info(f"footfall_zone_summary - unique_employee_reference_ids count: {len(unique_employee_reference_ids), unique_employee_reference_ids}")
 
             employee_count = len(employee_refs)
