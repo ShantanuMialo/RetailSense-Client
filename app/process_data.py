@@ -1,6 +1,5 @@
 import os
 import json
-from database_config import Database
 import logging
 from logging.handlers import RotatingFileHandler
 import datetime
@@ -8,6 +7,7 @@ import time
 import shutil
 from dateutil.parser import parse as dateutil_parse
 from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.schedulers.background import BackgroundScheduler
 from sklearn.cluster import DBSCAN, AgglomerativeClustering
 from sklearn.preprocessing import normalize
 from sklearn.neighbors import NearestNeighbors
@@ -21,9 +21,29 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
+from database_config import Database
+from models.model import Model
+
 class ProcessData:
     def __init__(self):
+        logger.info(f"Initializing ProcessData DB and Model - Started")
         self.db = Database()
+        self.rb = Model(None,
+                        config.GENDER_CLASSIFIER,
+                        config.GENDER_CLASSIFIER_FACE_IMG,
+                        config.PERSON_REID,
+                        config.IMAGE_SIZE,
+                        config.FACE_RECOGNIZER_MODEL,
+                        config.FACE_DETECTION_MODEL,
+                        config.FACE_DETECTION_THRESH,
+                        config.FER_MODEL,
+                        config.FER_MODEL_THRESHOLD,
+                        config.FER_SIDE_FACE_THRESHOLD,
+                        config.FER_ENGAGEMENT_MODEL,
+                        config.FR_FLAG, config.PERSON_TYPE_DATA_FLAG,
+                        config.FER_FLAG, config.AGE_N_GENDER_FLAG
+        )
+        logger.info(f"Initializing ProcessData DB and Model - Completed")
 
     def get_person_embeddings(self, frames, person_bboxes):
         """
@@ -111,7 +131,7 @@ class ProcessData:
                 logs = self.db.get_events_for_embedding(store_id=stores_datum['id'], limit=100, latest=False)
             else:
                 logs = self.db.get_events_for_embedding(store_id=None, limit=100, latest=False)
-                
+
             if logs:
                 logger.info(f"process_person_embeddings - Found {len(logs)} unprocessed logs")
 
@@ -176,8 +196,9 @@ class ProcessData:
                         embeddings = str(embeddings)
                     else:
                         embeddings = None
-                    
-                save_embedding_log_id = self.db.save_event_person_embedding(log_id, embeddings)
+
+                # save_embedding_log_id = self.db.save_event_person_embedding(log_id, embeddings)
+                save_embedding_log_id = self.db.save_event_person_embedding_by_reference_id(reference_id, embeddings)
                 logger.info(f"process_person_embeddings - Saved person embeddings for log ID {log_id} - embedding log ID {save_embedding_log_id}")
 
         except Exception as e:
@@ -196,7 +217,7 @@ class ProcessData:
             logs = self.db.get_events_by_date_and_zone(store_id=stores_datum['id'], zone_ids=zone_ids_to_process)
 
             if logs:
-                logger.info(f"process_unique_person_embeddings - Found {len(logs)} logs with embeddings")
+                logger.info(f"process_unique_person_embeddings - Found {len(logs)} logs with embeddings on store_id {stores_datum['id']}")
 
             log_ids = []
             embeddings = []
@@ -354,16 +375,16 @@ class ProcessData:
                                                      from_date=datetime.datetime.now().date(), 
                                                      to_date=datetime.datetime.now().date()
                                                      )
-            
+
             unique_reference_ids = {} # key = reference_no, value = list of log ids
             for log in logs:
                 primary_behaviour_id = log['primary_behaviour_id']
-                secondary_behaviour_id = log['secondary_behaviour_id']
+                secondary_behaviour = log['secondary_behaviour']
                 
                 if primary_behaviour_id['unique_reference_no'] and primary_behaviour_id['unique_reference_no'] not in unique_reference_ids:
                     unique_reference_ids[primary_behaviour_id['unique_reference_no']] = []
                 
-                unique_reference_ids[primary_behaviour_id['unique_reference_no']].append(log.id)
+                unique_reference_ids[primary_behaviour_id['unique_reference_no']].append(primary_behaviour_id["id"])
             
             employee_dict = {unique_ref_no: log_ids for unique_ref_no, log_ids in unique_reference_ids.items() if len(log_ids) > config.employee_finding_unique_ref_id_threshold}
             for unique_ref_no, log_ids in employee_dict.items():
@@ -389,6 +410,7 @@ class ProcessData:
                     if zone_processing_type == "separate_processing":
                         logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {store_id} and separate zone processing with zone_ids {zone_ids}")
                         for zone_id in zone_ids:
+                            logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {store_id} and separate zone processing with zone_id {zone_id} - STARTING")
                             self.process_unique_person_embeddings({'id': store_id}, [zone_id], 0.20)
                     
                     elif zone_processing_type == "combined_processing":
@@ -402,15 +424,21 @@ class ProcessData:
             self.process_staff_interactions()
             
 obj = ProcessData()
-scheduler = BlockingScheduler()
+# scheduler = BackgroundScheduler()
 
-scheduler.add_job(obj.start, 'interval', hours=config.process_data_interval_in_hr)
+# scheduler.add_job(obj.start, 'interval', hours=config.process_data_interval_in_hr,
+#                   max_instances=1, coalesce=True, misfire_grace_time=None
+#                   )
     
-if scheduler.get_jobs():
-    scheduler.start()
+# if scheduler.get_jobs():
+#     scheduler.start()
+loop_timestamp = time.time()
 
 if config.UNIQUE_VISITORS_FLAG:
     while True:
         # process the logs and save the person_embeddings
         obj.process_person_embeddings()
 
+        if time.time() - loop_timestamp >= config.process_data_interval_in_hr * 3600:
+            obj.start()
+            loop_timestamp = time.time()

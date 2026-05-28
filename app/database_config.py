@@ -2308,7 +2308,7 @@ class Database:
                             except Exception:
                                 meta = {}
                     person_type = meta.get('person_type', 'other') if isinstance(meta, dict) else 'other'
-                    if person_type != 'other' and ev.reference_no:
+                    if person_type != 'other' and person_type != None and ev.reference_no:
                                                 
                         if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
                             unique_employee_reference_ids.append(ev.unique_reference_no)
@@ -5138,10 +5138,12 @@ class Database:
                 Events.id == EventsPersonEmbeddings.event_id
             ).filter(
                 Events.is_deleted == False,
-                func.date(Events.event_date) == date,
-                Events.behaviour_id.in_([1,2]),
+                # Events.behaviour_id.in_([1,2,5,6]),
             )
             
+            if date:
+                query = query.filter(func.date(Events.event_date) == date)
+                
             if store_id:
                 query = query.filter(Events.store_id == store_id)
             
@@ -5156,6 +5158,8 @@ class Database:
                 event_dict['event_person_embedding'] = None
                 if emb:
                     event_dict['event_person_embedding'] = emb.embedding
+                else:
+                    logger.info(f"get_events_by_date_and_zone - no embeddings - {event.id}")
                 result.append(event_dict)
                 
             return result
@@ -5248,10 +5252,15 @@ class Database:
 
             events = query.all()
             result = []
+            behaviour_ids_count = {}
             for event in events:
+                if event.behaviour_id not in behaviour_ids_count:
+                    behaviour_ids_count[event.behaviour_id] = 0
+                behaviour_ids_count[event.behaviour_id] += 1
                 event_dict = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
                 result.append(event_dict)
 
+            # logger.info(f"get_events_for_embedding - behaviour_ids_count = {behaviour_ids_count}")
             return result
         except Exception as e:
             logger.exception(f"Error fetching embedding events - {e}")
@@ -5276,6 +5285,78 @@ class Database:
         
         except Exception as e:
             logger.exception(f"Failed to save event person embedding - {e}")
+            session.rollback()
+            return None
+        
+        finally:
+            session.close()
+
+    def save_event_person_embedding_v2(self, event_id, embedding):
+        session = self.Session()
+        try:
+            reference_no = (
+                session.query(Events.reference_no)
+                .filter_by(id=event_id, is_deleted=False)
+                .scalar()
+            )
+
+            if not reference_no:
+                logger.warning(f"No event or reference_no found for event_id={event_id}")
+                return None
+
+            event_ids = (
+                session.query(Events)
+                .filter(
+                    Events.reference_no == reference_no,
+                    Events.is_deleted == False
+                )
+                .all()
+            )
+
+            for event in event_ids:
+                record = EventsPersonEmbeddings(event_id=event.id, embedding=embedding)
+                session.add(record)
+                event.is_embeddings_saved = True
+                session.commit()
+
+            return True
+        
+        except Exception as e:
+            logger.exception(f"Failed to save_event_person_embedding_v2 - {e}")
+            session.rollback()
+            return None
+        
+        finally:
+            session.close()
+
+    def save_event_person_embedding_by_reference_id(self, reference_id, embedding):
+        session = self.Session()
+        try:
+            if not reference_id:
+                logger.warning(f"save_event_person_embedding_by_reference_id - Reference ID is required to save embeddings - reference_id: {reference_id}")
+                return None
+            
+            event_ids = (
+                session.query(Events)
+                .filter(
+                    Events.reference_no == reference_id,
+                    Events.is_deleted == False
+                )
+                .all()
+            )
+
+            for event in event_ids:
+                record = EventsPersonEmbeddings(event_id=event.id, embedding=embedding)
+                session.add(record)
+                session.commit()
+
+                event.is_embeddings_saved = True
+                session.commit()
+
+            return True
+        
+        except Exception as e:
+            logger.exception(f"Failed to save_event_person_embedding_by_reference_id - {e}")
             session.rollback()
             return None
         
@@ -5699,7 +5780,9 @@ class Database:
                 Events.behaviour_id == primary_behaviour_id,
                 Events.is_deleted == False,
                 Events.event_date >= start_dt,
-                Events.event_date <= end_dt
+                Events.event_date <= end_dt,
+                Events.unique_reference_no.isnot(None),
+                Events.unique_reference_no != ''
             ).order_by(Events.event_date.asc(), Events.event_time.asc())
 
             primary_rows = primary_query.all()
@@ -5745,7 +5828,7 @@ class Database:
 
             return result
         except Exception as e:
-            logger.exception(f"get_logs_by_behaviour_ids - {e}")
+            logger.exception(f"get_logs_by_behaviour_ids error - {e}")
             return []
         finally:
             try:
@@ -5756,12 +5839,38 @@ class Database:
     def mark_logs_as_employee(self, unique_ref_no):
         try:
             session = self.Session()
-            session.query(Events).filter(Events.unique_reference_no==unique_ref_no,
-                                         Events.behaviour_id==6,
-                                         )\
-                .update({"person_type": "Employee_detected_from_logs"}, synchronize_session=False)
-            session.commit()
-            return True
+            results = session.query(Events).filter(Events.unique_reference_no==unique_ref_no,
+                                        Events.behaviour_id==6,
+                                        Events.is_deleted==False,
+            ).all()
+            
+            logger.info(f"mark_logs_as_employee - {unique_ref_no, len(results)}")
+            if results:
+                for result in results:
+                    meta = result.event_metadata if result.event_metadata else {}
+                    if isinstance(meta, str):
+                        try:
+                            meta = json.loads(meta)
+                        except Exception:
+                            meta = {}
+                            
+                    meta_new = meta.copy()
+
+                    meta_new["person_type"] = "Employee_detected_from_logs"
+                    result.event_metadata = meta_new
+
+                session.commit()
+                
+                for result in results:
+                    session.refresh(result)
+                    logger.info(f"mark_logs_as_employee - Marked log id {result.id} as employee for unique_ref_no - {unique_ref_no} - {result.event_metadata}")
+                    
+                return True
+            
+            else:
+                logger.warning(f"mark_logs_as_employee - No behaviour_id 6 found to mark as employee for unique_ref_no - {unique_ref_no}")
+                return False
+                
         except Exception as e:
             logger.exception(f"Failed to mark logs as employee - {e}")
             session.rollback()
