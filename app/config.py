@@ -22,6 +22,10 @@ PROCESSING_ZONES = {
                 17:{
                     "separate_processing": [33], # process the zones separately - list of zone_id
                     "combined_processing": [], # process the zones combanined - list of zone_id
+                    },
+                18:{
+                    "separate_processing": [], # process the zones separately - list of zone_id
+                    "combined_processing": [35,36,37,38,39,40,41,42], # process the zones combanined - list of zone_id
                     }
 }
 # For unique visitor calculations - use PROCESSING_ZONES variable only, 
