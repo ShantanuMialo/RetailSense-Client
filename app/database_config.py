@@ -2849,6 +2849,7 @@ class Database:
 
             counts_list = [counts_by_date[d.strftime('%Y-%m-%d')] for d in week_dates]
             days_list = [d.strftime('%a') for d in week_dates]
+            dates_list = [d.strftime('%Y-%m-%d') for d in week_dates]
 
             if counts_list:
                 max_idx = int(max(range(len(counts_list)), key=lambda i: counts_list[i]))
@@ -2859,7 +2860,8 @@ class Database:
             response = {
                 'data': {
                     'count': counts_list,
-                    'day': days_list
+                    'day': days_list, 
+                    'dates':dates_list
                 },
                 'max_count_date': max_day_abbr,
                 'msg': '',
@@ -2870,7 +2872,7 @@ class Database:
         except Exception as e:
             logger.exception('Failed to compute footfall_weekly_analysis')
             session.rollback()
-            return {'data': {'count': [0]*7, 'day': ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']}, 'max_count_date': '', 'msg': 'internal error', 'type': 0}
+            return {'data': {'count': [0]*7, 'day': ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']},'dates': [d.strftime('%Y-%m-%d') for d in week_dates], 'max_count_date': '', 'msg': 'internal error', 'type': 0}
         finally:
             session.close()
 
