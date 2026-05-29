@@ -2748,10 +2748,10 @@ class Database:
         session = self.Session()
         try:
             weekday = date.weekday()
-            days_to_subtract = (weekday - 5) % 7
-            saturday = date - datetime.timedelta(days=days_to_subtract)
+            days_to_subtract = (weekday - 6) % 7
+            sunday = date - datetime.timedelta(days=days_to_subtract)
 
-            week_dates = [saturday + datetime.timedelta(days=i) for i in range(7)]
+            week_dates = [sunday + datetime.timedelta(days=i) for i in range(7)]
             counts_by_date = {d.strftime('%Y-%m-%d'): 0 for d in week_dates}
 
             start_date = week_dates[0]
@@ -2870,7 +2870,7 @@ class Database:
         except Exception as e:
             logger.exception('Failed to compute footfall_weekly_analysis')
             session.rollback()
-            return {'data': {'count': [0]*7, 'day': ['Sat','Sun','Mon','Tue','Wed','Thu','Fri']}, 'max_count_date': '', 'msg': 'internal error', 'type': 0}
+            return {'data': {'count': [0]*7, 'day': ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']}, 'max_count_date': '', 'msg': 'internal error', 'type': 0}
         finally:
             session.close()
 
