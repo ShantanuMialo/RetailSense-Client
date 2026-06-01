@@ -227,8 +227,8 @@ class ProcessData:
             # else:
             #     best_eps = 0.25
 
-            # labels = self.process_DBSCAN_clustering(embeddings, best_eps)
-            labels = self.process_Agglomerative_clustering(embeddings, 0.3)
+            labels = self.process_DBSCAN_clustering(embeddings, best_eps)
+            # labels = self.process_Agglomerative_clustering(embeddings, 0.3)
             # self.analyze_cluster_distances(embeddings, labels, 'Agglomerative' + str(stores_datum['id']))
             logger.info(f"process_unique_person_embeddings - DBSCAN clustering completed - len - {len(labels)}, and unique persons - {len(set(labels))}")
 
