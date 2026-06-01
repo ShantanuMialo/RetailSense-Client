@@ -164,12 +164,12 @@ class ProcessData:
                     embeddings = self.get_person_embeddings(images, bboxes)
                     if embeddings:
                         embeddings = str(embeddings)
+                        # save_embedding_log_id = self.db.save_event_person_embedding(log_id, embeddings)
+                        save_embedding_log_id = self.db.save_event_person_embedding_by_reference_id(reference_id, embeddings)
+                        logger.info(f"process_person_embeddings - Saved person embeddings for log ID {log_id} - embedding log ID {save_embedding_log_id}")
                     else:
                         embeddings = None
-
-                # save_embedding_log_id = self.db.save_event_person_embedding(log_id, embeddings)
-                save_embedding_log_id = self.db.save_event_person_embedding_by_reference_id(reference_id, embeddings)
-                logger.info(f"process_person_embeddings - Saved person embeddings for log ID {log_id} - embedding log ID {save_embedding_log_id}")
+                        logger.error(f"process_person_embeddings - Failed to save person embeddings for log ID {log_id}")
 
         except Exception as e:
             logger.exception(f"Exception in process_person_embeddings: {e}")
