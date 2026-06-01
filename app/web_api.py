@@ -2215,7 +2215,7 @@ def footfall_weekly_analysis(credentials):
 
     Response:
     {
-      "data": { "count": [...7 values...], "day": ["Sat","Sun",...,"Fri"] },
+      "data": { "count": [...7 values...], "day": ["Sun",...,"Fri","Sat"] },
       "max_count_date": "<day_abbrev>",
       "msg": "",
       "type": 1
@@ -2272,7 +2272,7 @@ def footfall_weekly_analysis(credentials):
 
     except Exception as e:
         logger.exception('Error in footfall_weekly_analysis')
-        return jsonify({'data': {'count': [], 'day': []}, 'max_count_date': '', 'msg': str(e), 'type': 0}), 500
+        return jsonify({'data': {'count': [], 'day': [], 'dates': []}, 'max_count_date': '', 'msg': str(e), 'type': 0}), 500
 
 
 @app.route('/getDemographics', methods=['GET'])

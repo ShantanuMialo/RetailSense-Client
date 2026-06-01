@@ -2310,14 +2310,18 @@ class Database:
                     person_type = meta.get('person_type', 'other') if isinstance(meta, dict) else 'other'
                     if person_type != 'other' and person_type != None and ev.reference_no:
                                                 
-                        if unique_visitor_flag and ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
-                            unique_employee_reference_ids.append(ev.unique_reference_no)
+                        if unique_visitor_flag:
                             employee_refs.add(ev.reference_no)
-                        else:
-                            if ev.unique_reference_no:
+    
+                            if ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
                                 unique_employee_reference_ids.append(ev.unique_reference_no)
-                                employee_refs.add(ev.reference_no)
-            
+                        else:
+                            # if ev.unique_reference_no:
+                            if ev.unique_reference_no and ev.unique_reference_no not in unique_employee_reference_ids:
+                                unique_employee_reference_ids.append(ev.unique_reference_no)
+    
+                            employee_refs.add(ev.reference_no)
+        
             logger.info(f"footfall_zone_summary - unique_employee_reference_ids count: {len(unique_employee_reference_ids), unique_employee_reference_ids}")
 
             employee_count = len(employee_refs)
@@ -2744,10 +2748,10 @@ class Database:
         session = self.Session()
         try:
             weekday = date.weekday()
-            days_to_subtract = (weekday - 5) % 7
-            saturday = date - datetime.timedelta(days=days_to_subtract)
+            days_to_subtract = (weekday - 6) % 7
+            sunday = date - datetime.timedelta(days=days_to_subtract)
 
-            week_dates = [saturday + datetime.timedelta(days=i) for i in range(7)]
+            week_dates = [sunday + datetime.timedelta(days=i) for i in range(7)]
             counts_by_date = {d.strftime('%Y-%m-%d'): 0 for d in week_dates}
 
             start_date = week_dates[0]
@@ -2845,6 +2849,7 @@ class Database:
 
             counts_list = [counts_by_date[d.strftime('%Y-%m-%d')] for d in week_dates]
             days_list = [d.strftime('%a') for d in week_dates]
+            dates_list = [d.strftime('%Y-%m-%d') for d in week_dates]
 
             if counts_list:
                 max_idx = int(max(range(len(counts_list)), key=lambda i: counts_list[i]))
@@ -2855,7 +2860,8 @@ class Database:
             response = {
                 'data': {
                     'count': counts_list,
-                    'day': days_list
+                    'day': days_list, 
+                    'dates':dates_list
                 },
                 'max_count_date': max_day_abbr,
                 'msg': '',
@@ -2866,7 +2872,7 @@ class Database:
         except Exception as e:
             logger.exception('Failed to compute footfall_weekly_analysis')
             session.rollback()
-            return {'data': {'count': [0]*7, 'day': ['Sat','Sun','Mon','Tue','Wed','Thu','Fri']}, 'max_count_date': '', 'msg': 'internal error', 'type': 0}
+            return {'data': {'count': [0]*7, 'day': ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']},'dates': [d.strftime('%Y-%m-%d') for d in week_dates], 'max_count_date': '', 'msg': 'internal error', 'type': 0}
         finally:
             session.close()
 
