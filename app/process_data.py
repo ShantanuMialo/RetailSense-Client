@@ -69,36 +69,6 @@ class ProcessData:
         try:
             embeddings = normalize(embeddings, norm='l2')
             
-            # # Finding the best eps for DBSCAN using elbow method on distances to nearest neighbor
-            # nbrs = NearestNeighbors(n_neighbors=2, metric='cosine').fit(embeddings)
-            # distances, _ = nbrs.kneighbors(embeddings)
-
-            # # Sort distances
-            # distances = np.sort(distances[:, 1])
-
-            # # ── Elbow detection using maximum curvature ──────────────────────────
-            # n_points = len(distances)
-            # all_coords = np.column_stack([np.arange(n_points), distances])
-
-            # # Vector from first to last point
-            # line_vec = all_coords[-1] - all_coords[0]
-            # line_vec_norm = line_vec / np.linalg.norm(line_vec)
-
-            # # Distance from each point to the line
-            # vec_from_first = all_coords - all_coords[0]
-            # scalar_proj = np.dot(vec_from_first, line_vec_norm)
-            # proj = np.outer(scalar_proj, line_vec_norm)
-            # rejection = vec_from_first - proj
-            # distances_to_line = np.linalg.norm(rejection, axis=1)
-
-            # # Elbow = point with max distance from the line
-            # elbow_idx = np.argmax(distances_to_line)
-            # best_eps = distances[elbow_idx]
-
-            # logger.info(f"process_unique_person_embeddings - Best eps for DBSCAN determined as {best_eps} using elbow method")
-            
-            # best_eps = 0.25
-
             db = DBSCAN(eps=best_eps, min_samples=1, metric='cosine')
             
             labels = db.fit_predict(embeddings)
@@ -108,13 +78,13 @@ class ProcessData:
             logger.exception(f"Exception in process_DBSCAN_clustering: {e}")
             return []
 
-    def process_Agglomerative_clustering(self, embeddings):
+    def process_Agglomerative_clustering(self, embeddings, distance_threshold=0.3):
         try:
             embeddings = normalize(embeddings, norm='l2')
             
             agg = AgglomerativeClustering(
                 n_clusters=None,
-                distance_threshold=0.3,
+                distance_threshold=distance_threshold,
                 metric='cosine',
                 linkage='average'
             )
@@ -257,7 +227,9 @@ class ProcessData:
             # else:
             #     best_eps = 0.25
 
-            labels = self.process_DBSCAN_clustering(embeddings, best_eps)
+            # labels = self.process_DBSCAN_clustering(embeddings, best_eps)
+            labels = self.process_Agglomerative_clustering(embeddings, 0.3)
+            # self.analyze_cluster_distances(embeddings, labels, 'Agglomerative' + str(stores_datum['id']))
             logger.info(f"process_unique_person_embeddings - DBSCAN clustering completed - len - {len(labels)}, and unique persons - {len(set(labels))}")
 
             # save the unique person embeddings to db
@@ -394,6 +366,68 @@ class ProcessData:
                 
         except Exception as e:
             logger.error(f"employee_finding_from_event_logs - error - {str(e)}")
+
+    def analyze_cluster_distances(self, norm_embeddings, labels, clustering_name):
+        """
+        Computes and reports pairwise cosine distances within each cluster.
+        """
+        print("=" * 80)
+        print(f"       {clustering_name.upper()} INTRA-CLUSTER DISTANCE ANALYSIS       ")
+        print("=" * 80)
+        
+        unique_labels = sorted(list(set(labels)))
+        all_intra_distances = []
+        
+        # Header for the table
+        print("+" + "-" * 15 + "+" + "-" * 10 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+")
+        print("| Cluster ID     | Size     | Mean   | Median | Min    | Max    | StdDev |")
+        print("+" + "-" * 15 + "+" + "-" * 10 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+")
+        
+        for label in unique_labels:
+            # Special handling for DBSCAN noise label -1
+            if label == -1:
+                indices = np.where(labels == label)[0]
+                print(f"| Noise ({label:<6}) | {len(indices):>8} |        |        |        |        |        |")
+                continue
+                
+            indices = np.where(labels == label)[0]
+            if len(indices) < 2:
+                print(f"| Cluster {label:<6} | {len(indices):>8} |        |        |        |        |        |")
+                continue
+                
+            cluster_embs = norm_embeddings[indices]
+            
+            # Compute all pairwise cosine distances within this cluster
+            sim = np.dot(cluster_embs, cluster_embs.T)
+            triu_indices = np.triu_indices(len(indices), k=1)
+            distances = 1.0 - sim[triu_indices]
+            distances = np.clip(distances, 0.0, 2.0)
+            
+            all_intra_distances.extend(distances)
+            
+            mean_d = np.mean(distances)
+            med_d = np.median(distances)
+            min_d = np.min(distances)
+            max_d = np.max(distances)
+            std_d = np.std(distances)
+            
+            print(f"| Cluster {label:<6} | {len(indices):>8} | {mean_d:.4f} | {med_d:.4f} | {min_d:.4f} | {max_d:.4f} | {std_d:.4f} |")
+            
+        print("+" + "-" * 15 + "+" + "-" * 10 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+")
+        
+        if all_intra_distances:
+            all_intra_distances = np.array(all_intra_distances)
+            overall_mean = np.mean(all_intra_distances)
+            overall_med = np.median(all_intra_distances)
+            overall_min = np.min(all_intra_distances)
+            overall_max = np.max(all_intra_distances)
+            overall_std = np.std(all_intra_distances)
+            print(f"| OVERALL        | {len(all_intra_distances):>4} pairs | {overall_mean:.4f} | {overall_med:.4f} | {overall_min:.4f} | {overall_max:.4f} | {overall_std:.4f} |")
+            print("+" + "-" * 15 + "+" + "-" * 10 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+" + "-" * 8 + "+")
+        else:
+            print("[-] No clusters with size >= 2 found to calculate intra-cluster distances.")
+        print("=" * 80 + "\n")
+
 
     def start(self):
                 
