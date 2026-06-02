@@ -526,8 +526,9 @@ def load_and_embed_folder(folder_path, reid_model):
         
         try:
             # Convert to RGB (ReID expects RGB)
-            rgb_crop = image
+            rgb_crop = image[:,:,::-1]
             # get_embeddings returns shape (batch_size, 512)
+
             crop_embeddings, _ = reid_model.get_embeddings([rgb_crop])
             emb = crop_embeddings[0]
             embeddings_list.append(emb)
@@ -586,6 +587,75 @@ def get_stats(distances):
         'max': float(np.max(distances)),
         'std': float(np.std(distances))
     }
+
+
+def generate_pairwise_distances_table(folder_path, embeddings, paths):
+    """
+    Computes and generates a table of pairwise distances between all images in the folder.
+    """
+    n = len(embeddings)
+    if n < 2:
+        return f"\n[-] Folder '{folder_path}' has less than 2 images. Cannot compute pairwise distances.\n"
+    
+    basenames = [os.path.basename(p) for p in paths]
+    max_len = max(max(len(b) for b in basenames), 10)
+    
+    table_lines = []
+    table_lines.append(f"\nPAIRWISE DISTANCES WITHIN FOLDER: {folder_path}")
+    
+    separator = "+" + "-" * (max_len + 2) + "+" + "-" * (max_len + 2) + "+" + "-" * 10 + "+"
+    table_lines.append(separator)
+    table_lines.append(f"| {'Image 1':<{max_len}} | {'Image 2':<{max_len}} | {'Distance':<8} |")
+    table_lines.append(separator)
+    
+    sim = np.dot(embeddings, embeddings.T)
+    for i in range(n):
+        for j in range(i + 1, n):
+            dist = 1.0 - sim[i, j]
+            dist = np.clip(dist, 0.0, 2.0)
+            img1 = basenames[i]
+            img2 = basenames[j]
+            table_lines.append(f"| {img1:<{max_len}} | {img2:<{max_len}} | {dist:.4f}   |")
+            
+    table_lines.append(separator)
+    return "\n".join(table_lines)
+
+
+def generate_cross_folder_pairwise_distances_table(folder1, folder2, embeddings1, paths1, embeddings2, paths2):
+    """
+    Computes and generates a table of pairwise distances between all images in folder1 and all images in folder2.
+    """
+    n1 = len(embeddings1)
+    n2 = len(embeddings2)
+    if n1 == 0 or n2 == 0:
+        return f"\n[-] Cannot compute cross-folder distances: one of the folders is empty.\n"
+        
+    basenames1 = [os.path.basename(p) for p in paths1]
+    basenames2 = [os.path.basename(p) for p in paths2]
+    
+    max_len1 = max(max(len(b) for b in basenames1), 10)
+    max_len2 = max(max(len(b) for b in basenames2), 10)
+    
+    table_lines = []
+    table_lines.append(f"\nCROSS-FOLDER PAIRWISE DISTANCES BETWEEN: {folder1} AND {folder2}")
+    
+    separator = "+" + "-" * (max_len1 + 2) + "+" + "-" * (max_len2 + 2) + "+" + "-" * 10 + "+"
+    table_lines.append(separator)
+    table_lines.append(f"| {'Image from Folder 1':<{max_len1}} | {'Image from Folder 2':<{max_len2}} | {'Distance':<8} |")
+    table_lines.append(separator)
+    
+    # Sim shape (n1, n2)
+    sim = np.dot(embeddings1, embeddings2.T)
+    for i in range(n1):
+        for j in range(n2):
+            dist = 1.0 - sim[i, j]
+            dist = np.clip(dist, 0.0, 2.0)
+            img1 = basenames1[i]
+            img2 = basenames2[j]
+            table_lines.append(f"| {img1:<{max_len1}} | {img2:<{max_len2}} | {dist:.4f}   |")
+            
+    table_lines.append(separator)
+    return "\n".join(table_lines)
 
 
 def run_distance_analysis(folder1, folder2, output_report_path=None):
@@ -774,6 +844,27 @@ def run_distance_analysis(folder1, folder2, output_report_path=None):
                 report.append(f"    Separation Margin:          {margin:+.4f} ({margin_status})")
             else:
                 report.append(f"    Separation Margin:          N/A (requires multiple people across folders)")
+
+    # Detailed pairwise distance tables within same folder
+    report.append("\n" + "DETAILED INTRA-FOLDER PAIRWISE DISTANCES".center(80))
+    report.append("=" * 80)
+    
+    table1 = generate_pairwise_distances_table(folder1, emb1[folder1], paths1[folder1])
+    report.append(table1)
+    
+    table2 = generate_pairwise_distances_table(folder2, emb2[folder2], paths2[folder2])
+    report.append(table2)
+
+    # Detailed pairwise distance tables across folder1 and folder2
+    report.append("\n" + "DETAILED CROSS-FOLDER PAIRWISE DISTANCES".center(80))
+    report.append("=" * 80)
+    
+    cross_table = generate_cross_folder_pairwise_distances_table(
+        folder1, folder2, 
+        emb1[folder1], paths1[folder1], 
+        emb2[folder2], paths2[folder2]
+    )
+    report.append(cross_table)
 
     report.append("\n" + "=" * 80)
     report_text = "\n".join(report)

@@ -51,7 +51,7 @@ class PersonReID:
 
 
 class OnnxPersonReID:
-    def __init__(self, model_path, img_size=(256, 128)):
+    def __init__(self, model_path, img_size=(128, 256)):
         self.img_size = img_size
 
         self.person_reid = rt.InferenceSession(model_path, providers=['CUDAExecutionProvider', 'CPUExecutionProvider'])

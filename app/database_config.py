@@ -3262,6 +3262,7 @@ class Database:
                     "image": dash_image_path,
                     "image_thumbnail": dash_image_path_thumbnail,
                     "is_employee": is_employee,
+                    "metadata": meta
                 }
                 data_list.append(record)
 
