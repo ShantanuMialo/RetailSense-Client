@@ -75,6 +75,13 @@ object-assign
  */
 
 /*!
+ * chartjs-plugin-datalabels v2.2.0
+ * https://chartjs-plugin-datalabels.netlify.app
+ * (c) 2017-2022 chartjs-plugin-datalabels contributors
+ * Released under the MIT license
+ */
+
+/*!
  * github-buttons v2.29.1
  * (c) 2024 なつき
  * @license BSD-2-Clause
