@@ -5684,7 +5684,14 @@ class Database:
                 group_duration = 0.0
                 has_check_zone = False
                 has_billing_counter_log = False
+                reference_no_list = [] # to check only one log per person - no need to add all behaviours logs for the same person
                 for idx, row in enumerate(events):
+                    
+                    if row['reference_no'] in reference_no_list:
+                        continue
+                    
+                    reference_no_list.append(row['reference_no'])
+                    
                     entry_timestamp = parse_event_timestamp(row)
                     next_timestamp = parse_event_timestamp(events[idx + 1]) if idx + 1 < len(events) else None
                     duration = 0.0
@@ -5694,6 +5701,7 @@ class Database:
                             duration = 0.0
                     row_entry_time = entry_timestamp.isoformat() if entry_timestamp else None
                     zone_data.append({
+                        'id': row.get('id'),
                         'zone_name': row.get('zone_name'),
                         'entry_time': row_entry_time,
                         'duration': duration,
