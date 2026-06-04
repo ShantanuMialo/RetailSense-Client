@@ -5642,7 +5642,7 @@ class Database:
                 grouped.setdefault(row['unique_reference_no'], []).append(row)
                 
             logger.info(f'#grouped - {len(grouped)}')
-
+            # person_types = None
             if person_types is not None:
                 if isinstance(person_types, str):
                     person_types_set = {person_types}
@@ -5650,6 +5650,7 @@ class Database:
                     person_types_set = set(person_types)
 
                 valid_groups = set()
+                employee_unique_res = []
                 for unique_ref, events in grouped.items():
                     for row in events:
                         if row.get('behaviour_id') == 6:
@@ -5657,6 +5658,11 @@ class Database:
                             if metadata.get('person_type') in person_types_set or metadata.get('person_type') is None:
                                 valid_groups.add(unique_ref)
                                 break
+                            else:
+                               employee_unique_res.append(unique_ref)
+                
+                logger.info(f"employee_unique_res - {employee_unique_res}")
+                
                 grouped = {k: v for k, v in grouped.items() if k in valid_groups}
 
             logger.info(f"get_shopper_journey - grouped after filter the employees - {len(grouped)}")
@@ -5685,20 +5691,53 @@ class Database:
                 has_check_zone = False
                 has_billing_counter_log = False
                 reference_no_list = [] # to check only one log per person - no need to add all behaviours logs for the same person
+                # bh ids - 1,2,9
+                # reference_no_map = {}
+                events_to_consider = []
+                behaviours_logs = []
                 for idx, row in enumerate(events):
+                    # if row['reference_no'] not in reference_no_map:
+                    #     reference_no_map[row['reference_no']] = []
+
+                    if row['behaviour_id'] in [1, 2, 9]:
+                        # reference_no_map[row['reference_no']].append(row['id'])
+                        events_to_consider.append(row)
+                        behaviours_logs.append(row['behaviour_id'])
+
+                # if 2 not in behaviours_logs:
+                #     continue
+                
+                for idx, row in enumerate(events_to_consider):
                     
-                    if row['reference_no'] in reference_no_list:
-                        continue
+                    # if row['reference_no'] in reference_no_list:
+                    #     continue
                     
-                    reference_no_list.append(row['reference_no'])
+                    # if row['id'] not in reference_no_map[row['reference_no']]:
+                    #     continue
+                    
+                    # reference_no_list.append(row['reference_no'])
                     
                     entry_timestamp = parse_event_timestamp(row)
                     next_timestamp = parse_event_timestamp(events[idx + 1]) if idx + 1 < len(events) else None
-                    duration = 0.0
-                    if entry_timestamp and next_timestamp:
-                        duration = (next_timestamp - entry_timestamp).total_seconds()
-                        if duration < 0:
+
+                    if row['behaviour_id'] == 1:
+                        duration = None
+                    else:
+                        if False:
                             duration = 0.0
+                            logger.info(f"ts - {entry_timestamp, next_timestamp}")
+                            if entry_timestamp and next_timestamp:
+                                duration = (next_timestamp - entry_timestamp).total_seconds()
+                                logger.info(f'duration - {duration}')
+                                if duration < 0:
+                                    duration = 0.0
+                        
+                        else:
+                            event_metadata = row['event_metadata']
+                            if isinstance(row['event_metadata'], str):
+                                event_metadata = eval(event_metadata)
+                            duration = event_metadata['duration']
+
                     row_entry_time = entry_timestamp.isoformat() if entry_timestamp else None
                     zone_data.append({
                         'id': row.get('id'),
@@ -5707,7 +5746,7 @@ class Database:
                         'duration': duration,
                         'image_path': row.get('image_paths')
                     })
-                    group_duration += duration
+                    group_duration += duration if duration else 0
                     if check_zone_id is not None and row.get('zone_id') == check_zone_id:
                         has_check_zone = True
                         
