@@ -5886,6 +5886,76 @@ class Database:
         finally:
             session.close()
 
+    def get_zones_by_store_id_n_behaviour_id(self, store_id, behaviour_id, camera_id=None):
+        """
+        Get all footfall zones (zones with behaviour_id = 1) for a given store.
+        Optionally filter by camera_id.
+        
+        Returns formatted zone data with camera info, features, and other metadata.
+        """
+        session = self.Session()
+        try:
+            # Query zones for the store with footfall behaviour (behaviour_id = 1)
+            query = session.query(Zone, Camera, ZoneBehaviourAssignment, ZoneBehaviours).join(
+                Camera, Zone.camera_id == Camera.id
+            ).outerjoin(
+                ZoneBehaviourAssignment, and_(
+                    Zone.id == ZoneBehaviourAssignment.zone_id,
+                    ZoneBehaviourAssignment.is_deleted == False
+                )
+            ).outerjoin(
+                ZoneBehaviours, ZoneBehaviourAssignment.behaviour_id == ZoneBehaviours.id
+            ).filter(
+                Camera.store_id == store_id,
+                Zone.is_deleted == False,
+                # Camera.is_deleted == False,
+                ZoneBehaviourAssignment.behaviour_id == behaviour_id  # Filter for footfall zones (behaviour_id = 1)
+            )
+            
+            # Filter by camera_id if provided
+            if camera_id:
+                query = query.filter(Zone.camera_id == camera_id)
+            
+            results = query.all()
+            
+            # Format the response data
+            formatted_data = []
+            for zone, camera, zba, behaviour in results:
+                # Get features/tags for this zone
+                zone_tags = []
+                zone_tag_names = []
+                tag_assignments = session.query(ZoneTagAssignment).filter(
+                    ZoneTagAssignment.zone_id == zone.id,
+                    ZoneTagAssignment.is_deleted == False
+                ).all()
+                for tag_assn in tag_assignments:
+                    tag = session.query(ZoneTags).filter(ZoneTags.id == tag_assn.tag_id).first()
+                    if tag:
+                        zone_tags.append(str(tag.id))
+                        zone_tag_names.append(tag.name)
+                
+                zone_data = {
+                    'camera_id': camera.id if camera else None,
+                    'camera_name': camera.name if camera else None,
+                    'features_ids': zone_tags,
+                    'features_names': zone_tag_names,
+                    'roi': zone.roi,
+                    'zone_category_id': behaviour.id if behaviour else 1,
+                    'zone_category_name': 'footfall_zone' if behaviour and behaviour.id == 1 else (behaviour.name if behaviour else 'footfall_zone'),
+                    'zone_id': zone.id,
+                    'zone_name': zone.name
+                }
+                formatted_data.append(zone_data)
+            
+            logger.info(f"Found {len(formatted_data)} footfall zones for store_id={store_id}, camera_id={camera_id}")
+            return formatted_data
+        except Exception as e:
+            logger.exception(f'get_zones_by_store_id_n_behaviour_id error: {e}')
+            return []
+        finally:
+            session.close()
+
+
     def get_shoe_trials_cards(self, store_id, from_date, to_date, zone_id, person_types=None):
         try:
             session = self.Session()
@@ -5905,6 +5975,10 @@ class Database:
 
             if zone_id:
                 behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id == zone_id)
+            else:
+                zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 8)
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+                behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id.in_(zone_ids))
 
             behaviour_8_rows = behaviour_8_rows.all()
 
@@ -5982,9 +6056,15 @@ class Database:
                 if h is not None:
                     hour_trial_counts[h] += 1
 
+            peak_hour = None
+            peak_hour_count = 0
             if hour_all_counts:
-                peak_hour_int = max(hour_all_counts, key=lambda h: hour_trial_counts.get(h, 0))
+                logger.info(f"hour_all_counts - {hour_all_counts}")
+                peak_hour_int = max(hour_all_counts, key=hour_all_counts.get)
 
+                # max(hour_all_counts, key=lambda h: hour_trial_counts.get(h, 0))
+                logger.info(f"peak_hour_int - {peak_hour_int}")
+                
                 def fmt_hour(h):
                     start = datetime.time(h, 0)
                     end_h = (h + 1) % 24
@@ -5992,11 +6072,10 @@ class Database:
                     fmt = lambda t: datetime.datetime.combine(datetime.date.today(), t).strftime("%-I%p")
                     return f"{fmt(start)} to {fmt(end)}"
 
-                peak_hour = fmt_hour(peak_hour_int)
-                peak_hour_count = hour_trial_counts.get(peak_hour_int, 0)
-            else:
-                peak_hour = None
-                peak_hour_count = 0
+                if peak_hour_int:
+                    peak_hour = fmt_hour(peak_hour_int)
+                    peak_hour_count = hour_trial_counts.get(peak_hour_int, 0)
+            logger.info(f"peak_hour - {peak_hour, peak_hour_count}")
 
             # 4d. Average trial duration across all trial items in all trial rows
             total_duration_seconds = 0
@@ -6058,17 +6137,25 @@ class Database:
             session = self.Session()
 
             # ── Step 1: Get all zones filtered by zone_id list ──
-            zone_query = (
-                session.query(Zone)
-                .filter(Zone.is_deleted == False)
-            )
-            if zone_id:
-                zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
-                zone_query = zone_query.filter(Zone.id.in_(zone_ids))
+            # zone_query = (
+            #     session.query(Zone)
+            #     .filter(Zone.is_deleted == False)
+            # )
+            # if zone_id:
+            #     zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
+            #     zone_query = zone_query.filter(Zone.id.in_(zone_ids))
 
-            zones = zone_query.all()
-            zone_map = {zone.id: zone.name for zone in zones}
-            zone_ids = list(zone_map.keys())
+            # zones = zone_query.all()
+            # zone_map = {zone.id: zone.name for zone in zones}
+            # zone_ids = list(zone_map.keys())
+
+            zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 8)
+            if zone_id:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data if zone_id==zone_datum['zone_id']]
+            else:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+            logger.info(f"zone_ids - {zone_ids}")
+            zone_map = {zone_datum['zone_id']: zone_datum['zone_name'] for zone_datum in zone_data}
 
             # ── Step 2: Pull ALL behaviour_id=8 rows for all zones in one query ──
             behaviour_8_rows = session.query(Events) \
@@ -6184,7 +6271,7 @@ class Database:
             return {"data": result, "trial_counts": trial_counts}
 
         except Exception as e:
-            logger.exception(f"get_average_trail_duration_zonewise error - {e}")
+            logger.exception(f"get_shoe_trial_charts error - {e}")
             return {"data": [], "trial_counts": {"trailed":0, "not_trailed": 0}}
         finally:
             session.close()
@@ -6194,14 +6281,22 @@ class Database:
             session = self.Session()
 
             # ── Step 1: Get all zones filtered by zone_id list ──
-            zone_query = session.query(Zone).filter(Zone.is_deleted == False)
-            if zone_id:
-                zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
-                zone_query = zone_query.filter(Zone.id.in_(zone_ids))
+            # zone_query = session.query(Zone).filter(Zone.is_deleted == False)
+            # if zone_id:
+            #     zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
+            #     zone_query = zone_query.filter(Zone.id.in_(zone_ids))
 
-            zones = zone_query.all()
-            zone_map = {zone.id: zone.name for zone in zones}
-            zone_ids = list(zone_map.keys())
+            # zones = zone_query.all()
+            # zone_map = {zone.id: zone.name for zone in zones}
+            # zone_ids = list(zone_map.keys())
+
+            zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 8)
+            if zone_id:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data if zone_id==zone_datum['zone_id']]
+            else:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+            logger.info(f"zone_ids - {zone_ids}")
+            zone_map = {zone_datum['zone_id']: zone_datum['zone_name'] for zone_datum in zone_data}
 
             # ── Step 2: Pull ALL behaviour_id=8 rows ──
             behaviour_8_rows = session.query(Events).filter(
@@ -6325,19 +6420,27 @@ class Database:
         finally:
             session.close()
 
-    def get_shoe_trial_raw_logs(self, store_id, from_date, to_date, zone_id, person_types=None):
+    def get_shoe_trial_raw_logs(self, page_no, page_limit, store_id, from_date, to_date, zone_id, person_types=None):
         try:
             session = self.Session()
 
             # ── Step 1: Get all zones filtered by zone_id list ──
-            zone_query = session.query(Zone).filter(Zone.is_deleted == False)
-            if zone_id:
-                zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
-                zone_query = zone_query.filter(Zone.id.in_(zone_ids))
+            # zone_query = session.query(Zone).filter(Zone.is_deleted == False)
+            # if zone_id:
+            #     zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
+            #     zone_query = zone_query.filter(Zone.id.in_(zone_ids))
 
-            zones = zone_query.all()
-            zone_map = {zone.id: zone.name for zone in zones}
-            zone_ids = list(zone_map.keys())
+            # zones = zone_query.all()
+            # zone_map = {zone.id: zone.name for zone in zones}
+            # zone_ids = list(zone_map.keys())
+
+            zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 8)
+            if zone_id:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data if zone_id==zone_datum['zone_id']]
+            else:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+            logger.info(f"zone_ids - {zone_ids}")
+            zone_map = {zone_datum['zone_id']: zone_datum['zone_name'] for zone_datum in zone_data}
 
             # ── Step 2: Pull ALL behaviour_id=8 rows ordered latest first ──
             behaviour_8_rows = session.query(Events).filter(
@@ -6351,10 +6454,15 @@ class Database:
             if zone_ids:
                 behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id.in_(zone_ids))
 
+            offset_val = (page_no - 1) * page_limit
+            
             behaviour_8_rows = behaviour_8_rows.order_by(
                 Events.event_date.desc(),
                 Events.event_time.desc()
-            ).all()
+            )\
+                .offset(offset_val)\
+                .limit(page_limit)\
+                .all()
 
             # ── Step 3: Bulk employee exclusion ──
             all_visitor_ref_nos = {row.reference_no for row in behaviour_8_rows if row.reference_no}
@@ -6441,6 +6549,7 @@ class Database:
                             continue
 
                 raw_logs.append({
+                    "id": row.id,
                     "event_date": event_date,
                     "event_time": event_time,
                     "zone_id": zid,

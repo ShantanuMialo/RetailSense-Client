@@ -49,7 +49,7 @@ logger.info("CRUD blueprint registered | prefix=/crudtest/v1")
 
 db = Database()
 
-torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
+# torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
 LLM_API_URL = os.getenv('LLM_API_URL')
 
 app.config['SECRET_KEY'] = 'samplesecretkey'
@@ -3772,6 +3772,9 @@ def get_shoe_trial_raw_logs(credentials):
         except ValueError:
             zone_id = 0
         
+        page_no = int(request.args.get('page_no', 1))
+        page_limit = int(request.args.get('page_limit', 10))
+
         # permissions (keeps original behaviour)
         user_organization_id = credentials.get('user_organization_id')
         user_store_permission = credentials.get('user_store_permission')
@@ -3802,7 +3805,7 @@ def get_shoe_trial_raw_logs(credentials):
         else:
             to_date = datetime.date.today()
 
-        result = db.get_shoe_trial_raw_logs(
+        result = db.get_shoe_trial_raw_logs(page_no, page_limit,
             store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
         )
 

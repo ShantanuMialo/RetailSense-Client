@@ -3190,3 +3190,426 @@ output -
     		"type": 0
 		}
 			
+
+http://106.51.226.42:9980/get_shoe_trials_cards?store_id=14 - GET method
+input - query parameter
+	store_id = required parameter
+	from_date = optional parameter
+	to_date = optional parameter
+	zone_id = optional parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"avg_trial_duration": "0m 0s",
+			"avg_trial_duration_seconds": 0,
+			"peak_hour": "7AM to 8AM",
+			"peak_hour_count": 0,
+			"shoe_trials": 0,
+			"total_visitors": 1152
+		}
+	otherwise
+		{
+			"total_visitors": None,
+			"shoe_trials": None,
+			"peak_hour": None,
+			"peak_hour_count": None,
+			"avg_trial_duration_seconds": None,
+			"avg_trial_duration": None,
+		}
+
+http://106.51.226.42:9980/get_shoe_trial_charts?store_id=14 - GET method
+input - query parameter
+	store_id = required parameter
+	from_date = optional parameter
+	to_date = optional parameter
+	zone_id = optional parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"data": [
+				{
+					"average_trial_duration_minutes": 0,
+					"total_trial_duration_minutes": 0.0,
+					"total_visitors": 1152,
+					"zone_id": 43,
+					"zone_name": "Shoe Trial Section"
+				}
+			],
+			"trial_counts": {
+				"not_trailed": 1152,
+				"trailed": 0
+			}
+		}
+
+		# data list has the multiple key-value pair elements, where each element is corresponding to one zone data
+
+	otherwise
+		{"data": [], "trial_counts": {"trailed":0, "not_trailed": 0}}
+
+http://106.51.226.42:9980/get_shoe_trial_graphs?store_id=14 - GET method
+input - query parameter
+	store_id = required parameter
+	from_date = optional parameter
+	to_date = optional parameter
+	zone_id = optional parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"hourly_trial_duration": [
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 0,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 1,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 2,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 3,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 4,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 5,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 6,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 7,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 8,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 9,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 10,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 11,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 12,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 13,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 14,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 15,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 16,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 17,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 18,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 19,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 20,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 21,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 22,
+					"total": 0.0
+				},
+				{
+					"Shoe Trial Section": 0.0,
+					"hour": 23,
+					"total": 0.0
+				}
+			],
+			"hourly_visitor_counts": [
+				{
+					"Shoe Trial Section": 3,
+					"hour": 0,
+					"total": 3
+				},
+				{
+					"Shoe Trial Section": 54,
+					"hour": 1,
+					"total": 54
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 2,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 3,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 4,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 5,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 184,
+					"hour": 6,
+					"total": 184
+				},
+				{
+					"Shoe Trial Section": 663,
+					"hour": 7,
+					"total": 663
+				},
+				{
+					"Shoe Trial Section": 211,
+					"hour": 8,
+					"total": 211
+				},
+				{
+					"Shoe Trial Section": 17,
+					"hour": 9,
+					"total": 17
+				},
+				{
+					"Shoe Trial Section": 20,
+					"hour": 10,
+					"total": 20
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 11,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 12,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 13,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 14,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 15,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 16,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 17,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 18,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 19,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 20,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 21,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 22,
+					"total": 0
+				},
+				{
+					"Shoe Trial Section": 0,
+					"hour": 23,
+					"total": 0
+				}
+			]
+		}
+	otherwise
+		{"hourly_visitor_counts": [], "hourly_trial_duration": []}
+
+http://106.51.226.42:9980/get_shoe_trial_raw_logs?store_id=14 - GET method
+input - query parameter
+	store_id = required parameter
+	from_date = optional parameter
+	to_date = optional parameter
+	zone_id = optional parameter
+	page_no = optional parameter default value 1
+	page_limit = optional paramtere default value 10
+
+header - x-access-token
+
+output -
+	if success
+		[
+			{
+				"event_date": "2026-06-04",
+				"event_time": "10:14:35.537641",
+				"id": 1329900,
+				"image_path": "31_29_8_2091_1780548273_5265787_0.jpg",
+				"total_duration_minutes": 1.74,
+				"total_duration_seconds": 104.60000000000001,
+				"trials": [
+					{
+						"duration_minutes": 0.07,
+						"duration_seconds": 4.11,
+						"from_time": "2026-06-03T17:15:13.042965",
+						"to_time": "2026-06-03T17:15:17.149026"
+					},
+					{
+						"duration_minutes": 0.03,
+						"duration_seconds": 1.77,
+						"from_time": "2026-06-03T17:15:17.291551",
+						"to_time": "2026-06-03T17:15:19.065833"
+					},
+					{
+						"duration_minutes": 0.05,
+						"duration_seconds": 3.23,
+						"from_time": "2026-06-03T17:15:22.060534",
+						"to_time": "2026-06-03T17:15:25.291852"
+					},
+					{
+						"duration_minutes": 0.62,
+						"duration_seconds": 36.9,
+						"from_time": "2026-06-03T17:15:25.429802",
+						"to_time": "2026-06-03T17:16:02.334542"
+					},
+					{
+						"duration_minutes": 0.43,
+						"duration_seconds": 25.96,
+						"from_time": "2026-06-03T17:16:02.488818",
+						"to_time": "2026-06-03T17:16:28.447455"
+					},
+					{
+						"duration_minutes": 0.15,
+						"duration_seconds": 8.84,
+						"from_time": "2026-06-03T17:16:28.725440",
+						"to_time": "2026-06-03T17:16:37.566376"
+					},
+					{
+						"duration_minutes": 0.31,
+						"duration_seconds": 18.67,
+						"from_time": "2026-06-03T17:16:38.154268",
+						"to_time": "2026-06-03T17:16:56.824153"
+					},
+					{
+						"duration_minutes": 0.02,
+						"duration_seconds": 1.17,
+						"from_time": "2026-06-03T17:16:57.664336",
+						"to_time": "2026-06-03T17:16:58.830857"
+					},
+					{
+						"duration_minutes": 0.03,
+						"duration_seconds": 2.09,
+						"from_time": "2026-06-03T17:16:59.384628",
+						"to_time": "2026-06-03T17:17:01.473394"
+					},
+					{
+						"duration_minutes": 0.03,
+						"duration_seconds": 1.86,
+						"from_time": "2026-06-03T17:17:11.377605",
+						"to_time": "2026-06-03T17:17:13.237344"
+					}
+				],
+				"zone_id": 43,
+				"zone_name": "Shoe Trial Section"
+			},
+			{
+				"event_date": "2026-06-04",
+				"event_time": "10:14:32.948813",
+				"id": 1329899,
+				"image_path": "31_29_8_2090_1780548266_6999037_0.jpg",
+				"total_duration_minutes": 0,
+				"total_duration_seconds": 0,
+				"trials": null,
+				"zone_id": 43,
+				"zone_name": "Shoe Trial Section"
+			}
+		]
+
+	otherwise
+		[]
