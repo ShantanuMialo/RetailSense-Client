@@ -5654,7 +5654,7 @@ class Database:
                     for row in events:
                         if row.get('behaviour_id') == 6:
                             metadata = parse_metadata(row.get('event_metadata'))
-                            if metadata.get('person_type') in person_types_set:
+                            if metadata.get('person_type') in person_types_set or metadata.get('person_type') is None:
                                 valid_groups.add(unique_ref)
                                 break
                 grouped = {k: v for k, v in grouped.items() if k in valid_groups}
@@ -5683,6 +5683,7 @@ class Database:
                 zone_data = []
                 group_duration = 0.0
                 has_check_zone = False
+                has_billing_counter_log = False
                 for idx, row in enumerate(events):
                     entry_timestamp = parse_event_timestamp(row)
                     next_timestamp = parse_event_timestamp(events[idx + 1]) if idx + 1 < len(events) else None
@@ -5701,6 +5702,9 @@ class Database:
                     group_duration += duration
                     if check_zone_id is not None and row.get('zone_id') == check_zone_id:
                         has_check_zone = True
+                        
+                    if not has_billing_counter_log and row["behaviour_id"] == 9:
+                        has_billing_counter_log = True
 
                 if has_check_zone:
                     groups_with_check_zone += 1
@@ -5717,7 +5721,8 @@ class Database:
                     'exit_time': last_event_ts.isoformat() if last_event_ts else None,
                     'total_duration': group_duration,
                     'visited_check_zone_id': has_check_zone,
-                    'zone_data': zone_data
+                    'zone_data': zone_data,
+                    'has_billing_counter_log': has_billing_counter_log
                 })
 
             total_groups = len(result_groups)
@@ -5955,9 +5960,9 @@ class Database:
         finally:
             session.close()
 
-
     def get_shoe_trials_cards(self, store_id, from_date, to_date, zone_id, person_types=None):
         try:
+            flag = False
             session = self.Session()
 
             # ── Step 1: Pull all behaviour_id=8 rows filtered by zone/store/date ──
@@ -6018,6 +6023,59 @@ class Database:
 
             # 4a. total_visitors
             total_visitors = len(visitor_rows)
+
+            # 4a-ii. Previous day comparison ──
+            prev_date = from_date - datetime.timedelta(days=1)
+            
+            prev_rows = session.query(Events)\
+                .filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 8,
+                    func.date(Events.event_date) == prev_date,
+                )
+            if store_id:
+                prev_rows = prev_rows.filter(Events.store_id == store_id)
+            if zone_id:
+                prev_rows = prev_rows.filter(Events.zone_id == zone_id)
+            else:
+                prev_rows = prev_rows.filter(Events.zone_id.in_(zone_ids))
+
+            prev_rows = prev_rows.all()
+
+            prev_visitor_ref_nos = {row.reference_no for row in prev_rows if row.reference_no}
+#
+            prev_employee_rows = session.query(Events.reference_no) \
+                .filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 6,
+                    Events.reference_no.in_(prev_visitor_ref_nos),
+                    # person_type must exist and must not be 'other'
+                    Events.event_metadata["person_type"].astext.isnot(None),
+                    Events.event_metadata["person_type"].astext != "other",
+                )
+
+            if store_id:
+                prev_employee_rows = prev_employee_rows.filter(Events.store_id == store_id)
+
+            if zone_id:
+                prev_employee_rows = prev_employee_rows.filter(Events.zone_id == zone_id)
+
+            prev_employee_rows = prev_employee_rows.all()
+
+            prev_employee_ref_nos = {row.reference_no for row in prev_employee_rows if row.reference_no}
+#
+            prev_final_visitor_ref_nos = [ref_no for ref_no in prev_visitor_ref_nos if ref_no not in prev_employee_ref_nos]
+            prev_total_visitors = len(prev_final_visitor_ref_nos)
+
+            visitor_growth_percentage = "0.0"
+            try:
+                if prev_total_visitors == 0:
+                    visitor_growth_percentage = "100.0" if total_visitors > 0 else "0.0"
+                else:
+                    gp = ((total_visitors - prev_total_visitors) / prev_total_visitors) * 100.0
+                    visitor_growth_percentage = f"{gp:.1f}"
+            except Exception:
+                visitor_growth_percentage = "0.0"
 
             # 4b. shoe_trials — rows where event_metadata["trials"] is a non-empty list
             def has_trials(row):
@@ -6110,8 +6168,11 @@ class Database:
             avg_secs = int(avg_trial_duration_seconds % 60)
             avg_trial_duration_fmt = f"{avg_mins}m {avg_secs}s"
 
-            return {
+            flag = True
+            return flag, {
                 "total_visitors": total_visitors,
+                "prev_day_total_visitors": prev_total_visitors,
+                "growth_percentage": visitor_growth_percentage,  # +ve growth, -ve decline, None if no prev data
                 "shoe_trials": shoe_trials,
                 "peak_hour": peak_hour,
                 "peak_hour_count": peak_hour_count,
@@ -6121,8 +6182,10 @@ class Database:
 
         except Exception as e:
             logger.exception(f"get_shoe_trials_cards error - {e}")
-            return {
+            return flag, {
                 "total_visitors": None,
+                "prev_day_total_visitors": None,
+                "growth_percentage": None,
                 "shoe_trials": None,
                 "peak_hour": None,
                 "peak_hour_count": None,
@@ -6134,6 +6197,7 @@ class Database:
 
     def get_shoe_trial_charts(self, store_id, from_date, to_date, zone_id, person_types=None):
         try:
+            flag = False
             session = self.Session()
 
             # ── Step 1: Get all zones filtered by zone_id list ──
@@ -6268,16 +6332,18 @@ class Database:
                     "total_trial_duration_minutes": round(total_duration_seconds / 60, 2),  # ← add this
                 })
 
-            return {"data": result, "trial_counts": trial_counts}
+            flag = True
+            return flag, {"data": result, "trial_counts": trial_counts}
 
         except Exception as e:
             logger.exception(f"get_shoe_trial_charts error - {e}")
-            return {"data": [], "trial_counts": {"trailed":0, "not_trailed": 0}}
+            return flag, {"data": [], "trial_counts": {"trailed":0, "not_trailed": 0}}
         finally:
             session.close()
 
     def get_shoe_trial_graphs(self, store_id, from_date, to_date, zone_id, person_types=None):
         try:
+            flag = False
             session = self.Session()
 
             # ── Step 1: Get all zones filtered by zone_id list ──
@@ -6409,19 +6475,21 @@ class Database:
                     zone_name = zone_map[zid]
                     hourly_trial_duration[h][zone_name] = round(hourly_trial_duration[h][zone_name], 2)
 
-            return {
+            flag = True
+            return flag, {
                 "hourly_visitor_counts": list(hourly_visitor_counts.values()),
                 "hourly_trial_duration": list(hourly_trial_duration.values()),
             }
 
         except Exception as e:
             logger.exception(f"get_shoe_trial_graphs error - {e}")
-            return {"hourly_visitor_counts": [], "hourly_trial_duration": []}
+            return flag, {"hourly_visitor_counts": [], "hourly_trial_duration": []}
         finally:
             session.close()
 
     def get_shoe_trial_raw_logs(self, page_no, page_limit, store_id, from_date, to_date, zone_id, person_types=None):
         try:
+            flag = False
             session = self.Session()
 
             # ── Step 1: Get all zones filtered by zone_id list ──
@@ -6506,7 +6574,7 @@ class Database:
                     image_paths = row.image_paths
                     if isinstance(image_paths, str):
                         image_paths = eval(image_paths)
-                    first_image = image_paths[0] if image_paths else None
+                    first_image = "data/img/"+image_paths[0] if image_paths else None
                 except Exception:
                     first_image = None
 
@@ -6517,7 +6585,13 @@ class Database:
                 trial_details = []
                 total_duration_seconds = 0
                 total_duration_minutes = 0
+                
+                from_event_timestamp, to_event_timestamp = None, None
+                
                 if has_trials:
+                    from_event_timestamp = trials[0]["from_timestamp"]
+                    to_event_timestamp = trials[0]["to_timestamp"]
+                    
                     for trial in trials:
                         try:
                             from_ts = trial.get("from_timestamp")
@@ -6545,13 +6619,14 @@ class Database:
                             total_duration_seconds += duration_seconds if duration_seconds else 0
                             total_duration_minutes += duration_minutes if duration_minutes else 0
 
-                        except Exception:
+                        except Exception as e1:
+                            logger.warning(f"get_shoe_trail_raw_logs error loop - {e1}")
                             continue
 
                 raw_logs.append({
                     "id": row.id,
-                    "event_date": event_date,
-                    "event_time": event_time,
+                    "from_event_timestamp": from_event_timestamp,
+                    "to_event_timestamp": to_event_timestamp,
                     "zone_id": zid,
                     "zone_name": zone_map.get(zid),
                     "image_path": first_image,
@@ -6560,11 +6635,306 @@ class Database:
                     "total_duration_minutes": total_duration_minutes
                 })
 
-            return raw_logs
+            flag = True
+            return flag, raw_logs
 
         except Exception as e:
             logger.exception(f"get_shoe_trial_raw_logs error - {e}")
-            return []
+            return flag, []
         finally:
             session.close()
-            
+
+    def get_billing_counter_cards(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            session = self.Session()
+
+            # ── Step 1: Get zones for behaviour_id=9 ──
+            zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 9)
+            if zone_id:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data if zone_id == zone_datum['zone_id']]
+            else:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+            logger.info(f"zone_ids - {zone_ids}")
+            zone_map = {zone_datum['zone_id']: zone_datum['zone_name'] for zone_datum in zone_data}
+
+            total_zones = len(zone_ids)
+
+            if not zone_ids:
+                return {
+                    "total_zones": 0,
+                    "active_zones": 0,
+                    "total_average_wait_time_minutes": 0,
+                    "average_visitors_per_hour": 0,
+                }
+
+            # ── Step 2: Pull ALL behaviour_id=9 rows ──
+            behaviour_9_rows = session.query(Events).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id == 9,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date,
+            )
+            if store_id:
+                behaviour_9_rows = behaviour_9_rows.filter(Events.store_id == store_id)
+            if zone_ids:
+                behaviour_9_rows = behaviour_9_rows.filter(Events.zone_id.in_(zone_ids))
+
+            behaviour_9_rows = behaviour_9_rows.all()
+
+            if not behaviour_9_rows:
+                return {
+                    "total_zones": total_zones,
+                    "active_zones": 0,
+                    "total_average_wait_time_minutes": 0,
+                    "average_visitors_per_hour": 0,
+                }
+
+            # ── Step 3: Active zones — zones that have at least one log ──
+            active_zone_ids = {row.zone_id for row in behaviour_9_rows}
+            active_zones = len(active_zone_ids)
+
+            total_duration_seconds = 0
+            duration_count = 0
+            hourly_counts = defaultdict(int)
+
+            for row in behaviour_9_rows:
+                # ── Step 4: Average wait time across all rows ──
+                # duration is directly available in event_metadata as seconds
+                try:
+                    duration = (row.event_metadata or {}).get("duration")
+                    if duration is not None and float(duration) > 0:
+                        total_duration_seconds += float(duration)
+                        duration_count += 1
+                except Exception:
+                    continue
+
+                # ── Step 5: Average visitors per hour ──
+                # Bucket all rows into hours and compute mean across occupied hours
+                try:
+                    if row.event_time is not None:
+                        hour = row.event_time.hour
+                    elif row.event_date is not None:
+                        hour = row.event_date.hour
+                    else:
+                        continue
+                    hourly_counts[hour] += 1
+                except Exception:
+                    continue
+
+            avg_wait_time_minutes = (
+                round((total_duration_seconds / duration_count) / 60, 2)
+                if duration_count > 0 else 0
+            )
+
+            avg_visitors_per_hour = (
+                round(sum(hourly_counts.values()) / len(hourly_counts), 2)
+                if hourly_counts else 0
+            )
+
+            # ── Peak hour ──
+            if hourly_counts:
+                peak_hour_int = max(hourly_counts, key=lambda h: hourly_counts[h])
+                peak_hour_count = hourly_counts[peak_hour_int]
+                start = datetime.datetime.strptime(str(peak_hour_int), "%H")
+                end = datetime.datetime.strptime(str((peak_hour_int + 1) % 24), "%H")
+                peak_hour = f"{start.strftime('%-I%p')} to {end.strftime('%-I%p')}"
+            else:
+                peak_hour = None
+                peak_hour_count = 0
+
+            return {
+                "total_zones": total_zones,
+                "active_zones": active_zones,
+                "total_average_wait_time_minutes": avg_wait_time_minutes,
+                "average_visitors_per_hour": avg_visitors_per_hour,
+                "peak_hour": peak_hour,
+                "peak_hour_count": peak_hour_count
+            }
+
+        except Exception as e:
+            logger.exception(f"get_billing_counter_cards error - {e}")
+            return {
+                "total_zones": None,
+                "active_zones": None,
+                "total_average_wait_time_minutes": None,
+                "average_visitors_per_hour": None,
+                "peak_hour": None,
+                "peak_hour_count": None
+            }
+        finally:
+            session.close()
+
+    def get_billing_counter_graph_n_chart(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            session = self.Session()
+
+            # ── Step 1: Get zones for behaviour_id=9 ──
+            zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 9)
+            if zone_id:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data if zone_id == zone_datum['zone_id']]
+            else:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+            logger.info(f"zone_ids - {zone_ids}")
+
+            if not zone_ids:
+                return {
+                    "wait_time_distribution": [],
+                    "hourly_distribution": [],
+                    "weekly_peak_hours": [],
+                }
+
+            # ── Step 2: Pull behaviour_id=9 rows for given date range ──
+            def fetch_rows(start, end):
+                q = session.query(Events).filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 9,
+                    func.date(Events.event_date) >= start,
+                    func.date(Events.event_date) <= end,
+                    Events.zone_id.in_(zone_ids),
+                )
+                if store_id:
+                    q = q.filter(Events.store_id == store_id)
+                return q.all()
+
+            behaviour_9_rows = fetch_rows(from_date, to_date)
+
+            # ── Helper: get duration in minutes from event_metadata ──
+            def get_duration_minutes(row):
+                try:
+                    duration = (row.event_metadata or {}).get("duration")
+                    if duration is not None:
+                        return float(duration) / 60
+                except Exception:
+                    pass
+                return None
+
+            # ── Helper: get hour from row ──
+            def get_hour(row):
+                try:
+                    if row.event_time is not None:
+                        return row.event_time.hour
+                    elif row.event_date is not None:
+                        return row.event_date.hour
+                except Exception:
+                    pass
+                return None
+
+            # ── Helper: format hour as "3PM to 4PM" ──
+            def fmt_hour(h):
+                start = datetime.datetime.strptime(str(h), "%H")
+                end = datetime.datetime.strptime(str((h + 1) % 24), "%H")
+                return f"{start.strftime('%-I%p')} to {end.strftime('%-I%p')}"
+
+            # ──────────────────────────────────────────────
+            # Output 1: Wait time distribution (pie chart)
+            # ──────────────────────────────────────────────
+            buckets = {
+                "< 5 mins":      0,
+                "5 - 10 mins":   0,
+                "10 - 15 mins":  0,
+                "15 - 20 mins":  0,
+                "> 20 mins":     0,
+            }
+
+            for row in behaviour_9_rows:
+                mins = get_duration_minutes(row)
+                if mins is None:
+                    continue
+                if mins < 5:
+                    buckets["< 5 mins"] += 1
+                elif mins < 10:
+                    buckets["5 - 10 mins"] += 1
+                elif mins < 15:
+                    buckets["10 - 15 mins"] += 1
+                elif mins < 20:
+                    buckets["15 - 20 mins"] += 1
+                else:
+                    buckets["> 20 mins"] += 1
+
+            wait_time_distribution = [
+                {"label": label, "count": count}
+                for label, count in buckets.items()
+            ]
+
+            # ──────────────────────────────────────────────
+            # Output 2: Hourly distribution (0–23)
+            # ──────────────────────────────────────────────
+            from collections import defaultdict
+            hourly_counts = defaultdict(int)
+
+            for row in behaviour_9_rows:
+                h = get_hour(row)
+                if h is not None:
+                    hourly_counts[h] += 1
+
+            hourly_distribution = [
+                {"hour": h, "hour_label": fmt_hour(h), "count": hourly_counts.get(h, 0)}
+                for h in range(24)
+            ]
+
+            # ──────────────────────────────────────────────
+            # Output 3: Peak hour count for last 7 weekdays
+            # ──────────────────────────────────────────────
+            # Build list of last 7 dates going back from to_date
+            if isinstance(to_date, str):
+                to_date_dt = datetime.date.fromisoformat(to_date)
+            else:
+                to_date_dt = to_date
+
+            last_7_dates = [to_date_dt - datetime.timedelta(days=i) for i in range(6, -1, -1)]
+
+            # Fetch all rows for the last 7 days in one query
+            week_start = last_7_dates[0]
+            week_rows = fetch_rows(week_start, to_date_dt)
+
+            # Group rows by date
+            rows_by_date = defaultdict(list)
+            for row in week_rows:
+                try:
+                    row_date = row.event_date.date() if row.event_date else None
+                    if row_date:
+                        rows_by_date[row_date].append(row)
+                except Exception:
+                    continue
+
+            weekly_peak_hours = []
+            for day_date in last_7_dates:
+                day_rows = rows_by_date.get(day_date, [])
+
+                day_hourly = defaultdict(int)
+                for row in day_rows:
+                    h = get_hour(row)
+                    if h is not None:
+                        day_hourly[h] += 1
+
+                if day_hourly:
+                    peak_h = max(day_hourly, key=day_hourly.get)
+                    peak_count = day_hourly[peak_h]
+                    peak_hour_label = fmt_hour(peak_h)
+                else:
+                    peak_h = None
+                    peak_count = 0
+                    peak_hour_label = None
+
+                weekly_peak_hours.append({
+                    "date": str(day_date),
+                    "day": day_date.strftime("%A"),      # Monday, Tuesday, ...
+                    "peak_hour": peak_hour_label,        # e.g. "3PM to 4PM"
+                    "peak_hour_count": peak_count,
+                })
+
+            return {
+                "wait_time_distribution": wait_time_distribution,
+                "hourly_distribution": hourly_distribution,
+                "weekly_peak_hours": weekly_peak_hours,
+            }
+
+        except Exception as e:
+            logger.exception(f"get_billing_counter_graph_n_chart error - {e}")
+            return {
+                "wait_time_distribution": [],
+                "hourly_distribution": [],
+                "weekly_peak_hours": [],
+            }
+        finally:
+            session.close()
