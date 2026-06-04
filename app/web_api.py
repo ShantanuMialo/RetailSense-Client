@@ -2392,7 +2392,7 @@ def footfall_logs(credentials):
         unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
         direction = request.args.get("direction", None)   # Entry / Exit
         zone_id = request.args.get("zone_id", None)
-        show_employee = request.args.get("show_employee", "Yes")
+        show_employee = request.args.get("show_employee", "yes")
         if zone_id:
             try:
                 zone_id = int(zone_id)

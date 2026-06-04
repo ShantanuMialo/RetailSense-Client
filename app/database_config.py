@@ -3021,7 +3021,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee=1):
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee=yes):
         session = self.Session()
         try:
             q = session.query(Events).filter(
