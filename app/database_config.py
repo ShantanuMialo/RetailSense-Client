@@ -3021,7 +3021,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0):
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee=1):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -3249,7 +3249,9 @@ class Database:
                         is_employee = is_employee_b3
                     else:
                         is_employee = is_employee_b3 or is_employee_b6
-
+                        
+                if str(show_employee).lower() == "no" and is_employee:
+                    continue
                 zone_name = zone_map.get(ev.zone_id, "")
 
                 date_str = (
@@ -3281,8 +3283,8 @@ class Database:
                     "is_employee": is_employee,
                     "metadata": meta
                 }
+    
                 data_list.append(record)
-
             return {"count": total_count, "data": data_list, "type": 1}
 
         except Exception as e:

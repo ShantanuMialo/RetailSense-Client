@@ -2392,7 +2392,7 @@ def footfall_logs(credentials):
         unique_visitor_flag = int(request.args.get("unique_visitor_flag", 0)) # either 0 or 1
         direction = request.args.get("direction", None)   # Entry / Exit
         zone_id = request.args.get("zone_id", None)
-
+        show_employee = request.args.get("show_employee", "Yes")
         if zone_id:
             try:
                 zone_id = int(zone_id)
@@ -2431,7 +2431,7 @@ def footfall_logs(credentials):
         else:
             to_date = datetime.datetime.now().date()
 
-        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit, unique_visitor_flag=unique_visitor_flag, direction=direction, zone_id=zone_id) #person_types=["other"]
+        result = db.footfall_logs(store_id, from_date, to_date, page_no, page_limit, unique_visitor_flag=unique_visitor_flag, direction=direction, zone_id=zone_id, show_employee=show_employee) #person_types=["other"]
 
         logger.info(f"raw_logs_footfall_zone timetaken {time.time()-api_timestamp:.2f}s")
 
