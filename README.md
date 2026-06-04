@@ -85,6 +85,9 @@ insert into zone_behaviours(id, name, code) values(3, 'Face Recognition', 'fr');
 insert into zone_behaviours(id, name, code) values(4, 'Facial Emotion Recognition', 'fer');
 insert into zone_behaviours(id, name, code) values(5, 'Demographics', 'age_n_gender');
 insert into zone_behaviours(id, name, code) values(6, 'Staff Monitoring', 'person_classification');
+insert into zone_behaviours(id, name, code) values(7, 'Person Presence', 'preson_presence');
+insert into zone_behaviours(id, name, code) values(8, 'Shoe Trial', 'shoe_try');
+insert into zone_behaviours(id, name, code) values(9, 'Billing Counter', 'billing_counter');
 
 ## zone_behaviour_assignment tables "config" column for each behaviour
 behaviour_id - 1 - {"counter_line_1": [[537, 445], [1402, 311]], "counter_line_2": [[527, 580], [1436, 405]], "point_for_count": "center", "processing_flag": 0, "each_frame_proce

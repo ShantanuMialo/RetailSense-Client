@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import datetime
 from sqlalchemy import func, text, cast, Float, and_, or_, distinct
 from sqlalchemy.types import Date, Time, DateTime
+from collections import defaultdict
 
 from database_init import *
 from passlib.hash import sha256_crypt
@@ -5884,3 +5885,577 @@ class Database:
             return False
         finally:
             session.close()
+
+    def get_shoe_trials_cards(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            session = self.Session()
+
+            # ── Step 1: Pull all behaviour_id=8 rows filtered by zone/store/date ──
+            behaviour_8_rows = session.query(Events)\
+                .filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 8,
+                    # Combine event_date (date part) + event_time into a single timestamp
+                    func.date(Events.event_date) >= from_date,
+                    func.date(Events.event_date) <= to_date,
+                )
+
+            if store_id:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.store_id == store_id)
+
+            if zone_id:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id == zone_id)
+
+            behaviour_8_rows = behaviour_8_rows.all()
+
+            visitor_ref_nos = {row.reference_no for row in behaviour_8_rows if row.reference_no}
+
+            # ── Step 2: Find employee reference_nos (behaviour_id=6, person_type != 'other', not NULL) ──
+            employee_rows = session.query(Events.reference_no) \
+                .filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 6,
+                    Events.reference_no.in_(visitor_ref_nos),
+                    # person_type must exist and must not be 'other'
+                    Events.event_metadata["person_type"].astext.isnot(None),
+                    Events.event_metadata["person_type"].astext != "other",
+                )
+
+            if store_id:
+                employee_rows = employee_rows.filter(Events.store_id == store_id)
+
+            if zone_id:
+                employee_rows = employee_rows.filter(Events.zone_id == zone_id)
+
+            employee_rows = employee_rows.all()
+
+            employee_ref_nos = {row.reference_no for row in employee_rows if row.reference_no}
+
+            # ── Step 3: Exclude employees from visitors ──
+            final_visitor_ref_nos = [ref_no for ref_no in visitor_ref_nos if ref_no not in employee_ref_nos]
+
+            # Filter behaviour_8_rows to only final visitors
+            visitor_rows = [
+                row for row in behaviour_8_rows
+                if row.reference_no in final_visitor_ref_nos
+            ]
+
+            # ── Step 4: Metrics ──
+
+            # 4a. total_visitors
+            total_visitors = len(visitor_rows)
+
+            # 4b. shoe_trials — rows where event_metadata["trials"] is a non-empty list
+            def has_trials(row):
+                try:
+                    trials = (row.event_metadata or {}).get("trials", [])
+                    return isinstance(trials, list) and len(trials) > 0
+                except Exception:
+                    return False
+
+            trial_rows = [row for row in visitor_rows if has_trials(row)]
+            shoe_trials = len(trial_rows)
+
+            # 4c. Peak hour — bucket each visitor row into a 1-hr slot using event_date + event_time
+
+            def get_hour_bucket(row):
+                """Return the hour (0-23) by combining event_date and event_time."""
+                try:
+                    if row.event_time is not None:
+                        return row.event_time.hour
+                    elif row.event_date is not None:
+                        return row.event_date.hour
+                except Exception:
+                    pass
+                return None
+
+            hour_all_counts = defaultdict(int)      # all visitor rows per hour
+            hour_trial_counts = defaultdict(int)    # trial rows per hour
+
+            for row in visitor_rows:
+                h = get_hour_bucket(row)
+                if h is not None:
+                    hour_all_counts[h] += 1
+
+            for row in trial_rows:
+                h = get_hour_bucket(row)
+                if h is not None:
+                    hour_trial_counts[h] += 1
+
+            if hour_all_counts:
+                peak_hour_int = max(hour_all_counts, key=lambda h: hour_trial_counts.get(h, 0))
+
+                def fmt_hour(h):
+                    start = datetime.time(h, 0)
+                    end_h = (h + 1) % 24
+                    end = datetime.time(end_h, 0)
+                    fmt = lambda t: datetime.datetime.combine(datetime.date.today(), t).strftime("%-I%p")
+                    return f"{fmt(start)} to {fmt(end)}"
+
+                peak_hour = fmt_hour(peak_hour_int)
+                peak_hour_count = hour_trial_counts.get(peak_hour_int, 0)
+            else:
+                peak_hour = None
+                peak_hour_count = 0
+
+            # 4d. Average trial duration across all trial items in all trial rows
+            total_duration_seconds = 0
+            total_trial_items = 0
+
+            for row in trial_rows:
+                trials = (row.event_metadata or {}).get("trials", [])
+                for trial in trials:
+                    try:
+                        from_ts = trial.get("from_timestamp")
+                        to_ts = trial.get("to_timestamp")
+                        if from_ts and to_ts:
+                            # Support both datetime objects and ISO strings
+                            if isinstance(from_ts, str):
+                                from_ts = datetime.datetime.fromisoformat(from_ts)
+                            if isinstance(to_ts, str):
+                                to_ts = datetime.datetime.fromisoformat(to_ts)
+                            duration = (to_ts - from_ts).total_seconds()
+                            if duration > 0:
+                                total_duration_seconds += duration
+                                total_trial_items += 1
+                    except Exception:
+                        continue
+
+            avg_trial_duration_seconds = (
+                round(total_duration_seconds / total_trial_items, 2)
+                if total_trial_items > 0 else 0
+            )
+
+            # Convert to mm:ss for readability
+            avg_mins = int(avg_trial_duration_seconds // 60)
+            avg_secs = int(avg_trial_duration_seconds % 60)
+            avg_trial_duration_fmt = f"{avg_mins}m {avg_secs}s"
+
+            return {
+                "total_visitors": total_visitors,
+                "shoe_trials": shoe_trials,
+                "peak_hour": peak_hour,
+                "peak_hour_count": peak_hour_count,
+                "avg_trial_duration_seconds": avg_trial_duration_seconds,
+                "avg_trial_duration": avg_trial_duration_fmt,
+            }
+
+        except Exception as e:
+            logger.exception(f"get_shoe_trials_cards error - {e}")
+            return {
+                "total_visitors": None,
+                "shoe_trials": None,
+                "peak_hour": None,
+                "peak_hour_count": None,
+                "avg_trial_duration_seconds": None,
+                "avg_trial_duration": None,
+            }
+        finally:
+            session.close()
+
+    def get_shoe_trial_charts(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            session = self.Session()
+
+            # ── Step 1: Get all zones filtered by zone_id list ──
+            zone_query = (
+                session.query(Zone)
+                .filter(Zone.is_deleted == False)
+            )
+            if zone_id:
+                zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
+                zone_query = zone_query.filter(Zone.id.in_(zone_ids))
+
+            zones = zone_query.all()
+            zone_map = {zone.id: zone.name for zone in zones}
+            zone_ids = list(zone_map.keys())
+
+            # ── Step 2: Pull ALL behaviour_id=8 rows for all zones in one query ──
+            behaviour_8_rows = session.query(Events) \
+                .filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 8,
+                    func.date(Events.event_date) >= from_date,
+                    func.date(Events.event_date) <= to_date,
+                )
+
+            if store_id:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.store_id == store_id)
+
+            if zone_ids:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id.in_(zone_ids))
+
+            behaviour_8_rows = behaviour_8_rows.all()
+            
+            # Group rows by zone_id
+            rows_by_zone = defaultdict(list)
+            for row in behaviour_8_rows:
+                rows_by_zone[row.zone_id].append(row)
+
+            # Collect all visitor ref_nos across all zones for a single employee query
+            all_visitor_ref_nos = {row.reference_no for row in behaviour_8_rows if row.reference_no}
+
+            # ── Step 3: Single bulk employee exclusion query across all zones ──
+            employee_rows = session.query(Events.reference_no, Events.zone_id) \
+                .filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 6,
+                    Events.reference_no.in_(all_visitor_ref_nos),
+                    Events.event_metadata["person_type"].astext.isnot(None),
+                    Events.event_metadata["person_type"].astext != "other",
+                )
+
+            if store_id:
+                employee_rows = employee_rows.filter(Events.store_id == store_id)
+
+            if zone_ids:
+                employee_rows = employee_rows.filter(Events.zone_id.in_(zone_ids))
+
+            employee_rows = employee_rows.all()
+            
+            # Group employee ref_nos by zone_id
+            employee_ref_nos_by_zone = defaultdict(set)
+            for row in employee_rows:
+                if row.reference_no:
+                    employee_ref_nos_by_zone[row.zone_id].add(row.reference_no)
+
+            # ── Step 4: Per zone, exclude employees and compute avg trial duration ──
+            result = []
+            trial_counts = {"trailed":0, "not_trailed": 0}
+            
+            for zid in zone_ids:
+                zone_rows = rows_by_zone.get(zid, [])
+                visitor_ref_nos = {row.reference_no for row in zone_rows if row.reference_no}
+                employee_ref_nos = employee_ref_nos_by_zone.get(zid, set())
+
+                # Exclude employee ref_nos
+                final_visitor_ref_nos = [ref_no for ref_no in visitor_ref_nos if ref_no not in employee_ref_nos]
+
+                # Filter zone rows to final visitors only
+                visitor_rows = [
+                    row for row in zone_rows
+                    if row.reference_no in final_visitor_ref_nos
+                ]
+
+                total_visitors = len(visitor_rows)
+
+                # ── Step 5: Compute average trial duration for this zone ──
+                total_duration_seconds = 0
+                total_trial_items = 0
+
+                for row in visitor_rows:
+                    trials = (row.event_metadata or {}).get("trials", [])
+                    if not isinstance(trials, list):
+                        continue
+                    for trial in trials:
+                        try:
+                            from_ts = trial.get("from_timestamp")
+                            to_ts = trial.get("to_timestamp")
+                            if from_ts and to_ts:
+                                if isinstance(from_ts, str):
+                                    from_ts = datetime.datetime.fromisoformat(from_ts)
+                                if isinstance(to_ts, str):
+                                    to_ts = datetime.datetime.fromisoformat(to_ts)
+                                duration = (to_ts - from_ts).total_seconds()
+                                if duration > 0:
+                                    total_duration_seconds += duration
+                                    total_trial_items += 1
+                        except Exception:
+                            continue
+                
+                    if trials:
+                        trial_counts['trailed'] += 1
+                    else:
+                        trial_counts['not_trailed'] += 1
+
+                avg_duration_minutes = (
+                    round((total_duration_seconds / total_trial_items) / 60, 2)
+                    if total_trial_items > 0 else 0
+                )
+
+                result.append({
+                    "zone_id": zid,
+                    "zone_name": zone_map[zid],
+                    "total_visitors": total_visitors,
+                    "average_trial_duration_minutes": avg_duration_minutes,
+                    "total_trial_duration_minutes": round(total_duration_seconds / 60, 2),  # ← add this
+                })
+
+            return {"data": result, "trial_counts": trial_counts}
+
+        except Exception as e:
+            logger.exception(f"get_average_trail_duration_zonewise error - {e}")
+            return {"data": [], "trial_counts": {"trailed":0, "not_trailed": 0}}
+        finally:
+            session.close()
+
+    def get_shoe_trial_graphs(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            session = self.Session()
+
+            # ── Step 1: Get all zones filtered by zone_id list ──
+            zone_query = session.query(Zone).filter(Zone.is_deleted == False)
+            if zone_id:
+                zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
+                zone_query = zone_query.filter(Zone.id.in_(zone_ids))
+
+            zones = zone_query.all()
+            zone_map = {zone.id: zone.name for zone in zones}
+            zone_ids = list(zone_map.keys())
+
+            # ── Step 2: Pull ALL behaviour_id=8 rows ──
+            behaviour_8_rows = session.query(Events).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id == 8,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date,
+            )
+            if store_id:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.store_id == store_id)
+            if zone_ids:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id.in_(zone_ids))
+
+            behaviour_8_rows = behaviour_8_rows.all()
+
+            # ── Step 3: Bulk employee exclusion ──
+            all_visitor_ref_nos = {row.reference_no for row in behaviour_8_rows if row.reference_no}
+
+            employee_rows = session.query(Events.reference_no, Events.zone_id).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id == 6,
+                Events.reference_no.in_(all_visitor_ref_nos),
+                Events.event_metadata["person_type"].astext.isnot(None),
+                Events.event_metadata["person_type"].astext != "other",
+            )
+            if store_id:
+                employee_rows = employee_rows.filter(Events.store_id == store_id)
+            if zone_ids:
+                employee_rows = employee_rows.filter(Events.zone_id.in_(zone_ids))
+
+            employee_rows = employee_rows.all()
+
+            employee_ref_nos_by_zone = defaultdict(set)
+            for row in employee_rows:
+                if row.reference_no:
+                    employee_ref_nos_by_zone[row.zone_id].add(row.reference_no)
+
+            # ── Step 4: Build per-zone final visitor rows ──
+            rows_by_zone = defaultdict(list)
+            for row in behaviour_8_rows:
+                rows_by_zone[row.zone_id].append(row)
+
+            final_visitor_rows_by_zone = {}
+            for zid in zone_ids:
+                zone_rows = rows_by_zone.get(zid, [])
+                visitor_ref_nos = {row.reference_no for row in zone_rows if row.reference_no}
+                employee_ref_nos = employee_ref_nos_by_zone.get(zid, set())
+                final_visitor_ref_nos = [ref_no for ref_no in visitor_ref_nos if ref_no not in employee_ref_nos]
+                final_visitor_rows_by_zone[zid] = [
+                    row for row in zone_rows
+                    if row.reference_no in final_visitor_ref_nos
+                ]
+
+            # ── Step 5: Build hourly structures ──
+            def get_hour(row):
+                try:
+                    if row.event_time is not None:
+                        return row.event_time.hour
+                    elif row.event_date is not None:
+                        return row.event_date.hour
+                except Exception:
+                    pass
+                return None
+
+            # Initialise both graphs with all 24 hours
+            hourly_visitor_counts = {
+                h: {"hour": h, "total": 0, **{zone_map[zid]: 0 for zid in zone_ids}}
+                for h in range(24)
+            }
+            hourly_trial_duration = {
+                h: {"hour": h, "total": 0.0, **{zone_map[zid]: 0.0 for zid in zone_ids}}
+                for h in range(24)
+            }
+
+            for zid in zone_ids:
+                zone_name = zone_map[zid]
+                for row in final_visitor_rows_by_zone[zid]:
+                    hour = get_hour(row)
+                    if hour is None:
+                        continue
+
+                    # Graph 1 — visitor count
+                    hourly_visitor_counts[hour][zone_name] += 1
+                    hourly_visitor_counts[hour]["total"] += 1
+
+                    # Graph 2 — trial duration
+                    trials = (row.event_metadata or {}).get("trials", [])
+                    if not isinstance(trials, list):
+                        continue
+                    for trial in trials:
+                        try:
+                            from_ts = trial.get("from_timestamp")
+                            to_ts = trial.get("to_timestamp")
+                            if from_ts and to_ts:
+                                if isinstance(from_ts, str):
+                                    from_ts = datetime.datetime.fromisoformat(from_ts)
+                                if isinstance(to_ts, str):
+                                    to_ts = datetime.datetime.fromisoformat(to_ts)
+                                duration_minutes = (to_ts - from_ts).total_seconds() / 60
+                                if duration_minutes > 0:
+                                    hourly_trial_duration[hour][zone_name] += round(duration_minutes, 2)
+                                    hourly_trial_duration[hour]["total"] += round(duration_minutes, 2)
+                        except Exception:
+                            continue
+
+            # Round totals and convert to sorted lists
+            for h in range(24):
+                hourly_trial_duration[h]["total"] = round(hourly_trial_duration[h]["total"], 2)
+                for zid in zone_ids:
+                    zone_name = zone_map[zid]
+                    hourly_trial_duration[h][zone_name] = round(hourly_trial_duration[h][zone_name], 2)
+
+            return {
+                "hourly_visitor_counts": list(hourly_visitor_counts.values()),
+                "hourly_trial_duration": list(hourly_trial_duration.values()),
+            }
+
+        except Exception as e:
+            logger.exception(f"get_shoe_trial_graphs error - {e}")
+            return {"hourly_visitor_counts": [], "hourly_trial_duration": []}
+        finally:
+            session.close()
+
+    def get_shoe_trial_raw_logs(self, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            session = self.Session()
+
+            # ── Step 1: Get all zones filtered by zone_id list ──
+            zone_query = session.query(Zone).filter(Zone.is_deleted == False)
+            if zone_id:
+                zone_ids = zone_id if isinstance(zone_id, list) else [zone_id]
+                zone_query = zone_query.filter(Zone.id.in_(zone_ids))
+
+            zones = zone_query.all()
+            zone_map = {zone.id: zone.name for zone in zones}
+            zone_ids = list(zone_map.keys())
+
+            # ── Step 2: Pull ALL behaviour_id=8 rows ordered latest first ──
+            behaviour_8_rows = session.query(Events).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id == 8,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date,
+            )
+            if store_id:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.store_id == store_id)
+            if zone_ids:
+                behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id.in_(zone_ids))
+
+            behaviour_8_rows = behaviour_8_rows.order_by(
+                Events.event_date.desc(),
+                Events.event_time.desc()
+            ).all()
+
+            # ── Step 3: Bulk employee exclusion ──
+            all_visitor_ref_nos = {row.reference_no for row in behaviour_8_rows if row.reference_no}
+
+            employee_rows = session.query(Events.reference_no, Events.zone_id).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id == 6,
+                Events.reference_no.in_(all_visitor_ref_nos),
+                Events.event_metadata["person_type"].astext.isnot(None),
+                Events.event_metadata["person_type"].astext != "other",
+            )
+            if store_id:
+                employee_rows = employee_rows.filter(Events.store_id == store_id)
+            if zone_ids:
+                employee_rows = employee_rows.filter(Events.zone_id.in_(zone_ids))
+
+            employee_ref_nos_by_zone = defaultdict(set)
+            for row in employee_rows.all():
+                if row.reference_no:
+                    employee_ref_nos_by_zone[row.zone_id].add(row.reference_no)
+
+            # ── Step 4: Build raw logs preserving order ──
+            raw_logs = []
+
+            for row in behaviour_8_rows:
+                zid = row.zone_id
+                employee_ref_nos = employee_ref_nos_by_zone.get(zid, set())
+
+                # Skip employees
+                if row.reference_no in employee_ref_nos:
+                    continue
+
+                # ── Event date and time ──
+                event_date = str(row.event_date.date()) if row.event_date else None
+                event_time = str(row.event_time) if row.event_time else (
+                    str(row.event_date.time()) if row.event_date else None
+                )
+
+                # ── First image path ──
+                try:
+                    image_paths = row.image_paths
+                    if isinstance(image_paths, str):
+                        image_paths = eval(image_paths)
+                    first_image = image_paths[0] if image_paths else None
+                except Exception:
+                    first_image = None
+
+                # ── Trials — all elements collapsed into a list ──
+                trials = (row.event_metadata or {}).get("trials", [])
+                has_trials = isinstance(trials, list) and len(trials) > 0
+
+                trial_details = []
+                total_duration_seconds = 0
+                total_duration_minutes = 0
+                if has_trials:
+                    for trial in trials:
+                        try:
+                            from_ts = trial.get("from_timestamp")
+                            to_ts = trial.get("to_timestamp")
+
+                            if isinstance(from_ts, str):
+                                from_ts = datetime.datetime.fromisoformat(from_ts)
+                            if isinstance(to_ts, str):
+                                to_ts = datetime.datetime.fromisoformat(to_ts)
+
+                            duration_seconds = None
+                            duration_minutes = None
+                            if from_ts and to_ts:
+                                diff = (to_ts - from_ts).total_seconds()
+                                if diff > 0:
+                                    duration_seconds = round(diff, 2)
+                                    duration_minutes = round(diff / 60, 2)
+
+                            trial_details.append({
+                                "from_time": from_ts.isoformat() if from_ts else None,
+                                "to_time": to_ts.isoformat() if to_ts else None,
+                                "duration_seconds": duration_seconds,
+                                "duration_minutes": duration_minutes,
+                            })
+                            total_duration_seconds += duration_seconds if duration_seconds else 0
+                            total_duration_minutes += duration_minutes if duration_minutes else 0
+
+                        except Exception:
+                            continue
+
+                raw_logs.append({
+                    "event_date": event_date,
+                    "event_time": event_time,
+                    "zone_id": zid,
+                    "zone_name": zone_map.get(zid),
+                    "image_path": first_image,
+                    "trials": trial_details if trial_details else None,
+                    "total_duration_seconds": total_duration_seconds,
+                    "total_duration_minutes": total_duration_minutes
+                })
+
+            return raw_logs
+
+        except Exception as e:
+            logger.exception(f"get_shoe_trial_raw_logs error - {e}")
+            return []
+        finally:
+            session.close()
+            
