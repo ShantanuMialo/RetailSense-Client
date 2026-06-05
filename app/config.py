@@ -40,6 +40,7 @@ process_data_interval_in_hr = 1 # in hour
 staff_customer_interaction_flag = True
 # in process data - currently implemented only mapping staff interaction between employee logs and visitor logs - with dwell and person classification behaviours
 employee_finding_flag = True
+employee_finding_store_ids = [13, 14, 15, 16, 17] # for these store_ids only the employee finding using threshold logic will be applied
 employee_finding_unique_ref_id_threshold = 5 # minimum number of unique reference ids for an person to be considered as a staff on a particular day
 
 # Models Parameters

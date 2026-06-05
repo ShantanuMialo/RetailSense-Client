@@ -5800,7 +5800,7 @@ class Database:
             except Exception:
                 pass
             
-    def get_logs_by_behaviour_ids(self, primary_behaviour_id:int, secondary_behaviour_ids:list, from_date, to_date):
+    def get_logs_by_behaviour_ids(self, primary_behaviour_id:int, secondary_behaviour_ids:list, from_date, to_date, store_ids=None):
         def parse_date(value, end_of_day=False):
             if value is None:
                 return None
@@ -5843,7 +5843,11 @@ class Database:
                 Events.event_date <= end_dt,
                 Events.unique_reference_no.isnot(None),
                 Events.unique_reference_no != ''
-            ).order_by(Events.event_date.asc(), Events.event_time.asc())
+            )
+            if store_ids:
+                primary_query = primary_query.filter(Events.store_id.in_(store_ids))
+                
+            primary_query = primary_query.order_by(Events.event_date.asc(), Events.event_time.asc())
 
             primary_rows = primary_query.all()
             if not primary_rows:
@@ -5858,7 +5862,12 @@ class Database:
                     Events.event_date >= start_dt,
                     Events.event_date <= end_dt,
                     Events.reference_no.in_(reference_nos)
-                ).order_by(
+                )
+
+                if store_ids:
+                    secondary_query = secondary_query.filter(Events.store_id.in_(store_ids))
+
+                secondary_query = secondary_query.order_by(
                     Events.reference_no.asc(),
                     Events.behaviour_id.asc(),
                     Events.event_date.asc(),

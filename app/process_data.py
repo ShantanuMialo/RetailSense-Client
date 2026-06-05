@@ -345,7 +345,8 @@ class ProcessData:
         try:
             logs = self.db.get_logs_by_behaviour_ids(primary_behaviour_id=1, secondary_behaviour_ids=[], 
                                                      from_date=datetime.datetime.now().date(), 
-                                                     to_date=datetime.datetime.now().date()
+                                                     to_date=datetime.datetime.now().date(),
+                                                     store_ids=config.employee_finding_store_ids
                                                      )
 
             unique_reference_ids = {} # key = reference_no, value = list of log ids
