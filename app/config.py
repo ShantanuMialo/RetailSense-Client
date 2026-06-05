@@ -38,6 +38,7 @@ PROCESSING_ZONES = {
 # process data is used to run separate programs like cron jobs
 process_data_interval_in_hr = 1 # in hour
 staff_customer_interaction_flag = True
+staff_customer_interaction_store_ids = [18] # for these store_ids only the staff customer interaction behaviour will be applied
 # in process data - currently implemented only mapping staff interaction between employee logs and visitor logs - with dwell and person classification behaviours
 employee_finding_flag = True
 employee_finding_store_ids = [13, 14, 15, 16, 17] # for these store_ids only the employee finding using threshold logic will be applied
@@ -55,7 +56,7 @@ GENDER_CLASSIFIER_FACE_IMG = True
 # Person ReID PARAMETERS
 PERSON_TYPE_DATA_FLAG = True # to run and load the person type model
 PERSON_REID = './frozen_models/osnet_ain_x1_0_imagenet.onnx'
-PERSON_REID_similarity_threshold = 0.4
+PERSON_REID_similarity_threshold = 0.3
 
 IMAGE_SIZE = 320
 

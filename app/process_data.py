@@ -257,6 +257,9 @@ class ProcessData:
         stores_data = self.db.get_all_stores_dict()
         
         for stores_datum in stores_data:
+            if stores_datum['id'] not in config.staff_customer_interaction_store_ids:
+                continue
+            
             store_id = stores_datum['id']
             store_name = stores_datum['name']
             zones_data = self.db.get_zones_by_store_id(store_id)
@@ -329,6 +332,7 @@ class ProcessData:
 
                             update_id = behaviour6_visitor_data.get(visitor_result.reference_no, None)
                             if update_id:
+                                logger.info(f"process_staff_interactions - update found for visitor reference_no - {visitor_result.reference_no} is {employee_datum['reference_no']} interaction duration - {interaction_duration}")
                                 update_data[update_id] = {
                                     "staff_interaction_flag": staff_interaction_flag,
                                     "interaction_from_time": interaction_from_time,
@@ -450,7 +454,7 @@ class ProcessData:
                     
                     elif zone_processing_type == "combined_processing":
                         logger.info(f"run_process_behaviours_data - Starting unique person embedding processing for store ID {store_id} and combined_processing with zone_ids {zone_ids}")
-                        self.process_unique_person_embeddings({'id': store_id}, zone_ids, 0.25)
+                        self.process_unique_person_embeddings({'id': store_id}, zone_ids, 0.20)
 
         if config.employee_finding_flag:
             self.employee_finding_from_event_logs()

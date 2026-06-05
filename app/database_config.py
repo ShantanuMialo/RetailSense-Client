@@ -4564,10 +4564,11 @@ class Database:
             for row in result:
                 if row.image_paths:
                     image_paths = eval(row.image_paths)
+                    image_saved_flag = []
                     for img_path in image_paths:
-                        if not os.path.exists(os.path.join("data", "img", img_path)):
-                            break
-                        
+                        image_saved_flag.append(os.path.exists(os.path.join("data", "img", img_path)))
+
+                    if all(image_saved_flag):
                         logs.append(row.__dict__)
             
             if limit:
@@ -5255,13 +5256,31 @@ class Database:
             else:
                 query = query.order_by(Events.event_date.asc(), Events.id.asc())
 
-            if limit is not None:
-                query = query.limit(limit)
+            if False:
+                if limit is not None:
+                    query = query.limit(limit)
+                logs = query.all()
 
-            events = query.all()
+            else:
+                events = query.all()
+                logs = []
+                for row in events:
+                    if row.image_paths:
+                        image_paths = eval(row.image_paths)
+                        image_saved_flag = []
+                        for img_path in image_paths:
+                            image_saved_flag.append(os.path.exists(os.path.join("data", "img", img_path)))
+
+                        if all(image_saved_flag):
+                            logs.append(row)
+                
+                if limit:
+                    logs = logs[:limit]
+                            
+
             result = []
             behaviour_ids_count = {}
-            for event in events:
+            for event in logs:
                 if event.behaviour_id not in behaviour_ids_count:
                     behaviour_ids_count[event.behaviour_id] = 0
                 behaviour_ids_count[event.behaviour_id] += 1
@@ -6702,6 +6721,7 @@ class Database:
 
     def get_billing_counter_cards(self, store_id, from_date, to_date, zone_id, person_types=None):
         try:
+            flag = False
             session = self.Session()
 
             # ── Step 1: Get zones for behaviour_id=9 ──
@@ -6716,7 +6736,7 @@ class Database:
             total_zones = len(zone_ids)
 
             if not zone_ids:
-                return {
+                return True, {
                     "total_zones": 0,
                     "active_zones": 0,
                     "total_average_wait_time_minutes": 0,
@@ -6738,7 +6758,7 @@ class Database:
             behaviour_9_rows = behaviour_9_rows.all()
 
             if not behaviour_9_rows:
-                return {
+                return True, {
                     "total_zones": total_zones,
                     "active_zones": 0,
                     "total_average_wait_time_minutes": 0,
@@ -6798,7 +6818,8 @@ class Database:
                 peak_hour = None
                 peak_hour_count = 0
 
-            return {
+            flag = True
+            return flag, {
                 "total_zones": total_zones,
                 "active_zones": active_zones,
                 "total_average_wait_time_minutes": avg_wait_time_minutes,
@@ -6807,9 +6828,10 @@ class Database:
                 "peak_hour_count": peak_hour_count
             }
 
+            
         except Exception as e:
             logger.exception(f"get_billing_counter_cards error - {e}")
-            return {
+            return False, {
                 "total_zones": None,
                 "active_zones": None,
                 "total_average_wait_time_minutes": None,
@@ -6822,6 +6844,7 @@ class Database:
 
     def get_billing_counter_graph_n_chart(self, store_id, from_date, to_date, zone_id, person_types=None):
         try:
+            flag = False
             session = self.Session()
 
             # ── Step 1: Get zones for behaviour_id=9 ──
@@ -6833,7 +6856,7 @@ class Database:
             logger.info(f"zone_ids - {zone_ids}")
 
             if not zone_ids:
-                return {
+                return True, {
                     "wait_time_distribution": [],
                     "hourly_distribution": [],
                     "weekly_peak_hours": [],
@@ -6979,7 +7002,8 @@ class Database:
                     "peak_hour_count": peak_count,
                 })
 
-            return {
+            flag = True
+            return flag, {
                 "wait_time_distribution": wait_time_distribution,
                 "hourly_distribution": hourly_distribution,
                 "weekly_peak_hours": weekly_peak_hours,
@@ -6987,7 +7011,7 @@ class Database:
 
         except Exception as e:
             logger.exception(f"get_billing_counter_graph_n_chart error - {e}")
-            return {
+            return False, {
                 "wait_time_distribution": [],
                 "hourly_distribution": [],
                 "weekly_peak_hours": [],

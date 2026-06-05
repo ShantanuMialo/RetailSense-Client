@@ -254,107 +254,119 @@ class ProcessBehavioursData:
             logger.info(f"process_behaviours_data - Found {len(logs)} unprocessed logs on store_id = {store_id}")
 
         for log in logs:
-            log_id = log['id']
-            zone_id = log['zone_id']
-            store_id = log['store_id']
-            camera_id = log['camera_id']
-            track_id = log['track_id']
-            behaviour_id = int(log['behaviour_id'])
-            event_date = log['event_date']
-            event_time = log['event_time']
-            image_paths = log['image_paths']
-            reference_id = log['reference_no']
-            behaviour_meta_data = log['event_metadata']
-            event_timestamp = f"{event_date} {event_time}"
+            try:
+                logger.info(f"log to process - {log['id']}")
+                log_id = log['id']
+                zone_id = log['zone_id']
+                store_id = log['store_id']
+                camera_id = log['camera_id']
+                track_id = log['track_id']
+                behaviour_id = int(log['behaviour_id'])
+                event_date = log['event_date']
+                event_time = log['event_time']
+                image_paths = log['image_paths']
+                reference_id = log['reference_no']
+                behaviour_meta_data = log['event_metadata']
+                event_timestamp = f"{event_date} {event_time}"
 
-            # process only if processing_flag is device [0]
-            if behaviour_meta_data['processing_flag'] == 1:
-                
-                if image_paths:
-                    image_paths = eval(image_paths)
-                else:
-                    image_paths = []
-                
-                try:
-                    if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
-                        if isinstance(behaviour_meta_data['bboxes'], str):
-                            behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
-                        behaviour_meta_data['bboxes'] = [[int(coord) for coord in bbox] for bbox in behaviour_meta_data['bboxes']]
+                # process only if processing_flag is server 1
+                if int(behaviour_meta_data['processing_flag']) == 1:
+                    if image_paths:
+                        image_paths = eval(image_paths)
                     else:
-                        behaviour_meta_data['bboxes'] = []
-                except Exception as e_bbox:
-                    logger.error(f"process_behaviours_data - Failed to parse bboxes for log ID {log_id} - {e_bbox}")
-                    behaviour_meta_data['bboxes'] = []
-                    
-                logger.info(f"process_behaviours_data - log ID {log_id} - image_paths: {image_paths}, bboxes: {behaviour_meta_data['bboxes']}")
-                if len(image_paths) != len(behaviour_meta_data['bboxes']):
-                    logger.error(f"process_behaviours_data - image_paths and bboxes are not matched - {log_id}")
-                    continue
-
-                images = []
-                bboxes = []
-
-                for image_path, bbox in zip(image_paths, behaviour_meta_data['bboxes']):
-                    
-                    if not os.path.exists(os.path.join('data', 'img', image_path)):
-                        logger.info(f"process_behaviours_data - Image path does not exist: {os.path.join('data', 'img', image_path)} for log ID {log_id}")
-                        continue
+                        image_paths = []
 
                     try:
-                        image = cv2.imread(os.path.join('data', 'img', image_path))
-                        if image is not None:
-                            images.append(image)
-                            bboxes.append(bbox)
+                        if 'bboxes' in behaviour_meta_data and behaviour_meta_data['bboxes']:
+                            if isinstance(behaviour_meta_data['bboxes'], str):
+                                behaviour_meta_data['bboxes'] = eval(behaviour_meta_data['bboxes'])
+                            behaviour_meta_data['bboxes'] = [[int(coord) for coord in bbox] for bbox in behaviour_meta_data['bboxes']]
                         else:
-                            # images.append(None)
-                            logger.error(f"process_behaviours_data - Image at path {image_path} is None for log ID {log_id}")
+                            behaviour_meta_data['bboxes'] = []
+                    except Exception as e_bbox:
+                        logger.error(f"process_behaviours_data - Failed to parse bboxes for log ID {log_id} - {e_bbox}")
+                        behaviour_meta_data['bboxes'] = []
+                    
+                    logger.info(f"process_behaviours_data - log ID {log_id} - image_paths: {image_paths}, bboxes: {behaviour_meta_data['bboxes']}")
+                    if len(image_paths) != len(behaviour_meta_data['bboxes']):
+                        logger.error(f"process_behaviours_data - image_paths and bboxes are not matched - {log_id}")
+                        continue
+                    
+                    images = []
+                    bboxes = []
 
-                    except Exception as e:
-                        logger.error(f"process_behaviours_data - Failed to load image from path {image_path} for log ID {log_id}")
+                    for image_path, bbox in zip(image_paths, behaviour_meta_data['bboxes']):
+                        if not os.path.exists(os.path.join('data', 'img', image_path)):
+                            logger.info(f"process_behaviours_data - Image path does not exist: {os.path.join('data', 'img', image_path)} for log ID {log_id}")
+                            continue
 
-                if not images or not bboxes:
-                    logger.error(f"process_behaviours_data - No valid images or bboxes for log ID {log_id}")
-                    continue
+                        try:
+                            image = cv2.imread(os.path.join('data', 'img', image_path))
+                            if image is not None:
+                                images.append(image)
+                                bboxes.append(bbox)
+                            else:
+                                # images.append(None)
+                                logger.error(f"process_behaviours_data - Image at path {image_path} is None for log ID {log_id}")
 
-                # call the process_frames method of the behaviour
-                if behaviour_id == 3:
-                    flag, output = self.fr_process_frames(
-                        images, bboxes,
-                        event_timestamp, track_id
-                    )
-                elif behaviour_id == 4:
-                    flag, output = self.fer_process_frames(
-                        images, bboxes,
-                        event_timestamp, track_id
-                    )
-                elif behaviour_id == 5:
-                    if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1):
-                        flag, output = self.age_n_gender_process_frames(
+                        except Exception as e:
+                            logger.error(f"process_behaviours_data - Failed to load image from path {image_path} for log ID {log_id}")
+
+                    if not images or not bboxes:
+                        logger.error(f"process_behaviours_data - No valid images or bboxes for log ID {log_id}")
+                        continue
+
+                    # call the process_frames method of the behaviour
+                    if behaviour_id == 3:
+                        flag, output = self.fr_process_frames(
                             images, bboxes,
                             event_timestamp, track_id
                         )
-                    else:
-                        flag = True
-                        output = {"age": None, "age_average": None, "gender": None}
-                elif behaviour_id == 6:
-                    if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1) or \
-                        self.db.check_event_by_reference_no_and_behaviour(reference_id, 2):
-                        flag, output = self.person_classification_process_frames(
+                    elif behaviour_id == 4:
+                        flag, output = self.fer_process_frames(
                             images, bboxes,
                             event_timestamp, track_id
                         )
-                    else:
-                        flag = True
-                        output = {"person_type": None, "current_person_type": None, "current_person_distance": None}
+                    elif behaviour_id == 5:
+                        if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1):
+                            flag, output = self.age_n_gender_process_frames(
+                                images, bboxes,
+                                event_timestamp, track_id
+                            )
+                        else:
+                            flag = True
+                            output = {"age": None, "age_average": None, "gender": None}
+                    elif behaviour_id == 6:
 
-                # save the output to db
-                for behaviour_meta_data_k, behaviour_meta_data_v in behaviour_meta_data.items():
-                    if behaviour_meta_data_k not in output:
-                        output[behaviour_meta_data_k] = behaviour_meta_data_v
-                self.db.mark_zone_log_as_processed(log_id, flag, output)
+                        if self.db.check_event_by_reference_no_and_behaviour(reference_id, 1) or \
+                            self.db.check_event_by_reference_no_and_behaviour(reference_id, 2):
 
-                logger.info(f"process_behaviours_data - Processed log ID {log_id} for behaviour {behaviour_id} - {flag}")
+                            flag, output = self.person_classification_process_frames(
+                                images, bboxes,
+                                event_timestamp, track_id
+                            )
+                            logger.info(f"process_behaviours_data o1 - log ID {log_id} - behaviour_id {behaviour_id} - person classification output: {output}, flag-{flag}")
 
+                        else:
+                            flag = True
+                            output = {"person_type": None, "current_person_type": None, "current_person_distance": None}
+                            logger.info(f"process_behaviours_data o2 - log ID {log_id} - behaviour_id {behaviour_id} - person classification output: {output}, flag-{flag}")
+
+                    # save the output to db
+                    for behaviour_meta_data_k, behaviour_meta_data_v in behaviour_meta_data.items():
+                        if behaviour_meta_data_k not in output:
+                            output[behaviour_meta_data_k] = behaviour_meta_data_v
+
+                    self.db.mark_zone_log_as_processed(log_id, flag, output)
+
+                    logger.info(f"process_behaviours_data - Processed log ID {log_id} for behaviour {behaviour_id} - {flag}")
+
+                else:
+                    logger.info(f"process_behaviours_data - Skipping log ID {log_id} as processing_flag is not 1 - {behaviour_meta_data['processing_flag']}")
+                    
+            except Exception as e:
+                logger.exception(f"Exception process_behaviours_data - {log_id} - {e}")
+                
     def run_process_behaviours_data_by_org_id(self):
         logger.info(f"Started run_process_behaviours_data")
         while True:

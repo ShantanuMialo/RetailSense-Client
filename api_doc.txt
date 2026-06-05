@@ -3648,3 +3648,230 @@ output -
 	
 	otherwise
 		{'type': 0, 'msg': <>, "data":[]}
+
+http://106.51.226.42:9980/get_billing_counter_cards?store_id=18 - GET method
+input - query parameter
+	store_id = required parameter
+	from_date = optional parameter
+	to_date = optional parameter
+	zone_id = optional parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"active_zones": 1,
+			"average_visitors_per_hour": 12.12,
+			"peak_hour": "1PM to 2PM",
+			"peak_hour_count": 36,
+			"total_average_wait_time_minutes": 9.71,
+			"total_zones": 1,
+			"type": 1
+		}
+
+	otherwise
+		{'type': 0, 'msg': <>, "data":[]}
+
+http://106.51.226.42:9980/get_billing_counter_graph_n_chart?store_id=18 - GET method
+input - query parameter
+	store_id = required parameter
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"hourly_distribution": [
+				{
+					"count": 0,
+					"hour": 0,
+					"hour_label": "12AM to 1AM"
+				},
+				{
+					"count": 0,
+					"hour": 1,
+					"hour_label": "1AM to 2AM"
+				},
+				{
+					"count": 0,
+					"hour": 2,
+					"hour_label": "2AM to 3AM"
+				},
+				{
+					"count": 0,
+					"hour": 3,
+					"hour_label": "3AM to 4AM"
+				},
+				{
+					"count": 0,
+					"hour": 4,
+					"hour_label": "4AM to 5AM"
+				},
+				{
+					"count": 0,
+					"hour": 5,
+					"hour_label": "5AM to 6AM"
+				},
+				{
+					"count": 0,
+					"hour": 6,
+					"hour_label": "6AM to 7AM"
+				},
+				{
+					"count": 0,
+					"hour": 7,
+					"hour_label": "7AM to 8AM"
+				},
+				{
+					"count": 0,
+					"hour": 8,
+					"hour_label": "8AM to 9AM"
+				},
+				{
+					"count": 0,
+					"hour": 9,
+					"hour_label": "9AM to 10AM"
+				},
+				{
+					"count": 3,
+					"hour": 10,
+					"hour_label": "10AM to 11AM"
+				},
+				{
+					"count": 7,
+					"hour": 11,
+					"hour_label": "11AM to 12PM"
+				},
+				{
+					"count": 30,
+					"hour": 12,
+					"hour_label": "12PM to 1PM"
+				},
+				{
+					"count": 36,
+					"hour": 13,
+					"hour_label": "1PM to 2PM"
+				},
+				{
+					"count": 8,
+					"hour": 14,
+					"hour_label": "2PM to 3PM"
+				},
+				{
+					"count": 7,
+					"hour": 15,
+					"hour_label": "3PM to 4PM"
+				},
+				{
+					"count": 3,
+					"hour": 16,
+					"hour_label": "4PM to 5PM"
+				},
+				{
+					"count": 3,
+					"hour": 17,
+					"hour_label": "5PM to 6PM"
+				},
+				{
+					"count": 0,
+					"hour": 18,
+					"hour_label": "6PM to 7PM"
+				},
+				{
+					"count": 0,
+					"hour": 19,
+					"hour_label": "7PM to 8PM"
+				},
+				{
+					"count": 0,
+					"hour": 20,
+					"hour_label": "8PM to 9PM"
+				},
+				{
+					"count": 0,
+					"hour": 21,
+					"hour_label": "9PM to 10PM"
+				},
+				{
+					"count": 0,
+					"hour": 22,
+					"hour_label": "10PM to 11PM"
+				},
+				{
+					"count": 0,
+					"hour": 23,
+					"hour_label": "11PM to 12AM"
+				}
+			],
+			"type": 1,
+			"wait_time_distribution": [
+				{
+					"count": 95,
+					"label": "< 5 mins"
+				},
+				{
+					"count": 0,
+					"label": "5 - 10 mins"
+				},
+				{
+					"count": 0,
+					"label": "10 - 15 mins"
+				},
+				{
+					"count": 1,
+					"label": "15 - 20 mins"
+				},
+				{
+					"count": 1,
+					"label": "> 20 mins"
+				}
+			],
+			"weekly_peak_hours": [
+				{
+					"date": "2026-05-30",
+					"day": "Saturday",
+					"peak_hour": null,
+					"peak_hour_count": 0
+				},
+				{
+					"date": "2026-05-31",
+					"day": "Sunday",
+					"peak_hour": null,
+					"peak_hour_count": 0
+				},
+				{
+					"date": "2026-06-01",
+					"day": "Monday",
+					"peak_hour": null,
+					"peak_hour_count": 0
+				},
+				{
+					"date": "2026-06-02",
+					"day": "Tuesday",
+					"peak_hour": null,
+					"peak_hour_count": 0
+				},
+				{
+					"date": "2026-06-03",
+					"day": "Wednesday",
+					"peak_hour": null,
+					"peak_hour_count": 0
+				},
+				{
+					"date": "2026-06-04",
+					"day": "Thursday",
+					"peak_hour": "10PM to 11PM",
+					"peak_hour_count": 58
+				},
+				{
+					"date": "2026-06-05",
+					"day": "Friday",
+					"peak_hour": "1PM to 2PM",
+					"peak_hour_count": 36
+				}
+			]
+		}
+
+	otherwise
+		{'type': 0, 'msg': str(e)}

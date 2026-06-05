@@ -3566,7 +3566,7 @@ def get_shoppers_journey(credentials):
         else:
             target_date = datetime.datetime.now().date().strftime('%Y-%m-%d')
 
-        data = db.get_shoppers_journey(store_id, target_date, person_types=["other"])
+        data = db.get_shoppers_journey(store_id, target_date, person_types=["other"], check_zone_id=9)
         return jsonify(data)
 
     except Exception as e:
@@ -3884,10 +3884,15 @@ def get_billing_counter_cards(credentials):
         else:
             to_date = datetime.date.today()
 
-        result = db.get_billing_counter_cards(
+        flag, result = db.get_billing_counter_cards(
             store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
         )
 
+        if flag:
+           result['type'] = 1
+        else:
+            result['type'] = 0
+             
         return jsonify(result)
 
     except Exception as e:
@@ -3944,10 +3949,15 @@ def get_billing_counter_graph_n_chart(credentials):
         else:
             to_date = datetime.date.today()
 
-        result = db.get_billing_counter_graph_n_chart(
+        flag, result = db.get_billing_counter_graph_n_chart(
             store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
         )
-
+        
+        if flag:
+           result['type'] = 1
+        else:
+            result['type'] = 0
+             
         return jsonify(result)
 
     except Exception as e:
