@@ -3370,7 +3370,8 @@ class Database:
                     Zone.name,
                     func.count(Events.id).label('total_customers'),
                     func.avg(cast(Events.event_metadata['duration'], Float)),
-                    func.sum(cast(Events.event_metadata['duration'], Float))
+                    func.sum(cast(Events.event_metadata['duration'], Float)),
+                    Events.reference_no, Events.unique_reference_no
                 )
                 .outerjoin(Zone, Zone.id == Events.zone_id)
                 .filter(
@@ -3384,8 +3385,35 @@ class Database:
                 .group_by(Zone.name)
                 .all()
             )
+            
+            visitors_ref_ids = []
+            for result in results:
+                visitors_ref_ids.append(result.reference_no)
+
+            employee_results = (
+                session.query(
+                    Events.reference_no, Events.unique_reference_no
+                )
+                .filter(
+                    Events.behaviour_id == 6,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    full_event_ts.between(from_dt, to_dt),
+                    Events.is_deleted == False,
+                    Events.reference_no.in_(visitors_ref_ids),
+                    Events.event_metadata['person_type'].astext != 'other',
+                    Events.event_metadata['person_type'].astext != None,
+                )
+                .all()
+            )
+
+            employee_ref_ids = {ref_id for ref_id, unique_ref_id in employee_results}
 
             for result in results:
+                if result.reference_no in employee_ref_ids:
+                    continue
+                
                 zone_name = result[0]
                 avg_sec = result[2] or 0
                 total_sec = result[3] or 0
@@ -3489,7 +3517,8 @@ class Database:
                     func.date(Events.event_date).label('date'),
                     func.avg(
                         func.cast(Events.event_metadata['duration'].astext, Float)
-                    ).label('average_dwell_time')
+                    ).label('average_dwell_time'),
+                    Events.reference_no, Events.unique_reference_no
                 ) \
                 .join(Zone, Zone.id == Events.zone_id) \
                 .filter(
@@ -3504,7 +3533,37 @@ class Database:
                 .group_by(Zone.name, func.date(Events.event_date)) \
                 .all()
 
-            for zone_name, date, avg_dwell_time in result:
+            visitors_ref_ids = []
+            for zone_name, date, avg_dwell_time, reference_no, unique_reference_no in result:
+                visitors_ref_ids.append(reference_no)
+
+            employee_result = session.query(
+                    Events.reference_no, Events.unique_reference_no
+                ) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,  # person classification behaviour
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(visitors_ref_ids),
+                    Events.event_metadata['person_type'].astext != 'other',
+                    Events.event_metadata['person_type'].astext != None,
+                ) \
+                .all()
+
+            
+            employee_ref_ids = {ref_id for ref_id, unique_ref_id in employee_result}
+            valid_ref_ids = []
+            
+            for zone_name, date, avg_dwell_time, reference_no, unique_reference_no in result:
+                if reference_no in employee_ref_ids:
+                    continue
+                else:
+                    valid_ref_ids.append(reference_no)
+                    
                 if zone_name not in average_dwell_time_data_zone:
                     average_dwell_time_data_zone[zone_name] = {}
                 if avg_dwell_time:
@@ -3526,7 +3585,8 @@ class Database:
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
                     Events.event_date <= to_date,
-                    Events.event_metadata['processing_flag'].as_integer() == 2
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(valid_ref_ids)
                 ) \
                 .scalar()
 
@@ -3556,7 +3616,8 @@ class Database:
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
                     Events.event_date <= to_date,
-                    Events.event_metadata['processing_flag'].as_integer() == 2
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(valid_ref_ids)
                 ) \
                 .all()
 
@@ -3591,7 +3652,8 @@ class Database:
                     Events.is_deleted == False,
                     Events.event_date >= from_date,
                     Events.event_date <= to_date,
-                    Events.event_metadata['processing_flag'].as_integer() == 2
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(valid_ref_ids)
                 ) \
                 .group_by(func.extract('hour', Events.event_time)) \
                 .order_by(func.count(Events.id).desc()) \
@@ -3619,7 +3681,8 @@ class Database:
                     Events.is_deleted == False,
                     Events.event_date >= previous_day_from_date,
                     Events.event_date <= previous_day_to_date,
-                    Events.event_metadata['processing_flag'].as_integer() == 2
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(valid_ref_ids)
                 ) \
                 .scalar()
 
@@ -3657,7 +3720,8 @@ class Database:
                     func.count(Events.id).label('visitor_count'),
                     func.sum(
                         func.cast(Events.event_metadata['duration'].astext, Float)
-                    ).label('total_duration')
+                    ).label('total_duration'),
+                    Events.reference_no, Events.unique_reference_no
                 ) \
                 .join(Zone, Zone.id == Events.zone_id) \
                 .filter(
@@ -3672,7 +3736,31 @@ class Database:
                 .group_by(Zone.name, func.extract("hour", Events.event_time)) \
                 .all()
 
+            visitors_ref_ids = []
             for result in results:
+                visitors_ref_ids.append(result.reference_no)
+
+            employee_results = session.query(
+                    Events.reference_no, Events.unique_reference_no
+                ) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,  # Dwell zone behaviour
+                    Events.is_deleted == False,
+                    Events.event_date >= from_date,
+                    Events.event_date <= to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(visitors_ref_ids),
+                    Events.event_metadata['person_type'].astext != 'other',
+                    Events.event_metadata['person_type'].astext != None,
+                ) \
+                .all()
+            employee_ref_ids = {ref_id for ref_id, unique_ref_id in employee_results}
+
+            for result in results:
+                if result.reference_no in employee_ref_ids:
+                    continue
                 zone_name_ = result.zone_name
                 if zone_name_ not in data:
                     data[zone_name_] = {}

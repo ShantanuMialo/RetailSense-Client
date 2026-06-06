@@ -339,7 +339,6 @@ class ProcessData:
                                     "interaction_to_time": interaction_to_time,
                                     "interaction_duration": interaction_duration,   
                                 }
-                            
                             else:
                                 logger.info(f"process_staff_interactions - for visitor reference_no - {visitor_result.reference_no} the corresponding behaviour_id 6 log is not found")
                                 
