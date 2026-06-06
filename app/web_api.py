@@ -3828,14 +3828,14 @@ def get_shoe_trial_raw_logs(credentials):
         else:
             to_date = datetime.date.today()
 
-        flag, data = db.get_shoe_trial_raw_logs(page_no, page_limit,
+        flag, data, total_counts = db.get_shoe_trial_raw_logs(page_no, page_limit,
             store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
         )
 
         if flag:
-            result = {'type': 1, "data": data}
+            result = {'type': 1, "data": data, "count": total_counts}
         else:
-            result = {'type': 0, "data": data}
+            result = {'type': 0, "data": data, "count": total_counts}
 
         return jsonify(result)
 

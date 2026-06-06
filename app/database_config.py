@@ -3382,7 +3382,7 @@ class Database:
                     full_event_ts.between(from_dt, to_dt),
                     Events.is_deleted == False
                 )
-                .group_by(Zone.name)
+                .group_by(Zone.name, Events.reference_no, Events.unique_reference_no)
                 .all()
             )
             
@@ -3530,7 +3530,7 @@ class Database:
                     Events.event_date <= to_date,
                     Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
-                .group_by(Zone.name, func.date(Events.event_date)) \
+                .group_by(Zone.name, func.date(Events.event_date), Events.reference_no, Events.unique_reference_no) \
                 .all()
 
             visitors_ref_ids = []
@@ -3668,10 +3668,8 @@ class Database:
             previous_day_from_date = from_date - datetime.timedelta(days=1)
             previous_day_to_date = to_date - datetime.timedelta(days=1)
 
-            previous_day_total_dwell_time_data = session.query(
-                    func.sum(
-                        func.cast(Events.event_metadata['duration'].astext, Float)
-                    )
+            previous_day_total_dwell_time_data_visitor = session.query(
+                    Events
                 ) \
                 .join(Zone, Zone.id == Events.zone_id) \
                 .filter(
@@ -3682,9 +3680,37 @@ class Database:
                     Events.event_date >= previous_day_from_date,
                     Events.event_date <= previous_day_to_date,
                     Events.event_metadata['processing_flag'].as_integer() == 2,
-                    Events.reference_no.in_(valid_ref_ids)
                 ) \
-                .scalar()
+                .all()
+            previous_day_total_dwell_time_data_visitor_ref_ids = [r.reference_no for r in previous_day_total_dwell_time_data_visitor]
+
+            previous_day_total_dwell_time_data_emp = session.query(
+                    Events.reference_no
+                ) \
+                .join(Zone, Zone.id == Events.zone_id) \
+                .filter(
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,
+                    Events.is_deleted == False,
+                    Events.event_date >= previous_day_from_date,
+                    Events.event_date <= previous_day_to_date,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.reference_no.in_(previous_day_total_dwell_time_data_visitor_ref_ids),
+                    Events.event_metadata['person_type'].astext != 'other',
+                    Events.event_metadata['person_type'].astext != None,
+                ) \
+                .all()
+
+            previous_day_total_dwell_time_data_emp_ref_ids = [ref_id for ref_id in previous_day_total_dwell_time_data_emp]
+            
+            previous_day_total_dwell_time_data = 0
+            
+            for r in previous_day_total_dwell_time_data_visitor:
+                if r.reference_no in previous_day_total_dwell_time_data_emp_ref_ids:
+                    continue
+                
+                previous_day_total_dwell_time_data += float(r.event_metadata['duration'])
 
             if previous_day_total_dwell_time_data:
                 growth_percentage = ((total_dwell_time_sec_org - previous_day_total_dwell_time_data) / previous_day_total_dwell_time_data) * 100
@@ -3733,7 +3759,7 @@ class Database:
                     Events.event_date <= to_date,
                     Events.event_metadata['processing_flag'].as_integer() == 2
                 ) \
-                .group_by(Zone.name, func.extract("hour", Events.event_time)) \
+                .group_by(Zone.name, func.extract("hour", Events.event_time), Events.reference_no, Events.unique_reference_no) \
                 .all()
 
             visitors_ref_ids = []
@@ -6746,6 +6772,9 @@ class Database:
             if zone_ids:
                 behaviour_8_rows = behaviour_8_rows.filter(Events.zone_id.in_(zone_ids))
 
+            total_counts = behaviour_8_rows.count()  # Get total count before pagination
+            logger.info(f"Total behaviour_id=8 rows fetched for raw logs: {total_counts}")
+            
             offset_val = (page_no - 1) * page_limit
             
             behaviour_8_rows = behaviour_8_rows.order_by(
@@ -6813,8 +6842,8 @@ class Database:
                 from_event_timestamp, to_event_timestamp, visited_time_duration_seconds = None, None, None
                 
                 if has_trials:
-                    from_event_timestamp = trials[0]["from_time"]
-                    to_event_timestamp = trials[0]["to_time"]
+                    from_event_timestamp = trials[0]["from_time"] if trials[0].get("from_time") else 0
+                    to_event_timestamp = trials[0]["to_time"] if trials[0].get("to_time") else 0
                     visited_time_duration_seconds = (to_event_timestamp - from_event_timestamp).total_seconds() if from_event_timestamp and to_event_timestamp else None
                     
                     for trial in trials:
@@ -6863,11 +6892,11 @@ class Database:
                 })
 
             flag = True
-            return flag, raw_logs
+            return flag, raw_logs, total_counts
 
         except Exception as e:
             logger.exception(f"get_shoe_trial_raw_logs error - {e}")
-            return flag, []
+            return flag, [], 0
         finally:
             session.close()
 
