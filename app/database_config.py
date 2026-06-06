@@ -3021,7 +3021,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee=yes):
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee="yes"):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -3078,7 +3078,39 @@ class Database:
                 q = q.filter(Events.reference_no.in_(list(valid_ref_nos)))
                 logger.info(f"footfall_logs after person_type filter - valid refs: {len(valid_ref_nos)}")
             # --- end person_type filter ---
+            
+            if str(show_employee).lower() == "no":
+                employee_refs = set()
 
+                
+                emp_b3_refs = session.query(Events.reference_no).filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 3,
+                    Events.is_deleted == False,
+                    Events.event_metadata['processing_flag'].as_integer() == 2
+                ).all()
+
+                employee_refs.update(
+                    r.reference_no for r in emp_b3_refs if r.reference_no
+                )
+
+            
+                emp_b6_refs = session.query(Events.reference_no).filter(
+                    Events.store_id == store_id,
+                    Events.behaviour_id == 6,
+                    Events.is_deleted == False,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    Events.event_metadata['person_type'].astext != "other"
+                ).all()
+
+                employee_refs.update(
+                    r.reference_no for r in emp_b6_refs if r.reference_no
+                )
+
+                if employee_refs:
+                    q = q.filter(
+                        ~Events.reference_no.in_(list(employee_refs))
+                    )
             total_count = q.count()
 
             offset_val = (page_no - 1) * page_limit
@@ -3250,8 +3282,6 @@ class Database:
                     else:
                         is_employee = is_employee_b3 or is_employee_b6
                         
-                if str(show_employee).lower() == "no" and is_employee:
-                    continue
                 zone_name = zone_map.get(ev.zone_id, "")
 
                 date_str = (
