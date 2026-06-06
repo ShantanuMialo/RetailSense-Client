@@ -3021,7 +3021,7 @@ class Database:
         finally:
             session.close()
 
-    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee=yes):
+    def footfall_logs(self, store_id, from_date=None, to_date=None, page_no=1, page_limit=10, person_types=None, unique_visitor_flag=0,direction=None, zone_id=0, show_employee="yes"):
         session = self.Session()
         try:
             q = session.query(Events).filter(
@@ -5607,7 +5607,7 @@ class Database:
         finally:
             session.close()
             return flag
-        
+
     def get_shoppers_journey(self, store_id, target_date, person_types=None, check_zone_id=None):
         def parse_target_date(date_value):
             if date_value is None:
@@ -5677,7 +5677,7 @@ class Database:
             grouped = {}
             for row in rows:
                 grouped.setdefault(row['unique_reference_no'], []).append(row)
-                
+
             logger.info(f'#grouped - {len(grouped)}')
             # person_types = None
             if person_types is not None:
@@ -5686,6 +5686,7 @@ class Database:
                 else:
                     person_types_set = set(person_types)
 
+                logger.info(f"get_shopper_journey - person_types_set - {person_types_set}")
                 valid_groups = set()
                 employee_unique_res = []
                 for unique_ref, events in grouped.items():
@@ -5696,12 +5697,22 @@ class Database:
                                 valid_groups.add(unique_ref)
                                 break
                             else:
-                               employee_unique_res.append(unique_ref)
+                                logger.info(f"get_shopper_journey - unique_ref {unique_ref} filtered out because person_type {metadata.get('person_type')} is not in the provided person_types_set")
+                                employee_unique_res.append(unique_ref)
                 
                 logger.info(f"employee_unique_res - {employee_unique_res}")
                 
                 grouped = {k: v for k, v in grouped.items() if k in valid_groups}
+                
+                if False:
+                    combained_uids = list(set(grouped.keys())) + list(set(employee_unique_res))
+                    left_uids = []
+                    for uid, events in grouped.items():
+                        if uid not in combained_uids:
+                            left_uids.append(uid)
 
+                    logger.info(f"get_shopper_journey - left_uids - {left_uids}")
+        
             logger.info(f"get_shopper_journey - grouped after filter the employees - {len(grouped)}")
 
             result_groups = []
@@ -5799,11 +5810,13 @@ class Database:
 
                 first_event_ts = parse_event_timestamp(events[0])
                 last_event_ts = parse_event_timestamp(events[-1])
+                total_duration_bw_first_n_last = (last_event_ts - first_event_ts).total_seconds() if first_event_ts and last_event_ts else 0.0
+                
                 result_groups.append({
                     'id': unique_ref,
                     'entry_time': first_event_ts.isoformat() if first_event_ts else None,
                     'exit_time': last_event_ts.isoformat() if last_event_ts else None,
-                    'total_duration': group_duration,
+                    'total_duration': total_duration_bw_first_n_last, #group_duration,
                     'visited_check_zone_id': has_check_zone,
                     'zone_data': zone_data,
                     'has_billing_counter_log': has_billing_counter_log
@@ -6679,11 +6692,12 @@ class Database:
                 total_duration_seconds = 0
                 total_duration_minutes = 0
                 
-                from_event_timestamp, to_event_timestamp = None, None
+                from_event_timestamp, to_event_timestamp, visited_time_duration_seconds = None, None, None
                 
                 if has_trials:
-                    from_event_timestamp = trials[0]["from_timestamp"]
-                    to_event_timestamp = trials[0]["to_timestamp"]
+                    from_event_timestamp = trials[0]["from_time"]
+                    to_event_timestamp = trials[0]["to_time"]
+                    visited_time_duration_seconds = (to_event_timestamp - from_event_timestamp).total_seconds() if from_event_timestamp and to_event_timestamp else None
                     
                     for trial in trials:
                         try:
@@ -6724,8 +6738,10 @@ class Database:
                     "zone_name": zone_map.get(zid),
                     "image_path": first_image,
                     "trials": trial_details if trial_details else None,
-                    "total_duration_seconds": total_duration_seconds,
-                    "total_duration_minutes": total_duration_minutes
+                    "total_duration_seconds_shoe_trial": total_duration_seconds,
+                    "total_duration_minutes_shoe_trial": total_duration_minutes,
+                    "visited_time_duration_seconds": visited_time_duration_seconds,
+                    "shoe_trial_flag": has_trials
                 })
 
             flag = True
