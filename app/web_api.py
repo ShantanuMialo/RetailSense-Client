@@ -4008,7 +4008,77 @@ def get_shoe_trial_zones(credentials):
         logger.exception(f'Error in get_shoe_trial_zones - {e}')
         return jsonify({'type': 0, 'msg': str(e)}), 500
 
+@app.route("/get_billing_counter_raw_logs", methods=['GET'])
+@token_required
+def get_billing_counter_raw_logs(credentials):
+    try:
+        store_id_raw = request.args.get('store_id')
+        if not store_id_raw:
+            return jsonify({'type': 0, 'msg': 'store_id is required'}), 400
+        try:
+            store_id = int(store_id_raw)
+        except ValueError:
+            return jsonify({'type': 0, 'msg': 'invalid store_id'}), 400
+
+        from_date_arg = request.args.get('from_date')  # YYYY-MM-DD or None
+        to_date_arg = request.args.get('to_date')      # YYYY-MM-DD or None
+        zone_id_raw = request.args.get('zone_id', '0')
+        try:
+            zone_id = int(zone_id_raw)
+        except ValueError:
+            zone_id = 0
             
+        page_no = int(request.args.get('page_no', 1))
+        page_limit = int(request.args.get('page_limit', 10))
+
+        # permissions (keeps original behaviour)
+        user_organization_id = credentials.get('user_organization_id')
+        user_store_permission = credentials.get('user_store_permission')
+
+        if user_organization_id is not None:
+            if not user_store_permission:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store1'}), 403
+            allowed_store_ids = list(user_store_permission.keys())
+            if store_id not in allowed_store_ids:
+                return jsonify({'type': 0, 'msg': 'User doesnot have Permission to the Store'}), 403
+            if not credentials.get('access_level_data', {}).get('Analytics'):
+                return jsonify({'type': 0, 'msg': 'User doesnot have Access'}), 403
+
+        # parse dates as date objects (no time appended)
+        if from_date_arg:
+            try:
+                from_date = datetime.datetime.strptime(from_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid from_date format, expected YYYY-MM-DD'}), 400
+        else:
+            from_date = datetime.date.today()
+
+        if to_date_arg:
+            try:
+                to_date = datetime.datetime.strptime(to_date_arg, '%Y-%m-%d').date()
+            except Exception:
+                return jsonify({'type': 0, 'msg': 'Invalid to_date format, expected YYYY-MM-DD'}), 400
+        else:
+            to_date = datetime.date.today()
+
+        flag, data, total_logs = db.get_billing_counter_raw_logs(page_no, page_limit,
+            store_id=store_id, from_date=from_date, to_date=to_date, zone_id=zone_id, person_types=["other"],
+        )
+        
+        result = {"data": data, "total_logs": total_logs}
+        
+        if flag:
+           result['type'] = 1
+        else:
+            result['type'] = 0
+             
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception(f'Error in get_billing_counter_graph_n_chart - {e}')
+        return jsonify({'type': 0, 'msg': str(e)}), 500
+
+ 
 #addressed the review comments
 
 if __name__ == '__main__':

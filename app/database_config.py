@@ -6945,6 +6945,27 @@ class Database:
                     "total_average_wait_time_minutes": 0,
                     "average_visitors_per_hour": 0,
                 }
+                
+            visitors_ref_ids = [ev.reference_no for ev in behaviour_9_rows if ev.reference_no]
+            
+            employee_behaviour_6_rows = session.query(Events.reference_no).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id == 6,
+                func.date(Events.event_date) >= from_date,
+                func.date(Events.event_date) <= to_date,
+                Events.reference_no.in_(visitors_ref_ids),
+                Events.event_metadata["person_type"].astext.isnot(None),
+                Events.event_metadata["person_type"].astext != "other",
+            ).all()
+
+            employee_ref_ids = [row.reference_no for row in employee_behaviour_6_rows if row.reference_no]
+            behaviour_9_rows_to_consider = []
+            for row in behaviour_9_rows:
+                if row.reference_no in employee_ref_ids:
+                    continue
+                behaviour_9_rows_to_consider.append(row)
+            
+            behaviour_9_rows = behaviour_9_rows_to_consider
 
             # ── Step 3: Active zones — zones that have at least one log ──
             active_zone_ids = {row.zone_id for row in behaviour_9_rows}
@@ -7054,7 +7075,30 @@ class Database:
                 )
                 if store_id:
                     q = q.filter(Events.store_id == store_id)
-                return q.all()
+                
+                q = q.all()
+                visitors_ref_ids = [ev.reference_no for ev in q if ev.reference_no]
+                
+                emp_q = session.query(Events).filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 6,
+                    func.date(Events.event_date) >= start,
+                    func.date(Events.event_date) <= end,
+                    Events.zone_id.in_(zone_ids),
+                    Events.reference_no.in_(visitors_ref_ids),
+                    Events.event_metadata["person_type"].astext.isnot(None),
+                    Events.event_metadata["person_type"].astext != "other",
+                ).all()
+                
+                employee_ref_ids = [ev.reference_no for ev in emp_q if ev.reference_no]
+                
+                rows_to_consider = []
+                for row in q:
+                    if row.reference_no in employee_ref_ids:
+                        continue
+                    rows_to_consider.append(row)
+
+                return rows_to_consider
 
             behaviour_9_rows = fetch_rows(from_date, to_date)
 
@@ -7119,7 +7163,6 @@ class Database:
             # ──────────────────────────────────────────────
             # Output 2: Hourly distribution (0–23)
             # ──────────────────────────────────────────────
-            from collections import defaultdict
             hourly_counts = defaultdict(int)
 
             for row in behaviour_9_rows:
@@ -7197,5 +7240,102 @@ class Database:
                 "hourly_distribution": [],
                 "weekly_peak_hours": [],
             }
+        finally:
+            session.close()
+
+    def get_billing_counter_raw_logs(self, page_no, page_limit, store_id, from_date, to_date, zone_id, person_types=None):
+        try:
+            flag = False
+            session = self.Session()
+
+            # ── Step 1: Get zones for behaviour_id=9 ──
+            zone_data = self.get_zones_by_store_id_n_behaviour_id(store_id, 9)
+            if zone_id:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data if zone_id == zone_datum['zone_id']]
+            else:
+                zone_ids = [zone_datum['zone_id'] for zone_datum in zone_data]
+            logger.info(f"zone_ids - {zone_ids}")
+
+            if not zone_ids:
+                return True, {
+                    "wait_time_distribution": [],
+                    "hourly_distribution": [],
+                    "weekly_peak_hours": [],
+                }
+
+            # ── Step 2: Pull behaviour_id=9 rows for given date range ──
+            def fetch_rows(start, end):                
+                q = session.query(Events).filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 9,
+                    func.date(Events.event_date) >= start,
+                    func.date(Events.event_date) <= end,
+                    Events.zone_id.in_(zone_ids),
+                )
+                if store_id:
+                    q = q.filter(Events.store_id == store_id)
+                
+                q = q.all()
+                visitors_ref_ids = [ev.reference_no for ev in q if ev.reference_no]
+                
+                emp_q = session.query(Events).filter(
+                    Events.is_deleted == False,
+                    Events.behaviour_id == 6,
+                    func.date(Events.event_date) >= start,
+                    func.date(Events.event_date) <= end,
+                    Events.zone_id.in_(zone_ids),
+                    Events.reference_no.in_(visitors_ref_ids),
+                    Events.event_metadata["person_type"].astext.isnot(None),
+                    Events.event_metadata["person_type"].astext != "other",
+                ).all()
+                
+                employee_ref_ids = [ev.reference_no for ev in emp_q if ev.reference_no]
+                
+                rows_to_consider = []
+                for row in q:
+                    if row.reference_no in employee_ref_ids:
+                        continue
+                    rows_to_consider.append(row)
+                
+                return rows_to_consider
+
+            behaviour_9_rows = fetch_rows(from_date, to_date)
+            offset_val = (page_no - 1) * page_limit
+            total_logs = len(behaviour_9_rows)
+            behaviour_9_rows = behaviour_9_rows[offset_val:offset_val + page_limit]
+
+            data = []
+            
+            for row in behaviour_9_rows:
+                if row.event_metadata:
+                    duration_seconds = row.event_metadata.get('duration', 0)
+                    from_time_str = row.event_metadata.get('from_time', '')
+                    to_time_str = row.event_metadata.get('to_time', '')
+
+                try:
+                    dash_image_path, dash_image_path_thumbnail = "", ""
+                    dash_image_path = image_util.get_image_url(eval(row.image_paths)[0], thumbnail=False) or ""
+                    dash_image_path_thumbnail = image_util.get_image_url(eval(row.image_paths)[0], thumbnail=True) or ""
+                except:
+                    pass
+
+                data.append({
+                    "id": row.id,
+                    "zone_id": row.zone_id,
+                    "zone_name": next((zd['zone_name'] for zd in zone_data if zd['zone_id'] == row.zone_id), None),
+                    "from_time": from_time_str,
+                    "to_time": to_time_str,
+                    "duration_minutes": duration_seconds / 60 if duration_seconds else None,
+                    "image": dash_image_path,
+                    "image_thumbnail": dash_image_path_thumbnail,
+                })
+
+            flag = True
+            return flag, data, total_logs
+        
+        except Exception as e:
+            logger.warning(f"get_billing_counter_raw_logs error - {e}")
+            return False, [], 0
+        
         finally:
             session.close()
