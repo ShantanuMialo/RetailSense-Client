@@ -4652,8 +4652,8 @@ class Database:
                 Events.behaviour_id == behaviour_id,
                 Events.is_deleted == False
             )
-            if behaviour_id == 1:
-                query = query.filter(Events.event_metadata['direction'].as_integer() == 0)
+            # if behaviour_id == 1:
+            #     query = query.filter(Events.event_metadata['direction'].as_integer() == 0)
             exists = query.first() is not None
             return exists
         except Exception as e:
