@@ -3875,3 +3875,126 @@ output -
 
 	otherwise
 		{'type': 0, 'msg': str(e)}
+
+http://106.51.226.42:9990/get_billing_counter_raw_logs?store_id=18 - GET method
+	store_id = required parameter
+	from_date = optional parameter
+	to_date = optional parameter
+	zone_id = optional parameter
+	page_no = optional parameter default value 1
+	page_limit = optional paramtere default value 10
+
+header - x-access-token
+
+output -
+	if success
+		{
+			"data": [
+				{
+					"duration_minutes": 12.742934716666667,
+					"from_time": "2026-06-06T20:02:27.493887",
+					"id": 1365807,
+					"image": "/img/data/img/40_40_9_163_1780756347_4938657_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_163_1780756347_4938657_0.jpg",
+					"to_time": "2026-06-06T20:15:12.069970",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				},
+				{
+					"duration_minutes": 0.6176737666666666,
+					"from_time": "2026-06-06T20:19:21.214262",
+					"id": 1365996,
+					"image": "/img/data/img/40_40_9_164_1780757359_2405705_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_164_1780757359_2405705_0.jpg",
+					"to_time": "2026-06-06T20:19:58.274688",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				},
+				{
+					"duration_minutes": 0.2047593,
+					"from_time": "2026-06-06T20:20:19.022445",
+					"id": 1366023,
+					"image": "/img/data/img/40_40_9_168_1780757412_1690104_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_168_1780757412_1690104_0.jpg",
+					"to_time": "2026-06-06T20:20:31.308003",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				},
+				{
+					"duration_minutes": 0.4001349,
+					"from_time": "2026-06-06T20:20:08.547536",
+					"id": 1366024,
+					"image": "/img/data/img/40_40_9_164_1780757359_2405705_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_164_1780757359_2405705_0.jpg",
+					"to_time": "2026-06-06T20:20:32.555630",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				},
+				{
+					"duration_minutes": 0.2515728166666667,
+					"from_time": "2026-06-06T20:21:40.377439",
+					"id": 1366127,
+					"image": "/img/data/img/40_40_9_164_1780757359_2405705_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_164_1780757359_2405705_0.jpg",
+					"to_time": "2026-06-06T20:21:55.471808",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				},
+				{
+					"duration_minutes": 0.2140235,
+					"from_time": "2026-06-06T20:20:17.785324",
+					"id": 1366019,
+					"image": "/img/data/img/39_44_9_411_1780757400_8795373_0.jpg",
+					"image_thumbnail": "/img/data/img/39_44_9_411_1780757400_8795373_0.jpg",
+					"to_time": "2026-06-06T20:20:30.626734",
+					"zone_id": 44,
+					"zone_name": "Billing Counter"
+				},
+				{
+					"duration_minutes": 0.18769631666666667,
+					"from_time": "2026-06-06T20:19:41.257768",
+					"id": 1365992,
+					"image": "/img/data/img/39_44_9_408_1780757359_8812668_0.jpg",
+					"image_thumbnail": "/img/data/img/39_44_9_408_1780757359_8812668_0.jpg",
+					"to_time": "2026-06-06T20:19:52.519547",
+					"zone_id": 44,
+					"zone_name": "Billing Counter"
+				},
+				{
+					"duration_minutes": 0.34400048333333333,
+					"from_time": "2026-06-06T20:20:09.987127",
+					"id": 1366020,
+					"image": "/img/data/img/39_44_9_408_1780757359_8812668_0.jpg",
+					"image_thumbnail": "/img/data/img/39_44_9_408_1780757359_8812668_0.jpg",
+					"to_time": "2026-06-06T20:20:30.627156",
+					"zone_id": 44,
+					"zone_name": "Billing Counter"
+				},
+				{
+					"duration_minutes": 0.5664928333333333,
+					"from_time": "2026-06-06T20:25:43.031795",
+					"id": 1366296,
+					"image": "/img/data/img/40_40_9_188_1780757730_967444_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_188_1780757730_967444_0.jpg",
+					"to_time": "2026-06-06T20:26:17.021365",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				},
+				{
+					"duration_minutes": 0.39989871666666665,
+					"from_time": "2026-06-06T20:31:50.609293",
+					"id": 1366598,
+					"image": "/img/data/img/40_40_9_208_1780758080_2569163_0.jpg",
+					"image_thumbnail": "/img/data/img/40_40_9_208_1780758080_2569163_0.jpg",
+					"to_time": "2026-06-06T20:32:14.603216",
+					"zone_id": 40,
+					"zone_name": "Billing Zone"
+				}
+			],
+			"total_logs": 236,
+			"type": 1
+		}
+
+	otherwise
+		{'type': 0, 'msg': <>}
+		

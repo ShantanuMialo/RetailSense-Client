@@ -13,6 +13,7 @@ import datetime
 from sqlalchemy import func, text, cast, Float, and_, or_, distinct
 from sqlalchemy.types import Date, Time, DateTime
 from collections import defaultdict
+from dateutil.parser import parse as dateutil_parse
 
 from database_init import *
 from passlib.hash import sha256_crypt
@@ -609,7 +610,7 @@ class Database:
             ).filter(
                 Camera.store_id == store_id,
                 Zone.is_deleted == False,
-                Camera.is_deleted == False,
+                # Camera.is_deleted == False,
                 ZoneBehaviourAssignment.behaviour_id == 2  # Filter for dwell zones (behaviour_id = 2)
             )
             
@@ -2390,6 +2391,7 @@ class Database:
                     Events.is_deleted == False,
                     Events.reference_no.in_(list(ref_nos)),
                     Events.event_metadata['person_type'].astext.notin_(person_types),
+                    # Events.event_metadata['person_type'] != None,
                     Events.event_metadata['processing_flag'].as_integer() == 2,
                 ).all()
 
@@ -2451,11 +2453,6 @@ class Database:
                         hour = ev.event_time.hour
                     except Exception:
                         hour = None
-                if hour is None and ev.event_date:
-                    try:
-                        hour = ev.event_date.hour
-                    except Exception:
-                        hour = None
                 if hour is None:
                     continue
 
@@ -2468,10 +2465,26 @@ class Database:
 
                 if age_n_gender_data:
                     if int(age_n_gender_data.event_metadata["processing_flag"]) == 2:
-                        if age_n_gender_data.event_metadata["gender"] and int(age_n_gender_data.event_metadata["gender"]) == 0:
-                            hourly[str(int(hour))]["Male"] += 1
-                        elif age_n_gender_data.event_metadata["gender"] and int(age_n_gender_data.event_metadata["gender"]) == 1:
-                            hourly[str(int(hour))]["Female"] += 1
+                        
+                        temp_gender = age_n_gender_data.event_metadata["gender"]
+                        if isinstance(temp_gender, int):
+                            ...
+                        elif isinstance(temp_gender, str):
+                            if temp_gender.isnumeric():
+                                temp_gender = int(temp_gender)
+                            else:
+                                continue
+                            
+                        if temp_gender == 0:
+                            hourly[str(hour)]["Male"] += 1
+                        elif temp_gender == 1:
+                            hourly[str(hour)]["Female"] += 1
+                #         else:
+                #             logger.info(f"hourly footfall - {ev.reference_no} - issue with values gender - {type(age_n_gender_data.event_metadata['gender'] ), age_n_gender_data.event_metadata['gender']}")
+                #     else:
+                #         logger.info(f'hourly footfall - {ev.reference_no} ref id - beh 5 log found but {age_n_gender_data.event_metadata["processing_flag"]}')
+                # else:
+                #     logger.info(f'hourly footfall - {ev.reference_no} ref id - no behaviour_id 5 is not found')
 
             first_entry_dt = None
             last_exit_dt = None
@@ -3365,13 +3378,9 @@ class Database:
 
             full_event_ts = cast(Events.event_date, DateTime) + cast(Events.event_time, Time)
 
-            results = (
+            results_ref_ids = (
                 session.query(
-                    Zone.name,
-                    func.count(Events.id).label('total_customers'),
-                    func.avg(cast(Events.event_metadata['duration'], Float)),
-                    func.sum(cast(Events.event_metadata['duration'], Float)),
-                    Events.reference_no, Events.unique_reference_no
+                    Events.reference_no
                 )
                 .outerjoin(Zone, Zone.id == Events.zone_id)
                 .filter(
@@ -3382,14 +3391,12 @@ class Database:
                     full_event_ts.between(from_dt, to_dt),
                     Events.is_deleted == False
                 )
-                .group_by(Zone.name, Events.reference_no, Events.unique_reference_no)
                 .all()
             )
-            
-            visitors_ref_ids = []
-            for result in results:
-                visitors_ref_ids.append(result.reference_no)
 
+            visitors_ref_ids = [row.reference_no for row in results_ref_ids]
+            logger.info(f"average_dwellzone_chart visitors_ref_ids - {len(visitors_ref_ids), visitors_ref_ids}")
+            
             employee_results = (
                 session.query(
                     Events.reference_no, Events.unique_reference_no
@@ -3409,10 +3416,30 @@ class Database:
             )
 
             employee_ref_ids = {ref_id for ref_id, unique_ref_id in employee_results}
+            logger.info(f"average_dwellzone_chart employee_ref_ids - {len(employee_ref_ids)}")
+
+            results = (
+                session.query(
+                    Zone.name,
+                    func.count(Events.id).label('total_customers'),
+                    func.avg(cast(Events.event_metadata['duration'], Float)),
+                    func.sum(cast(Events.event_metadata['duration'], Float)),
+                )
+                .outerjoin(Zone, Zone.id == Events.zone_id)
+                .filter(
+                    Events.behaviour_id == 2,
+                    Events.event_metadata['processing_flag'].as_integer() == 2,
+                    # Events.zone_id.in_(zone_ids),
+                    Events.store_id == store_id,
+                    full_event_ts.between(from_dt, to_dt),
+                    Events.is_deleted == False,
+                    Events.reference_no.notin_(employee_ref_ids)
+                )
+                .group_by(Zone.name)
+                .all()
+            )
 
             for result in results:
-                if result.reference_no in employee_ref_ids:
-                    continue
                 
                 zone_name = result[0]
                 avg_sec = result[2] or 0
@@ -6223,6 +6250,12 @@ class Database:
                     # Combine event_date (date part) + event_time into a single timestamp
                     func.date(Events.event_date) >= from_date,
                     func.date(Events.event_date) <= to_date,
+                    text("""
+                        EXTRACT(EPOCH FROM (
+                            (event_metadata->>'to_time')::timestamp - 
+                            (event_metadata->>'from_time')::timestamp
+                        )) >= 15
+                    """)
                 )
 
             if store_id:
@@ -6282,6 +6315,12 @@ class Database:
                     Events.is_deleted == False,
                     Events.behaviour_id == 8,
                     func.date(Events.event_date) == prev_date,
+                    text("""
+                        EXTRACT(EPOCH FROM (
+                            (event_metadata->>'to_time')::timestamp - 
+                            (event_metadata->>'from_time')::timestamp
+                        )) >= 15
+                    """)
                 )
             if store_id:
                 prev_rows = prev_rows.filter(Events.store_id == store_id)
@@ -6478,6 +6517,12 @@ class Database:
                     Events.behaviour_id == 8,
                     func.date(Events.event_date) >= from_date,
                     func.date(Events.event_date) <= to_date,
+                    text("""
+                        EXTRACT(EPOCH FROM (
+                            (event_metadata->>'to_time')::timestamp - 
+                            (event_metadata->>'from_time')::timestamp
+                        )) >= 15
+                    """)
                 )
 
             if store_id:
@@ -6620,6 +6665,12 @@ class Database:
                 Events.behaviour_id == 8,
                 func.date(Events.event_date) >= from_date,
                 func.date(Events.event_date) <= to_date,
+                text("""
+                    EXTRACT(EPOCH FROM (
+                        (event_metadata->>'to_time')::timestamp - 
+                        (event_metadata->>'from_time')::timestamp
+                    )) >= 15
+                """)
             )
             if store_id:
                 behaviour_8_rows = behaviour_8_rows.filter(Events.store_id == store_id)
@@ -6766,6 +6817,12 @@ class Database:
                 Events.behaviour_id == 8,
                 func.date(Events.event_date) >= from_date,
                 func.date(Events.event_date) <= to_date,
+                    text("""
+                        EXTRACT(EPOCH FROM (
+                            (event_metadata->>'to_time')::timestamp - 
+                            (event_metadata->>'from_time')::timestamp
+                        )) >= 15
+                    """)
             )
             if store_id:
                 behaviour_8_rows = behaviour_8_rows.filter(Events.store_id == store_id)
@@ -6839,12 +6896,20 @@ class Database:
                 total_duration_seconds = 0
                 total_duration_minutes = 0
                 
+                event_metadata = row.event_metadata
+                if isinstance(event_metadata, str):
+                    try:
+                        event_metadata = json.loads(event_metadata)
+                    except Exception:
+                        pass
+                                                    
                 from_event_timestamp, to_event_timestamp, visited_time_duration_seconds = None, None, None
                 
+                from_event_timestamp = dateutil_parse(event_metadata["from_time"]) if event_metadata.get("from_time") else 0
+                to_event_timestamp = dateutil_parse(event_metadata["to_time"]) if event_metadata.get("to_time") else 0
+                visited_time_duration_seconds = (to_event_timestamp - from_event_timestamp).total_seconds() if from_event_timestamp and to_event_timestamp else None
+
                 if has_trials:
-                    from_event_timestamp = trials[0]["from_time"] if trials[0].get("from_time") else 0
-                    to_event_timestamp = trials[0]["to_time"] if trials[0].get("to_time") else 0
-                    visited_time_duration_seconds = (to_event_timestamp - from_event_timestamp).total_seconds() if from_event_timestamp and to_event_timestamp else None
                     
                     for trial in trials:
                         try:
