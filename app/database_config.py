@@ -3851,6 +3851,213 @@ class Database:
             session.close()
             return data
 
+    # def raw_logs_dwell_zone_with_emotion_data(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
+    #     session = self.Session()
+    #     try:
+    #         data = []
+    #         count = 0
+
+    #         if page_no <= 0:
+    #             page_no = 1
+
+    #         page_limit = int(page_limit) if page_limit else 10
+    #         starting = int(page_no-1) * int(page_limit)
+
+    #         # Subquery to get emotion data for each dwell event by reference_no
+    #         # emotion_subquery = session.query(
+    #         #     Events.reference_no,
+    #         #     Events.event_metadata['emotion_durations'].label('emotion_durations'),
+    #         #     Events.event_metadata['emotion_engagement'].label('emotion_engagement'),
+    #         #     Events.id.label('emotion_event_id')
+    #         # ).filter(
+    #         #     Events.behaviour_id == 4,
+    #         #     Events.is_deleted == False,
+    #         #     Events.event_metadata['processing_flag'].as_integer() == 2
+    #         # ).subquery()
+
+    #         # staff_subquery = session.query(
+    #         #     Events.reference_no,
+    #         #     Events.event_metadata['person_type'].label('person_type'),
+    #         #     Events.event_metadata['staff_interaction_flag'].label('staff_interaction_flag'),
+    #         #     Events.event_metadata['first_staff_interaction_timestamp'].label('first_staff_interaction_timestamp'),
+    #         #     Events.event_metadata['staff_interaction_from_timestamp'].label('staff_interaction_from_timestamp'),
+    #         #     Events.event_metadata['staff_interaction_to_timestamp'].label('staff_interaction_to_timestamp'),
+    #         #     Events.event_metadata['staff_interaction_duration'].label('staff_interaction_duration'),
+    #         #     Events.id.label('staff_event_id')
+    #         # ).filter(
+    #         #     Events.behaviour_id == 6,
+    #         #     Events.is_deleted == False,
+    #         #     Events.event_metadata['processing_flag'].as_integer() == 2
+    #         # ).subquery()
+
+    #         # Fix staff_subquery — use distinct on reference_no to avoid duplicates
+    #         staff_subquery = (session.query(
+    #             Events.reference_no,
+    #             Events.event_metadata['person_type'].label('person_type'),
+    #             Events.event_metadata['staff_interaction_flag'].label('staff_interaction_flag'),
+    #             Events.event_metadata['first_staff_interaction_timestamp'].label('first_staff_interaction_timestamp'),
+    #             Events.event_metadata['staff_interaction_from_timestamp'].label('staff_interaction_from_timestamp'),
+    #             Events.event_metadata['staff_interaction_to_timestamp'].label('staff_interaction_to_timestamp'),
+    #             Events.event_metadata['staff_interaction_duration'].label('staff_interaction_duration'),
+    #             Events.id.label('staff_event_id')
+    #         ).filter(
+    #             Events.behaviour_id == 6,
+    #             Events.is_deleted == False,
+    #             Events.event_metadata['processing_flag'].as_integer() == 2
+    #         ).distinct(Events.reference_no)
+    #         .order_by(Events.reference_no, Events.id.desc()) 
+    #         .subquery()
+    #         )
+
+    #         # Fix emotion_subquery same way
+    #         emotion_subquery = session.query(
+    #             Events.reference_no,
+    #             Events.event_metadata['emotion_durations'].label('emotion_durations'),
+    #             Events.event_metadata['emotion_engagement'].label('emotion_engagement'),
+    #             Events.id.label('emotion_event_id')
+    #         ).filter(
+    #             Events.behaviour_id == 4,
+    #             Events.is_deleted == False,
+    #             Events.event_metadata['processing_flag'].as_integer() == 2
+    #         ).distinct(Events.reference_no)\
+    #         .order_by(Events.reference_no, Events.id.desc())\
+    #         .subquery()
+            
+    #         # Main query for dwell events with emotion data joined
+    #         results = session.query(
+    #                 Events,
+    #                 Zone,
+    #                 Stores,
+    #                 emotion_subquery.c.emotion_durations,
+    #                 emotion_subquery.c.emotion_engagement,
+    #                 emotion_subquery.c.emotion_event_id,
+    #                 staff_subquery.c.person_type,
+    #                 staff_subquery.c.staff_interaction_flag,
+    #                 staff_subquery.c.first_staff_interaction_timestamp,
+    #                 staff_subquery.c.staff_interaction_from_timestamp,
+    #                 staff_subquery.c.staff_interaction_to_timestamp,
+    #                 staff_subquery.c.staff_interaction_duration,
+    #             ) \
+    #             .join(Zone, Zone.id == Events.zone_id) \
+    #             .join(Stores, Stores.id == Events.store_id) \
+    #             .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no) \
+    #             .outerjoin(staff_subquery, Events.reference_no == staff_subquery.c.reference_no) \
+    #             .filter(
+    #                 Events.behaviour_id == 2,  # Dwell events
+    #                 Events.is_deleted == False,
+    #                 Events.event_date >= from_date,
+    #                 Events.event_date <= to_date,
+    #                 Events.store_id == store_id,
+    #                 Events.event_metadata['processing_flag'].as_integer() == 2
+    #             )
+
+    #         if dwell_zone_category_id:
+    #             # Filter by zone_id if category is provided (assuming category maps to zone)
+    #             results = results.filter(Events.zone_id == dwell_zone_category_id)
+
+    #         count = results.count()
+    #         results = results.distinct(Events.id).order_by(Events.id.desc()).limit(page_limit).offset(starting)
+    #         logger.info(f"dwell raw logs - {results.count()}")
+    #         for result in results:
+    #             dwell_event = result.Events
+                
+    #             # Extract duration from event_metadata
+    #             duration_seconds = 0
+    #             from_time_str = ''
+    #             to_time_str = ''
+                
+    #             if dwell_event.event_metadata:
+    #                 duration_seconds = dwell_event.event_metadata.get('duration', 0)
+    #                 from_time_str = dwell_event.event_metadata.get('from_time', '')
+    #                 to_time_str = dwell_event.event_metadata.get('to_time', '')
+                
+    #             # Format duration
+    #             hours = int(duration_seconds // 3600)
+    #             minutes = int((duration_seconds % 3600) // 60)
+    #             seconds = duration_seconds % 60
+                
+    #             if hours:
+    #                 duration = f'{hours}H {minutes}M {seconds:.1f}S'
+    #             elif minutes:
+    #                 duration = f'{minutes}M {seconds:.1f}S'
+    #             else:
+    #                 duration = f'{seconds:.1f}S'
+                
+    #             # Parse start and end times from metadata
+    #             start_date = ''
+    #             start_time = ''
+    #             end_date = ''
+    #             end_time = ''
+                
+    #             if from_time_str:
+    #                 try:
+    #                     from_datetime = datetime.datetime.fromisoformat(from_time_str)
+    #                     start_date = from_datetime.strftime('%Y-%m-%d')
+    #                     start_time = from_datetime.strftime('%H:%M:%S')
+    #                 except:
+    #                     start_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
+    #                     start_time = str(dwell_event.event_time) if dwell_event.event_time else ''
+                
+    #             if to_time_str:
+    #                 try:
+    #                     to_datetime = datetime.datetime.fromisoformat(to_time_str)
+    #                     end_date = to_datetime.strftime('%Y-%m-%d')
+    #                     end_time = to_datetime.strftime('%H:%M:%S')
+    #                 except:
+    #                     end_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
+    #                     end_time = str(dwell_event.event_time) if dwell_event.event_time else ''
+                
+    #             # Process emotion data
+    #             emotion_durations = {}
+    #             emotion_engagement = None
+    #             emotion_duration_percentage = {}
+    #             emotion_log_id = result.emotion_event_id
+                
+    #             if result.emotion_durations:
+    #                 # emotion_durations is already a dict from JSONB
+    #                 if isinstance(result.emotion_durations, str):
+    #                     emotion_durations = eval(result.emotion_durations)
+    #                 else:
+    #                     emotion_durations = result.emotion_durations
+                    
+    #                 emotion_engagement = result.emotion_engagement
+                    
+    #                 if emotion_durations:
+    #                     total_duration = sum(emotion_durations.values())
+    #                     if total_duration > 0:
+    #                         for emo, ts in emotion_durations.items():
+    #                             emotion_duration_percentage[emo] = str(round(ts / total_duration * 100, 2)) + '%'
+
+    #             dash_image_path = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=False) or ""
+    #             dash_image_path_thumbnail = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=True) or ""
+
+    #             data.append({
+    #                 'dwell_zone_log_id': dwell_event.id,
+    #                 'emotion_log_id': emotion_log_id,
+    #                 'start_date': start_date,
+    #                 'start_time': start_time,
+    #                 'end_date': end_date,
+    #                 'end_time': end_time,
+    #                 'duration': duration,
+    #                 'zone_name': result.Zone.name,
+    #                 'image': dash_image_path,
+    #                 'image_thumbnail': dash_image_path_thumbnail,
+    #                 'emotion_duration_percentage': emotion_duration_percentage,
+    #                 'emotion_engagement': emotion_engagement,
+    #                 'staff_interaction_flag': result.staff_interaction_flag,
+    #                 'first_staff_interaction_timestamp': result.first_staff_interaction_timestamp,
+    #                 'staff_interaction_from_timestamp': result.staff_interaction_from_timestamp,
+    #                 'staff_interaction_to_timestamp': result.staff_interaction_to_timestamp,
+    #                 'staff_interaction_duration': result.staff_interaction_duration,
+    #             })
+
+    #     except Exception as e:
+    #         logger.exception(f'error in raw_logs_dwell_zone_with_emotion_data - {e}')
+
+    #     finally:
+    #         session.close()
+    #         return count, data
+
     def raw_logs_dwell_zone_with_emotion_data(self, page_no, page_limit, store_id, from_date, to_date, dwell_zone_category_id=None):
         session = self.Session()
         try:
@@ -3861,9 +4068,26 @@ class Database:
                 page_no = 1
 
             page_limit = int(page_limit) if page_limit else 10
-            starting = int(page_no-1) * int(page_limit)
+            starting = int(page_no - 1) * int(page_limit)
 
-            # Subquery to get emotion data for each dwell event by reference_no
+            # ── Base filter for main events (reused in subqueries too) ────────────
+            base_filters = [
+                Events.behaviour_id == 2,
+                Events.is_deleted == False,
+                Events.event_date >= from_date,
+                Events.event_date <= to_date,
+                Events.store_id == store_id,
+                Events.event_metadata['processing_flag'].as_integer() == 2
+            ]
+            if dwell_zone_category_id:
+                base_filters.append(Events.zone_id == dwell_zone_category_id)
+
+            # ── Get reference_nos in date range first (narrow subqueries scope) ───
+            ref_nos_subquery = session.query(
+                Events.reference_no
+            ).filter(*base_filters).subquery()
+
+            # ── Emotion subquery — filtered to only relevant reference_nos ────────
             emotion_subquery = session.query(
                 Events.reference_no,
                 Events.event_metadata['emotion_durations'].label('emotion_durations'),
@@ -3872,9 +4096,13 @@ class Database:
             ).filter(
                 Events.behaviour_id == 4,
                 Events.is_deleted == False,
-                Events.event_metadata['processing_flag'].as_integer() == 2
-            ).subquery()
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.reference_no.in_(ref_nos_subquery)   # ← scoped to relevant refs
+            ).distinct(Events.reference_no)\
+            .order_by(Events.reference_no, Events.id.desc())\
+            .subquery()
 
+            # ── Staff subquery — filtered to only relevant reference_nos ──────────
             staff_subquery = session.query(
                 Events.reference_no,
                 Events.event_metadata['person_type'].label('person_type'),
@@ -3887,75 +4115,75 @@ class Database:
             ).filter(
                 Events.behaviour_id == 6,
                 Events.is_deleted == False,
-                Events.event_metadata['processing_flag'].as_integer() == 2
-            ).subquery()
+                Events.event_metadata['processing_flag'].as_integer() == 2,
+                Events.reference_no.in_(ref_nos_subquery)   # ← scoped to relevant refs
+            ).distinct(Events.reference_no)\
+            .order_by(Events.reference_no, Events.id.desc())\
+            .subquery()
 
-            # Main query for dwell events with emotion data joined
-            results = session.query(
-                    Events,
-                    Zone,
-                    Stores,
-                    emotion_subquery.c.emotion_durations,
-                    emotion_subquery.c.emotion_engagement,
-                    emotion_subquery.c.emotion_event_id,
-                    staff_subquery.c.person_type,
-                    staff_subquery.c.staff_interaction_flag,
-                    staff_subquery.c.first_staff_interaction_timestamp,
-                    staff_subquery.c.staff_interaction_from_timestamp,
-                    staff_subquery.c.staff_interaction_to_timestamp,
-                    staff_subquery.c.staff_interaction_duration,
-                ) \
-                .join(Zone, Zone.id == Events.zone_id) \
-                .join(Stores, Stores.id == Events.store_id) \
-                .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no) \
-                .outerjoin(staff_subquery, Events.reference_no == staff_subquery.c.reference_no) \
-                .filter(
-                    Events.behaviour_id == 2,  # Dwell events
-                    Events.is_deleted == False,
-                    Events.event_date >= from_date,
-                    Events.event_date <= to_date,
-                    Events.store_id == store_id,
-                    Events.event_metadata['processing_flag'].as_integer() == 2
-                )
+            # ── Main query ────────────────────────────────────────────────────────
+            main_query = session.query(
+                Events,
+                Zone,
+                Stores,
+                emotion_subquery.c.emotion_durations,
+                emotion_subquery.c.emotion_engagement,
+                emotion_subquery.c.emotion_event_id,
+                staff_subquery.c.person_type,
+                staff_subquery.c.staff_interaction_flag,
+                staff_subquery.c.first_staff_interaction_timestamp,
+                staff_subquery.c.staff_interaction_from_timestamp,
+                staff_subquery.c.staff_interaction_to_timestamp,
+                staff_subquery.c.staff_interaction_duration,
+            )\
+            .join(Zone, Zone.id == Events.zone_id)\
+            .join(Stores, Stores.id == Events.store_id)\
+            .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no)\
+            .outerjoin(staff_subquery, Events.reference_no == staff_subquery.c.reference_no)\
+            .filter(*base_filters)\
+            .distinct(Events.id)
 
-            if dwell_zone_category_id:
-                # Filter by zone_id if category is provided (assuming category maps to zone)
-                results = results.filter(Events.zone_id == dwell_zone_category_id)
+            # ── Single count query (no second .count() call) ──────────────────────
+            count = session.query(func.count(Events.id))\
+                .filter(*base_filters)\
+                .scalar()
 
-            count = results.count()
-            results = results.order_by(Events.id.desc()).limit(page_limit).offset(starting)
-            logger.info(f"dwell raw logs - {results.count()}")
-            for result in results:
+            # ── Paginated fetch ───────────────────────────────────────────────────
+            rows = main_query.order_by(Events.id.desc())\
+                            .limit(page_limit)\
+                            .offset(starting)\
+                            .all()
+
+            logger.info(f"dwell raw logs - fetched {len(rows)} rows, total count {count}")
+
+            # ── Process rows ──────────────────────────────────────────────────────
+            for result in rows:
                 dwell_event = result.Events
-                
-                # Extract duration from event_metadata
+
                 duration_seconds = 0
                 from_time_str = ''
                 to_time_str = ''
-                
+
                 if dwell_event.event_metadata:
                     duration_seconds = dwell_event.event_metadata.get('duration', 0)
                     from_time_str = dwell_event.event_metadata.get('from_time', '')
                     to_time_str = dwell_event.event_metadata.get('to_time', '')
-                
+
                 # Format duration
                 hours = int(duration_seconds // 3600)
                 minutes = int((duration_seconds % 3600) // 60)
                 seconds = duration_seconds % 60
-                
+
                 if hours:
                     duration = f'{hours}H {minutes}M {seconds:.1f}S'
                 elif minutes:
                     duration = f'{minutes}M {seconds:.1f}S'
                 else:
                     duration = f'{seconds:.1f}S'
-                
-                # Parse start and end times from metadata
-                start_date = ''
-                start_time = ''
-                end_date = ''
-                end_time = ''
-                
+
+                # Parse start/end times
+                start_date = start_time = end_date = end_time = ''
+
                 if from_time_str:
                     try:
                         from_datetime = datetime.datetime.fromisoformat(from_time_str)
@@ -3964,7 +4192,7 @@ class Database:
                     except:
                         start_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
                         start_time = str(dwell_event.event_time) if dwell_event.event_time else ''
-                
+
                 if to_time_str:
                     try:
                         to_datetime = datetime.datetime.fromisoformat(to_time_str)
@@ -3973,30 +4201,39 @@ class Database:
                     except:
                         end_date = str(dwell_event.event_date.date()) if dwell_event.event_date else ''
                         end_time = str(dwell_event.event_time) if dwell_event.event_time else ''
-                
+
                 # Process emotion data
                 emotion_durations = {}
                 emotion_engagement = None
                 emotion_duration_percentage = {}
                 emotion_log_id = result.emotion_event_id
-                
+
                 if result.emotion_durations:
-                    # emotion_durations is already a dict from JSONB
-                    if isinstance(result.emotion_durations, str):
-                        emotion_durations = eval(result.emotion_durations)
-                    else:
-                        emotion_durations = result.emotion_durations
-                    
+                    emotion_durations = result.emotion_durations \
+                        if not isinstance(result.emotion_durations, str) \
+                        else json.loads(result.emotion_durations)   # json.loads instead of eval
+
                     emotion_engagement = result.emotion_engagement
-                    
+
                     if emotion_durations:
                         total_duration = sum(emotion_durations.values())
                         if total_duration > 0:
-                            for emo, ts in emotion_durations.items():
-                                emotion_duration_percentage[emo] = str(round(ts / total_duration * 100, 2)) + '%'
+                            emotion_duration_percentage = {
+                                emo: str(round(ts / total_duration * 100, 2)) + '%'
+                                for emo, ts in emotion_durations.items()
+                            }
 
-                dash_image_path = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=False) or ""
-                dash_image_path_thumbnail = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=True) or ""
+                # image_paths — use json.loads instead of eval
+                try:
+                    image_paths = json.loads(dwell_event.image_paths) \
+                        if isinstance(dwell_event.image_paths, str) \
+                        else dwell_event.image_paths
+                    first_image = image_paths[0]
+                except:
+                    first_image = ""
+
+                dash_image_path = image_util.get_image_url(first_image, thumbnail=False) or ""
+                dash_image_path_thumbnail = image_util.get_image_url(first_image, thumbnail=True) or ""
 
                 data.append({
                     'dwell_zone_log_id': dwell_event.id,
@@ -4024,7 +4261,7 @@ class Database:
         finally:
             session.close()
             return count, data
-
+        
     def get_store_details(self,organization_id):
         session = self.Session()
         data = []

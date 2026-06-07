@@ -258,17 +258,25 @@ class ProcessData:
         
         for stores_datum in stores_data:
             if stores_datum['id'] not in config.staff_customer_interaction_store_ids:
+                logger.info(f"process_staff_interactions - {stores_datum['id']} is not processing")
                 continue
+
+            logger.info(f"process_staff_interactions - {stores_datum['id']} is starting to process")
             
             store_id = stores_datum['id']
             store_name = stores_datum['name']
             zones_data = self.db.get_zones_by_store_id(store_id)
+            logger.info(f"process_staff_interactions - zones_data - {len(zones_data)}")
+            
             for zones_datum in zones_data:
                 zone_id = zones_datum['id']
                 zone_name = zones_datum['name']
                 
                 visitor_results, visitor_ref_nos, employee_results, employee_ref_nos, behaviour6_visitor_results = \
                     self.db.get_data_to_map_staff_interactions(store_id, from_date, to_date, zone_id)
+                
+                logger.info(f"process_staff_interactions - visitor lens - {len(visitor_results), len(behaviour6_visitor_results)}")
+                logger.info(f"process_staff_interactions - employee lens - {len(employee_results)}")
                 
                 employee_data = []
                 for employee_result in employee_results:
