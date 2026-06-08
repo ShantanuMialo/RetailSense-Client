@@ -328,7 +328,7 @@ class ProcessData:
                         # logger.info(f"!!!!!!!!!!!!!!!! {type(employee_from_time), type(employee_to_time), employee_from_time, employee_to_time}")
 
                         if visitor_from_time <= employee_to_time and employee_from_time <= visitor_to_time:
-                            logger.info(f"process_staff_interactions - interaction found for the visitor event_id - {visitor_result.id} with the employee event_id - {employee_datum.id}")
+                            logger.info(f"process_staff_interactions - interaction found for the visitor event_id - {visitor_result.id} with the employee event_id - {employee_datum['id']}")
                             staff_interaction_flag = True
 
                             # overlap start = latest of the two start times
@@ -351,7 +351,8 @@ class ProcessData:
                                 logger.info(f"process_staff_interactions - for visitor reference_no - {visitor_result.reference_no} the corresponding behaviour_id 6 log is not found")
                                 
                             break
-                        
+                
+                logger.info(f"update the staff interaction data to be get update - {len(update_data)}")
                 update_flag = self.db.update_staff_interaction_flag(update_data)
                 logger.info(f"update the staff interaction flag - {update_flag}")
                 

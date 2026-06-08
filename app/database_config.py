@@ -124,7 +124,7 @@ class Database:
                 .join(Camera, Zone.camera_id == Camera.id)\
                 .filter(
                     Camera.store_id == store_id,
-                    Camera.is_deleted == False,
+                    # Camera.is_deleted == False,
                     Zone.is_deleted == False,
                 )\
                 .all()
@@ -4149,10 +4149,10 @@ class Database:
                 .scalar()
 
             # ── Paginated fetch ───────────────────────────────────────────────────
-            rows = main_query.order_by(Events.id.desc())\
-                            .limit(page_limit)\
-                            .offset(starting)\
-                            .all()
+            #Events.id.desc()
+            rows = main_query.order_by(
+                Events.event_date.desc(), Events.event_time.desc()
+                ).limit(page_limit).offset(starting).all()
 
             logger.info(f"dwell raw logs - fetched {len(rows)} rows, total count {count}")
 
@@ -4224,16 +4224,19 @@ class Database:
                             }
 
                 # image_paths — use json.loads instead of eval
-                try:
-                    image_paths = json.loads(dwell_event.image_paths) \
-                        if isinstance(dwell_event.image_paths, str) \
-                        else dwell_event.image_paths
-                    first_image = image_paths[0]
-                except:
-                    first_image = ""
+                # try:
+                #     image_paths = json.loads(dwell_event.image_paths) \
+                #         if isinstance(dwell_event.image_paths, str) \
+                #         else dwell_event.image_paths
+                #     first_image = image_paths[0]
+                # except:
+                #     first_image = ""
 
-                dash_image_path = image_util.get_image_url(first_image, thumbnail=False) or ""
-                dash_image_path_thumbnail = image_util.get_image_url(first_image, thumbnail=True) or ""
+                # dash_image_path = image_util.get_image_url(first_image, thumbnail=False) or ""
+                # dash_image_path_thumbnail = image_util.get_image_url(first_image, thumbnail=True) or ""
+                
+                dash_image_path = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=False) or ""
+                dash_image_path_thumbnail = image_util.get_image_url(eval(dwell_event.image_paths)[0], thumbnail=True) or ""
 
                 data.append({
                     'dwell_zone_log_id': dwell_event.id,
@@ -5894,6 +5897,7 @@ class Database:
 
     def get_data_to_map_staff_interactions(self, store_id, from_date, to_date, zone_id):
         try:
+            logger.info(f"get_data_to_map_staff_interactions - {store_id, from_date, to_date, zone_id}")
             session = self.Session()
 
             # get employee data
@@ -5912,6 +5916,8 @@ class Database:
             employee_results_dwell = employee_results_dwell.all()
             employee_ref_nos = {row.reference_no for row in employee_results_dwell}
 
+            logger.info(f"get_data_to_map_staff_interactions employee_results_dwell - {len(employee_ref_nos)}")
+            
             # get the employee interactions with behaviour_id 6
             employee_results_staff = session.query(Events).filter(
                 Events.store_id == store_id,
@@ -5929,12 +5935,16 @@ class Database:
             employee_results_staff = employee_results_staff.all()
             employee_ref_nos_staff = {row.reference_no for row in employee_results_staff}
 
+            logger.info(f"get_data_to_map_staff_interactions employee_ref_nos_staff - {len(employee_ref_nos_staff)}")
+
             employee_data_to_consider = []
             employee_ref_nos_to_consider = []
             for employee_result in employee_results_dwell:
                 if employee_result.reference_no in employee_ref_nos_staff:
                     employee_data_to_consider.append(employee_result)
                     employee_ref_nos_to_consider.append(employee_result.reference_no)
+
+            logger.info(f"get_data_to_map_staff_interactions employee data - {len(employee_ref_nos_to_consider)}")
 
             # get visitor data where the staff_interaction_flag is False
             visitor_results = session.query(Events)\
@@ -5954,6 +5964,8 @@ class Database:
                 visitor_results = visitor_results.filter(Events.reference_no.notin_(employee_ref_nos_to_consider))
             
             visitor_ref_nos = [result.reference_no for result in visitor_results.all()]
+
+            logger.info(f"get_data_to_map_staff_interactions visitor_ref_nos - {len(visitor_ref_nos)}")
             
             behaviour6_visitor_results = session.query(Events)\
                 .filter(
@@ -5974,12 +5986,17 @@ class Database:
                 behaviour6_visitor_results = behaviour6_visitor_results.filter(Events.reference_no.in_(visitor_ref_nos))
             
             behaviour6_visitor_results = behaviour6_visitor_results.all()
-            
+
             behaviour6_visitor_rf_ids = [b_result.reference_no for b_result in behaviour6_visitor_results]
+
+            logger.info(f"get_data_to_map_staff_interactions behaviour6_visitor_rf_ids - {len(behaviour6_visitor_rf_ids)}")
+
             if behaviour6_visitor_rf_ids:
                 visitor_results = visitor_results.filter(Events.reference_no.in_(behaviour6_visitor_rf_ids))
             
             visitor_results = visitor_results.all()
+
+            logger.info(f"get_data_to_map_staff_interactions visitor_results after filtering with its behaviour_id 6 - {len(visitor_results)}")
 
             return visitor_results, visitor_ref_nos, employee_data_to_consider, employee_ref_nos_to_consider, behaviour6_visitor_results
             
@@ -7576,6 +7593,11 @@ class Database:
                 )
                 if store_id:
                     q = q.filter(Events.store_id == store_id)
+                
+                q = q.order_by(
+                    Events.event_date.desc(),
+                    Events.event_time.desc()
+                )
                 
                 q = q.all()
                 visitors_ref_ids = [ev.reference_no for ev in q if ev.reference_no]
