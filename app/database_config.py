@@ -4151,7 +4151,7 @@ class Database:
             # ── Paginated fetch ───────────────────────────────────────────────────
             #Events.id.desc()
             rows = main_query.order_by(
-                Events.event_date.desc(), Events.event_time.desc()
+                Events.id.desc(), Events.event_date.desc(), Events.event_time.desc()
                 ).limit(page_limit).offset(starting).all()
 
             logger.info(f"dwell raw logs - fetched {len(rows)} rows, total count {count}")
