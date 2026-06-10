@@ -213,8 +213,17 @@ class ProcessBehavioursData:
 
                     x1, y1, x2, y2 = person_bbox
                     person_img = frame[y1:y2, x1:x2][:, :, ::-1]
+                    
+                    embd_time = time.time()
                     embeddings = self.rb.get_person_embeddings([person_img])
+                    logger.info(f"person classification embedding time - {time.time() - embd_time}")
+                    
+                    similarity_time = time.time()
                     similarity_data = self.rb.get_embedding_similarity(embeddings, person_type_data.person_type_data['embeddings'])
+                    logger.info(f"person classification similarity time - {time.time() - similarity_time}")
+                    
+                    logger.info(f"person classification total time - {time.time() - embd_time}")
+                    
                     index, distance = similarity_data[0]
 
                     if distance <= config.PERSON_REID_similarity_threshold:

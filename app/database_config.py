@@ -4140,8 +4140,7 @@ class Database:
             .join(Stores, Stores.id == Events.store_id)\
             .outerjoin(emotion_subquery, Events.reference_no == emotion_subquery.c.reference_no)\
             .outerjoin(staff_subquery, Events.reference_no == staff_subquery.c.reference_no)\
-            .filter(*base_filters)\
-            .distinct(Events.id)
+            .filter(*base_filters)
 
             # ── Single count query (no second .count() call) ──────────────────────
             count = session.query(func.count(Events.id))\
@@ -4152,7 +4151,7 @@ class Database:
             #Events.id.desc()
             rows = main_query.order_by(
                 Events.id.desc(), Events.event_date.desc(), Events.event_time.desc()
-                ).limit(page_limit).offset(starting).all()
+                ).distinct(Events.id).limit(page_limit).offset(starting).all()
 
             logger.info(f"dwell raw logs - fetched {len(rows)} rows, total count {count}")
 
@@ -4256,6 +4255,7 @@ class Database:
                     'staff_interaction_from_timestamp': result.staff_interaction_from_timestamp,
                     'staff_interaction_to_timestamp': result.staff_interaction_to_timestamp,
                     'staff_interaction_duration': result.staff_interaction_duration,
+                    'metadata': result.Events.event_metadata
                 })
 
         except Exception as e:
@@ -7663,3 +7663,145 @@ class Database:
         
         finally:
             session.close()
+            
+    def find_corrupt_row(self, store_id=18, step=50000):
+        session = self.Session()
+        try:
+            # get min and max id for store
+            min_id, max_id = session.query(
+                func.min(Events.id), 
+                func.max(Events.id)
+            ).filter(Events.store_id == store_id).one()
+            print(f"ID range: {min_id} - {max_id}")
+
+            corrupt_ranges = []
+            current = min_id
+
+            while current < max_id:
+                end = min(current + step, max_id)
+                try:
+                    session.query(Events).filter(
+                        Events.store_id == store_id,
+                        Events.id.between(current, end)
+                    ).all()
+                    print(f"✅ OK: {current} - {end}")
+
+                except Exception as e:
+                    print(f"❌ CORRUPT range found: {current} - {end} → {e}")
+                    corrupt_ranges.append((current, end))
+
+                    # binary search to narrow down
+                    lo, hi = current, end
+                    while lo < hi:
+                        mid = (lo + hi) // 2
+                        try:
+                            # need a fresh session after every error
+                            session.close()
+                            session = self.Session()
+                            session.query(Events).filter(
+                                Events.store_id == store_id,
+                                Events.id.between(lo, mid)
+                            ).all()
+                            lo = mid + 1  # left half fine, move right
+                        except Exception:
+                            session.close()
+                            session = self.Session()
+                            hi = mid  # corrupt in left half
+
+                    print(f"🔍 Corrupt row likely near id: {lo}")
+
+                    # fresh session before continuing outer loop
+                    session.close()
+                    session = self.Session()
+
+                current = end + 1
+
+            print(f"\nSummary - Corrupt ranges: {corrupt_ranges}")
+            return corrupt_ranges
+
+        except Exception as e:
+            print(f"Error: {e}")
+            return []
+        finally:
+            session.close()
+
+    def find_corrupt_metadata_row(self, store_id=18, step=10000):
+        session = self.Session()
+        try:
+            min_id, max_id = session.query(
+                func.min(Events.id),
+                func.max(Events.id)
+            ).filter(Events.store_id == store_id).one()
+            print(f"ID range: {min_id} - {max_id}")
+
+            corrupt_ranges = []
+            current = min_id
+
+            while current < max_id:
+                end = min(current + step, max_id)
+                try:
+                    session.query(
+                        Events.id,
+                        Events.event_metadata
+                    ).filter(
+                        Events.store_id == store_id,
+                        Events.behaviour_id == 1,
+                        Events.is_deleted == False,
+                        Events.id.between(current, end)
+                    ).all()
+                    print(f"✅ OK: {current} - {end}")
+
+                except Exception as e:
+                    print(f"❌ CORRUPT range found: {current} - {end} → {e}")
+                    corrupt_ranges.append((current, end))
+
+                    # binary search to narrow down
+                    lo, hi = current, end
+                    while lo < hi:
+                        mid = (lo + hi) // 2
+                        try:
+                            session.close()
+                            session = self.Session()
+                            session.query(
+                                Events.id,
+                                Events.event_metadata
+                            ).filter(
+                                Events.store_id == store_id,
+                                Events.behaviour_id == 1,
+                                Events.is_deleted == False,
+                                Events.id.between(lo, mid)
+                            ).all()
+                            lo = mid + 1
+                        except Exception:
+                            session.close()
+                            session = self.Session()
+                            hi = mid
+
+                    print(f"🔍 Corrupt metadata row likely near id: {lo}")
+
+                    # check the exact row
+                    try:
+                        session.close()
+                        session = self.Session()
+                        row = session.query(
+                            Events.id,
+                            Events.event_metadata
+                        ).filter(Events.id == lo).first()
+                        print(f"🔍 Corrupt row data: {row}")
+                    except Exception as ex:
+                        print(f"🔍 Cannot read row {lo}: {ex}")
+
+                    session.close()
+                    session = self.Session()
+
+                current = end + 1
+
+            print(f"\nSummary - Corrupt ranges: {corrupt_ranges}")
+            return corrupt_ranges
+
+        except Exception as e:
+            print(f"Error: {e}")
+            return []
+        finally:
+            session.close()
+            

@@ -14,6 +14,12 @@ from sklearn.neighbors import NearestNeighbors
 import cv2
 import numpy as np
 
+import networkx as nx
+import random
+from sklearn.preprocessing import normalize
+from sklearn.metrics.pairwise import cosine_similarity
+from collections import Counter
+
 import config
 logging.basicConfig(
     handlers=[RotatingFileHandler('data/logs/process_data.log', maxBytes=25 * 1024 * 1024, backupCount=3)],
@@ -65,6 +71,25 @@ class ProcessData:
             
         return embeddings
     
+    def get_person_embeddings_person_crop(self, frames):
+        """
+        process each person on given frames
+        """
+        # output_parameters
+        embeddings = []
+
+        try:
+            # process each frame
+            for frame in frames:
+                person_img = frame[:, :, ::-1]
+                frame_embeddings = self.rb.get_person_embeddings([person_img]) #(1, 512)
+                embeddings.append(frame_embeddings[0].tolist())
+
+        except Exception as e:
+            logger.exception(f"warning in get_person_embeddings_person_crop - {e}")
+            
+        return embeddings
+    
     def process_DBSCAN_clustering(self, embeddings, best_eps):
         try:
             embeddings = normalize(embeddings, norm='l2')
@@ -95,6 +120,118 @@ class ProcessData:
             logger.exception(f"Exception in process_Agglomerative_clustering: {e}")
             return []
 
+    def process_chinese_whispers_clustering(self, embeddings, threshold=0.65):
+        """
+        Graph-based clustering — ideal for Re-ID.
+        Nodes = persons, Edges = similarity above threshold.
+        Iteratively propagates labels until convergence.
+        """
+        try:
+            embeddings = normalize(embeddings, norm='l2')
+            sim_matrix = cosine_similarity(embeddings)
+
+            # Build graph
+            G = nx.Graph()
+            n = len(embeddings)
+            G.add_nodes_from(range(n))
+
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if sim_matrix[i][j] >= threshold:
+                        G.add_edge(i, j, weight=sim_matrix[i][j])
+
+            # Initialize each node with its own label
+            for node in G.nodes():
+                G.nodes[node]['label'] = node
+
+            # Iterative label propagation
+            nodes = list(G.nodes())
+            for _ in range(100):  # max iterations
+                random.shuffle(nodes)
+                changed = False
+                for node in nodes:
+                    neighbors = list(G.neighbors(node))
+                    if not neighbors:
+                        continue
+                    # Count weighted votes per label
+                    label_weights = {}
+                    for nb in neighbors:
+                        lbl = G.nodes[nb]['label']
+                        w = G[node][nb]['weight']
+                        label_weights[lbl] = label_weights.get(lbl, 0) + w
+                    
+                    best_label = max(label_weights, key=label_weights.get)
+                    if G.nodes[node]['label'] != best_label:
+                        G.nodes[node]['label'] = best_label
+                        changed = True
+                
+                if not changed:
+                    break
+
+            # Remap labels to 0-indexed integers
+            raw_labels = [G.nodes[i]['label'] for i in range(n)]
+            unique = {lbl: idx for idx, lbl in enumerate(sorted(set(raw_labels)))}
+            return [unique[lbl] for lbl in raw_labels]
+
+        except Exception as e:
+            logger.exception(f"Exception in process_chinese_whispers_clustering: {e}")
+            return []
+
+    def process_ensemble_clustering(self, embeddings, sim_threshold=0.65, k=5):
+        """
+        Combines cosine similarity + RNN agreement + embedding magnitude
+        into a unified affinity score before clustering.
+        """
+        try:
+            embeddings = normalize(embeddings, norm='l2')
+            sim_matrix = cosine_similarity(embeddings)
+            n = len(embeddings)
+            np.fill_diagonal(sim_matrix, -1)
+
+            # Build KNN sets
+            knn = {i: set(np.argsort(sim_matrix[i])[::-1][:k]) for i in range(n)}
+
+            # Compute affinity: base cosine + bonus for reciprocal NN
+            affinity = np.copy(sim_matrix)
+            np.fill_diagonal(affinity, 0)
+
+            for i in range(n):
+                for j in range(i + 1, n):
+                    reciprocal_bonus = 0.1 if (i in knn[j] and j in knn[i]) else 0
+                    affinity[i][j] += reciprocal_bonus
+                    affinity[j][i] += reciprocal_bonus
+
+            # Union-Find clustering on affinity
+            parent = list(range(n))
+
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+
+            def union(x, y):
+                parent[find(x)] = find(y)
+
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if affinity[i][j] >= sim_threshold:
+                        union(i, j)
+
+            root_to_label = {}
+            labels = []
+            for i in range(n):
+                root = find(i)
+                if root not in root_to_label:
+                    root_to_label[root] = len(root_to_label)
+                labels.append(root_to_label[root])
+
+            return labels
+
+        except Exception as e:
+            logger.exception(f"Exception in process_ensemble_clustering: {e}")
+            return []
+        
     def process_person_embeddings(self, stores_datum=None):
         try:
             if stores_datum:
@@ -472,23 +609,24 @@ class ProcessData:
             
         if config.staff_customer_interaction_flag:
             self.process_staff_interactions()
-            
-obj = ProcessData()
-# scheduler = BackgroundScheduler()
 
-# scheduler.add_job(obj.start, 'interval', hours=config.process_data_interval_in_hr,
-#                   max_instances=1, coalesce=True, misfire_grace_time=None
-#                   )
-    
-# if scheduler.get_jobs():
-#     scheduler.start()
-loop_timestamp = time.time()
+if __name__ == "__main__":
+    obj = ProcessData()
+    # scheduler = BackgroundScheduler()
 
-if config.UNIQUE_VISITORS_FLAG:
-    while True:
-        # process the logs and save the person_embeddings
-        obj.process_person_embeddings()
+    # scheduler.add_job(obj.start, 'interval', hours=config.process_data_interval_in_hr,
+    #                   max_instances=1, coalesce=True, misfire_grace_time=None
+    #                   )
+        
+    # if scheduler.get_jobs():
+    #     scheduler.start()
+    loop_timestamp = time.time()
 
-        if time.time() - loop_timestamp >= config.process_data_interval_in_hr * 3600:
-            obj.start()
-            loop_timestamp = time.time()
+    if config.UNIQUE_VISITORS_FLAG:
+        while True:
+            # process the logs and save the person_embeddings
+            obj.process_person_embeddings()
+
+            if time.time() - loop_timestamp >= config.process_data_interval_in_hr * 3600:
+                obj.start()
+                loop_timestamp = time.time()

@@ -134,7 +134,8 @@ class Model:
                 return genders, agelist
     
     def get_person_embeddings(self, images):    
-        embeddings, _ = self.person_reid.get_embeddings(images)
+        embeddings, timetaken = self.person_reid.get_embeddings(images)
+        logger.info(f"get_person_embeddings - time taken for getting person reid embeddings - {timetaken}")
         return embeddings
     
     def get_embedding_similarity(self, embedding_1, embedding_2):

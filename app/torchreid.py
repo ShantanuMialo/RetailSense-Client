@@ -135,7 +135,7 @@ if __name__ == '__main__':
             print('only one person should be in the image')
         else:
             cv2.imwrite('cropped_person.jpg', persons[0])
-            embeddings = obj.get_embeddings(persons[0])
+            embeddings = obj.get_embeddings(persons[0]) #BGR
             print('?', type(embeddings))
             print('?', embeddings.shape)
             print('?', embeddings)

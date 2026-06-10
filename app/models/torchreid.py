@@ -16,7 +16,7 @@ except Exception as e:
     logger.exception(f'PyCuda drivers not found: {e}')
 
 class PersonReID:
-    def __init__(self, model_path, img_size=(256, 128)):
+    def __init__(self, model_path, img_size=(128, 256)):#(256, 128) for imagenet # (128, 256) for market1501
         if model_path.split('.')[-1] == 'engine':
             pass
             # self.age_gender_classifier = TrtAgeGenderClassifier(model_path, img_size)
@@ -58,8 +58,10 @@ class OnnxPersonReID:
         self.input_name = self.person_reid.get_inputs()[0].name
     
     def preprocess_images(self, images):
+        # logger.info(f"preprocess_images - self.img_size - {self.img_size}")
         images = np.array([cv2.resize(x, self.img_size)/255 for x in images])
         images = (images - np.array([0.485, 0.456, 0.406])) / np.array([0.229, 0.224, 0.225])
+        # logger.info(f"preprocess_images - images preprocessed - {images.shape}")
         images = images.transpose(0, 3, 1, 2).astype(np.float32)
 
         return images
@@ -68,6 +70,7 @@ class OnnxPersonReID:
         since = time.time()
         
         images = self.preprocess_images(images)
+        # logger.info(f"get_embeddings - {images.shape} - {time.time()-since}")
         embeddings = self.person_reid.run(None, {self.input_name: images})[0]
         return embeddings, time.time()-since
         
