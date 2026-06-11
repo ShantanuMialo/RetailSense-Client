@@ -38,6 +38,7 @@ class ProcessData:
                         config.GENDER_CLASSIFIER,
                         config.GENDER_CLASSIFIER_FACE_IMG,
                         config.PERSON_REID,
+                        config.PERSON_REID_IMG_SIZE,
                         config.IMAGE_SIZE,
                         config.FACE_RECOGNIZER_MODEL,
                         config.FACE_DETECTION_MODEL,
