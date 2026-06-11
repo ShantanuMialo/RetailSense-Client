@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # os.chdir(dname)
 
 class Model:
-    def __init__(self, object_detector=None, gender_classifier=None, gender_face_classifier_flag=False, person_reid=None, \
+    def __init__(self, object_detector=None, gender_classifier=None, gender_face_classifier_flag=False, person_reid=None, person_reid_img_size=(128, 256)\
                  image_size=640, face_reg_model_path=None, face_det_model_path=None, face_det_model_threshold=0.7, \
                     fer_model_path=None, fer_model_threshold=0.5, fer_side_face_threshold=0.2, \
                         fer_engagement_model_path=None,
@@ -30,12 +30,12 @@ class Model:
 
         self.gender_face_classifier_flag = gender_face_classifier_flag
 
-        self.load_models(object_detector, gender_classifier, person_reid, image_size, \
+        self.load_models(object_detector, gender_classifier, person_reid, person_reid_img_size, image_size, \
                          face_reg_model_path, face_det_model_path, face_det_model_threshold, \
                             fer_model_path, fer_model_threshold, fer_side_face_threshold, \
                                 fer_engagement_model_path, fr_flag, person_reid_flag, fer_flag, age_n_gender_flag)
     
-    def load_models(self, object_detector, gender_classifier, person_reid=None, \
+    def load_models(self, object_detector, gender_classifier, person_reid=None, person_reid_img_size=(128, 256),\
                     image_size=640, face_reg_model_path=None, face_det_model_path=None, face_det_model_threshold=0.7, \
                         fer_model_path=None, fer_model_threshold=0.5, fer_side_face_threshold=0.2, \
                             fer_engagement_model_path=None, fr_flag=False, person_reid_flag=False, fer_flag=False, age_n_gender_flag=False):
@@ -52,7 +52,7 @@ class Model:
 
         if person_reid is not None and person_reid_flag:
             logger.info(f"loading person_reid model")
-            self.person_reid = PersonReID(person_reid)
+            self.person_reid = PersonReID(person_reid, img_size=person_reid_img_size)
 
         if face_det_model_path and (fr_flag or fer_flag or (age_n_gender_flag and self.gender_face_classifier_flag)):
             logger.info(f"loading face det model")

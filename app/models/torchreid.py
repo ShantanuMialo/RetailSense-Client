@@ -74,7 +74,6 @@ class OnnxPersonReID:
         embeddings = self.person_reid.run(None, {self.input_name: images})[0]
         return embeddings, time.time()-since
         
-    
 if __name__ == "__main__":
     from yolo import ObjectDetector
     

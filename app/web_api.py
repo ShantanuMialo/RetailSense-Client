@@ -49,7 +49,7 @@ logger.info("CRUD blueprint registered | prefix=/crudtest/v1")
 
 db = Database()
 
-torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", './frozen_models/osnet_ain_x1_0_imagenet.onnx')
+torchreid_obj = torchreid_person_types.Person( "./frozen_models/yolo11n.pt", main_config.PERSON_REID, main_config.PERSON_REID_IMG_SIZE)
 LLM_API_URL = os.getenv('LLM_API_URL')
 
 app.config['SECRET_KEY'] = 'samplesecretkey'

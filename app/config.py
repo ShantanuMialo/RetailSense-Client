@@ -55,8 +55,9 @@ GENDER_CLASSIFIER_FACE_IMG = True
 
 # Person ReID PARAMETERS
 PERSON_TYPE_DATA_FLAG = True # to run and load the person type model
-PERSON_REID = './frozen_models/osnet_ain_x1_0_imagenet.onnx' # osnet_x1_0_market1501.onnx' #
+PERSON_REID = './frozen_models/osnet_x1_0_market1501.onnx' # osnet_x1_0_market1501.onnx' # osnet_ain_x1_0_imagenet.onnx
 PERSON_REID_similarity_threshold = 0.3
+PERSON_REID_IMG_SIZE = (128, 256) #(256, 128) for imagenet # (128, 256) for market1501
 
 IMAGE_SIZE = 320
 
