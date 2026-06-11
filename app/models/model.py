@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # os.chdir(dname)
 
 class Model:
-    def __init__(self, object_detector=None, gender_classifier=None, gender_face_classifier_flag=False, person_reid=None, person_reid_img_size=(128, 256)\
+    def __init__(self, object_detector=None, gender_classifier=None, gender_face_classifier_flag=False, person_reid=None, person_reid_img_size=(128, 256),\
                  image_size=640, face_reg_model_path=None, face_det_model_path=None, face_det_model_threshold=0.7, \
                     fer_model_path=None, fer_model_threshold=0.5, fer_side_face_threshold=0.2, \
                         fer_engagement_model_path=None,

@@ -4,4 +4,4 @@ from web_api import app
 #export DATABASE_URL='postgresql://mialo:admin123@0.0.0.0:5432/retailsense_client'
 
 if __name__ == "__main__":
-    app.run(debug=True, host='0.0.0.0', port=9980)
+    app.run(debug=True, host='0.0.0.0', port=9990)
