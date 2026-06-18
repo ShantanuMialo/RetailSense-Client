@@ -5601,7 +5601,7 @@ class Database:
                 result.append(event_dict)
                 
             return result
-        
+         
         except Exception as e:
             logger.exception(f"Error fetching events by date and behaviours - {e}")
             
@@ -7805,3 +7805,117 @@ class Database:
         finally:
             session.close()
             
+
+
+    def get_customer_dwell_logs(self, store_id, target_date='2026-06-12'):
+        """
+        Retrieves customer dwell zone events by filtering out employee events,
+        along with their person embeddings.
+        """
+        session = self.Session()
+        try:
+            if isinstance(target_date, str):
+                target_date = datetime.datetime.strptime(target_date, "%Y-%m-%d").date()
+            
+            # Query Events joined with EventsPersonEmbeddings to get person embeddings
+            dwell_query = session.query(Events, EventsPersonEmbeddings).outerjoin(
+                EventsPersonEmbeddings,
+                Events.id == EventsPersonEmbeddings.event_id
+            ).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 2,
+                Events.is_deleted == False,
+                func.date(Events.event_date) == target_date
+            )
+            dwell_rows = dwell_query.all()
+            
+            # Map query tuples to dictionaries and attach embeddings
+            dwell_events = []
+            for event, emb in dwell_rows:
+                event_dict = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
+                event_dict['event_person_embedding'] = None
+                if emb:
+                    event_dict['event_person_embedding'] = emb.embedding
+                dwell_events.append(event_dict)
+            
+            visitors_ref_ids = [event['reference_no'] for event in dwell_events if event['reference_no']]
+            if not visitors_ref_ids:
+                return []
+                
+            # Query employee reference numbers (behaviour_id = 6)
+            employee_query = session.query(Events.reference_no).filter(
+                Events.store_id == store_id,
+                Events.behaviour_id == 6,
+                Events.is_deleted == False,
+                func.date(Events.event_date) == target_date,
+                Events.reference_no.in_(visitors_ref_ids),
+                Events.event_metadata['person_type'].astext.isnot(None),
+                Events.event_metadata['person_type'].astext != 'other'
+            )
+            employee_ref_ids = {row[0] for row in employee_query.all()}
+            
+            customer_events = [
+                event for event in dwell_events 
+                if event['reference_no'] not in employee_ref_ids
+            ]
+            return customer_events
+        except Exception as e:
+            logger.exception(f"Error in get_customer_dwell_logs: {e}")
+            return []
+        finally:
+            session.close()
+
+    def get_dwell_logs_with_embeddings(self, store_id=18, date="2026-06-12", zone_ids=None):
+        
+        if date is None:
+            date = datetime.date.today()
+        
+        session = self.Session()
+        
+        try:
+
+            query = session.query(Events, EventsPersonEmbeddings).outerjoin(
+                EventsPersonEmbeddings,
+                Events.id == EventsPersonEmbeddings.event_id
+            ).filter(
+                Events.is_deleted == False,
+                Events.behaviour_id==2
+            )
+            
+            if date:
+                query = query.filter(func.date(Events.event_date) == date)
+                
+            if store_id:
+                query = query.filter(Events.store_id == store_id)
+            
+            if zone_ids:
+                query = query.filter(Events.zone_id.in_(zone_ids))
+            
+            rows = query.all()
+            
+            result = []
+            for event, emb in rows:
+                event_dict = {c.name: getattr(event, c.name) for c in Events.__table__.columns}
+                event_dict['event_person_embedding'] = None
+                if emb:
+                    event_dict['event_person_embedding'] = emb.embedding
+                else:
+                    logger.info(f"get_dwell_logs_with_embeddings - no embeddings - {event.id}")
+                result.append(event_dict)
+                
+            return result
+         
+        except Exception as e:
+            logger.exception(f"Error fetching dwell logs with embeddings - {e}")
+            
+            return []
+        
+        finally:
+            session.close()
+   
+
+   
+
+
+
+   

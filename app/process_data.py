@@ -18,7 +18,7 @@ import networkx as nx
 import random
 from sklearn.preprocessing import normalize
 from sklearn.metrics.pairwise import cosine_similarity
-from collections import Counter
+from collections import Counter, defaultdict
 
 import config
 logging.basicConfig(
@@ -28,28 +28,30 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 from database_config import Database
-from models.model import Model
 
 class ProcessData:
-    def __init__(self):
+    def __init__(self, load_model=True):
         logger.info(f"Initializing ProcessData DB and Model - Started")
         self.db = Database()
-        self.rb = Model(None,
-                        config.GENDER_CLASSIFIER,
-                        config.GENDER_CLASSIFIER_FACE_IMG,
-                        config.PERSON_REID,
-                        config.PERSON_REID_IMG_SIZE,
-                        config.IMAGE_SIZE,
-                        config.FACE_RECOGNIZER_MODEL,
-                        config.FACE_DETECTION_MODEL,
-                        config.FACE_DETECTION_THRESH,
-                        config.FER_MODEL,
-                        config.FER_MODEL_THRESHOLD,
-                        config.FER_SIDE_FACE_THRESHOLD,
-                        config.FER_ENGAGEMENT_MODEL,
-                        config.FR_FLAG, config.PERSON_TYPE_DATA_FLAG,
-                        config.FER_FLAG, config.AGE_N_GENDER_FLAG
-        )
+        self.rb = None
+
+        # if load_model:
+            # self.rb = Model(None,
+            #                 config.GENDER_CLASSIFIER,
+            #                 config.GENDER_CLASSIFIER_FACE_IMG,
+            #                 config.PERSON_REID,
+            #                 config.PERSON_REID_IMG_SIZE,
+            #                 config.IMAGE_SIZE,
+            #                 config.FACE_RECOGNIZER_MODEL,
+            #                 config.FACE_DETECTION_MODEL,
+            #                 config.FACE_DETECTION_THRESH,
+            #                 config.FER_MODEL,
+            #                 config.FER_MODEL_THRESHOLD,
+            #                 config.FER_SIDE_FACE_THRESHOLD,
+            #                 config.FER_ENGAGEMENT_MODEL,
+            #                 config.FR_FLAG, config.PERSON_TYPE_DATA_FLAG,
+            #                 config.FER_FLAG, config.AGE_N_GENDER_FLAG
+            # )
         logger.info(f"Initializing ProcessData DB and Model - Completed")
 
     def get_person_embeddings(self, frames, person_bboxes):
@@ -581,8 +583,374 @@ class ProcessData:
         else:
             print("[-] No clusters with size >= 2 found to calculate intra-cluster distances.")
         print("=" * 80 + "\n")
+ 
+    def _parse_customer_event_metadata(self, metadata):
+        if not metadata:
+            return {}
+        if isinstance(metadata, dict):
+            return metadata
+        if isinstance(metadata, str):
+            try:
+                return json.loads(metadata)
+            except Exception:
+                try:
+                    return eval(metadata)
+                except Exception:
+                    return {}
+        return {}
 
+    def _parse_customer_event_embeddings(self, embedding):
+        if not embedding:
+            return []
+        try:
+            if isinstance(embedding, str):
+                emb_list = eval(embedding)
+            else:
+                emb_list = list(embedding)
 
+            if len(emb_list) > 0:
+                if not isinstance(emb_list[0], (list, np.ndarray)):
+                    emb_list = [emb_list]
+                return emb_list
+        except Exception:
+            logger.exception("Failed parsing customer event embedding")
+        return []
+
+    def get_grouped_customer_dwell_logs(self, store_id, target_date='2026-06-12', threshold_seconds=60, best_eps=0.02):
+        """
+        Groups customer logs chronologically by from_time and performs DBSCAN clustering.
+        """
+        import json
+        from collections import defaultdict, Counter
+        from sklearn.cluster import DBSCAN
+        from sklearn.preprocessing import normalize
+        from dateutil.parser import parse as dateutil_parse
+        import numpy as np
+
+        customer_logs = self.db.get_customer_dwell_logs(store_id, target_date)
+        if not customer_logs:
+            return {}
+
+        # Safe helper to parse event metadata (handles dict/str/None)
+        def parse_metadata(metadata):
+            if not metadata:
+                return {}
+            if isinstance(metadata, str):
+                try:
+                    return json.loads(metadata)
+                except:
+                    try:
+                        return eval(metadata)
+                    except:
+                        return {}
+            return metadata
+
+        # Safe helper to parse embeddings
+        def parse_embedding(embedding):
+            if not embedding:
+                return []
+            try:
+                if isinstance(embedding, str):
+                    emb_list = eval(embedding)
+                else:
+                    emb_list = list(embedding)
+                if len(emb_list) > 0:
+                    if not isinstance(emb_list[0], (list, np.ndarray)):
+                        emb_list = [emb_list]
+                    return emb_list
+            except:
+                pass
+            return []
+
+        # Separate logs by person (reference_no)
+        logs_by_person = defaultdict(list)
+        for log in customer_logs:
+            ref_no = log.get('reference_no')
+            if ref_no:
+                logs_by_person[ref_no].append(log)
+
+        grouped_result = {}
+
+        for ref_no, logs in logs_by_person.items():
+            def get_from_time(l):
+                meta = parse_metadata(l.get('event_metadata'))
+                from_time_str = meta.get('from_time')
+                if from_time_str:
+                    try:
+                        return dateutil_parse(from_time_str)
+                    except:
+                        pass
+                return datetime.datetime.combine(l.get('event_date'), l.get('event_time'))
+
+            sorted_logs = sorted(logs, key=get_from_time)
+            
+            # Group chronologically (gap <= threshold_seconds)
+            time_groups = []
+            current_group = []
+            for log in sorted_logs:
+                if not current_group:
+                    current_group.append(log)
+                else:
+                    prev_log = current_group[-1]
+                    prev_metadata = parse_metadata(prev_log.get('event_metadata'))
+                    prev_to_str = prev_metadata.get('to_time')
+                    
+                    curr_metadata = parse_metadata(log.get('event_metadata'))
+                    curr_from_str = curr_metadata.get('from_time')
+                    
+                    if prev_to_str and curr_from_str:
+                        try:
+                            prev_to = dateutil_parse(prev_to_str)
+                            curr_from = dateutil_parse(curr_from_str)
+                            gap = (curr_from - prev_to).total_seconds()
+                            if gap <= threshold_seconds:
+                                current_group.append(log)
+                            else:
+                                time_groups.append(current_group)
+                                current_group = [log]
+                        except:
+                            time_groups.append(current_group)
+                            current_group = [log]
+                    else:
+                        time_groups.append(current_group)
+                        current_group = [log]
+            if current_group:
+                time_groups.append(current_group)
+                
+            # Perform DBSCAN clustering inside chronological groups
+            person_groups = []
+            for group in time_groups:
+                group_embeddings = []
+                embedding_to_log = []
+                
+                for log in group:
+                    emb_list = parse_embedding(log.get('event_person_embedding'))
+                    for emb in emb_list:
+                        group_embeddings.append(emb)
+                        embedding_to_log.append(log)
+                
+                if len(group_embeddings) > 0:
+                    try:
+                        norm_embeddings = normalize(group_embeddings, norm='l2')
+                        db = DBSCAN(eps=best_eps, min_samples=1, metric='cosine')
+                        labels = db.fit_predict(norm_embeddings)
+                        
+                        if len(labels) != len(embedding_to_log):
+                            logger.info(f"DBSCAN labels mismatch for reference_no {ref_no}")
+                            continue
+                        
+                        log_labels = defaultdict(list)
+                        for label, log in zip(labels, embedding_to_log):
+                            log_labels[log['id']].append(label)
+                            
+                        log_consensus_label = {}
+                        for log_id, lbls in log_labels.items():
+                            log_consensus_label[log_id] = Counter(lbls).most_common(1)[0][0]
+                            
+                        cluster_groups = defaultdict(list)
+                        for log in group:
+                            lbl = log_consensus_label.get(log['id'], -1)
+                            cluster_groups[lbl].append(log)
+                            
+                        for lbl, sub_group in cluster_groups.items():
+                            person_groups.append(sub_group)
+                    except:
+                        person_groups.append(group)
+                else:
+                    person_groups.append(group)
+            
+            # Filter out groups with only 1 log, and print warning
+            filtered_groups = []
+            for g in person_groups:
+                if len(g) > 1:
+                    filtered_groups.append(g)
+                else:
+                    print(f"insufficient logs for reference_no: {ref_no}")
+                    
+            if filtered_groups:
+                grouped_result[ref_no] = filtered_groups
+
+        return grouped_result  
+    
+    def cluster_and_mark_customers(self, store_id, target_date='2026-06-12', threshold_seconds=60, best_eps=0.02):
+        grouped_data = self.get_grouped_customer_dwell_logs(
+            store_id=store_id,
+            target_date=target_date,
+            threshold_seconds=threshold_seconds,
+            best_eps=best_eps
+        )
+
+        if not grouped_data:
+            print("No verified customer dwell groups found")
+            return []
+
+        all_logs = []
+        for ref_no, groups in grouped_data.items():
+            for group in groups:
+                all_logs.extend(group)
+
+        def parse_embedding(embedding):
+            if not embedding:
+                return []
+            try:
+                emb_list = eval(embedding) if isinstance(embedding, str) else list(embedding)
+                if emb_list and not isinstance(emb_list[0], (list, np.ndarray)):
+                    emb_list = [emb_list]
+                return emb_list
+            except Exception as e:
+                logger.exception(f"failed to parse embedding: {e}")
+                return []
+
+        def parse_metadata(metadata):
+            if not metadata:
+                return {}
+
+            if isinstance(metadata, dict):
+                return metadata
+
+            if isinstance(metadata, str):
+                try:
+                    return json.loads(metadata)
+                except Exception:
+                    try:
+                        return eval(metadata)
+                    except Exception:
+                        return {}
+
+            return {}
+        
+        def parse_image_paths(image_paths):
+            if not image_paths:
+                return []
+            try:
+                return eval(image_paths) if isinstance(image_paths, str) else image_paths
+            except Exception:
+                return image_paths
+
+        embeddings = []
+        embedding_to_log = []
+
+        for log in all_logs:
+            for emb in parse_embedding(log.get("event_person_embedding")):
+                embeddings.append(emb)
+                embedding_to_log.append(log)
+
+        if not embeddings:
+            print("No embeddings found for verified customer logs")
+            return []
+
+        labels = self.process_DBSCAN_clustering(np.array(embeddings), best_eps)
+
+        if len(labels) != len(embedding_to_log):
+            logger.info("DBSCAN labels mismatch")
+            return []
+
+        event_labels = defaultdict(list)
+        event_log_by_id = {}
+
+        for label, log in zip(labels, embedding_to_log):
+            event_id = log.get("id")
+            if not event_id:
+                continue
+            event_labels[event_id].append(int(label))
+            event_log_by_id[event_id] = log
+
+        cluster_groups = defaultdict(list)
+
+        for event_id, event_label_list in event_labels.items():
+            consensus_label = Counter(event_label_list).most_common(1)[0][0]
+            cluster_groups[consensus_label].append(event_log_by_id[event_id])
+
+        result = []
+
+        for label, logs in cluster_groups.items():
+            if len(logs) <= 1:
+                continue
+
+            cluster_logs = []
+
+            for log in logs:
+                metadata = parse_metadata(log.get("event_metadata"))
+
+                cluster_logs.append({
+                    "event_id": log.get("id"),
+                    "reference_no": log.get("reference_no"),
+                    "image_paths": parse_image_paths(log.get("image_paths")),
+                    "from_time": metadata.get("from_time"),
+                    "to_time": metadata.get("to_time")
+                })
+
+            result.append({
+                "cluster_label": int(label),
+                "logs": cluster_logs
+            })
+
+        return result
+       # return result
+    """
+            embeddings = []
+        embedding_to_log = []
+
+        for log in all_logs:
+            emb_list = parse_embedding(log.get('event_person_embedding'))
+
+            if not emb_list:
+                print(f"No embedding found for log_id: {log.get('id')}")
+                continue
+
+            for emb in emb_list:
+                embeddings.append(emb)
+                embedding_to_log.append(log)
+
+        if not embeddings:
+            print("No embeddings found for dwell logs")
+            return []
+
+        labels = self.process_DBSCAN_clustering(np.array(embeddings), best_eps)
+
+        if len(labels) != len(embedding_to_log):
+            logger.info("DBSCAN labels mismatch in cluster_and_mark_customers")
+            return []
+
+        cluster_groups = defaultdict(list)
+
+        for label, log in zip(labels, embedding_to_log):
+            cluster_groups[int(label)].append(log)
+
+        result = []
+
+        for label, logs in cluster_groups.items():
+            if len(logs) <= 1:
+                for log in logs:
+                    print(f"insufficient logs for reference_no: {log.get('reference_no')}")
+                continue
+
+            proposed_unique_reference_no = f"{store_id}_customer_cluster_{label}_{int(time.time())}"
+
+            cluster_logs = []
+
+            for log in logs:
+                cluster_logs.append({
+                    "event_id": log.get('id'),
+                    "reference_no": log.get('reference_no'),
+                    "old_unique_reference_no": log.get('unique_reference_no'),
+                    "new_unique_reference_no": proposed_unique_reference_no,
+                    "image_paths": log.get('image_paths'),
+                    "zone_id": log.get('zone_id'),
+                    "camera_id": log.get('camera_id'),
+                    "event_date": str(log.get('event_date')),
+                    "event_time": str(log.get('event_time'))
+                })
+
+            result.append({
+                "cluster_label": int(label),
+                "unique_reference_no": proposed_unique_reference_no,
+                "total_logs": len(cluster_logs),
+                "logs": cluster_logs
+            })
+
+    """
+    
     def start(self):
                 
         if config.UNIQUE_VISITORS_FLAG:
@@ -610,24 +978,27 @@ class ProcessData:
             
         if config.staff_customer_interaction_flag:
             self.process_staff_interactions()
+                  
 
 if __name__ == "__main__":
     obj = ProcessData()
+    obj.cluster_and_mark_customers()
     # scheduler = BackgroundScheduler()
 
     # scheduler.add_job(obj.start, 'interval', hours=config.process_data_interval_in_hr,
-    #                   max_instances=1, coalesce=True, misfire_grace_time=None
-    #                   )
+    #                    max_instances=1, coalesce=True, misfire_grace_time=None
+    #                    )
         
     # if scheduler.get_jobs():
-    #     scheduler.start()
-    loop_timestamp = time.time()
+    #      scheduler.start()
+    # loop_timestamp = time.time()
 
-    if config.UNIQUE_VISITORS_FLAG:
-        while True:
-            # process the logs and save the person_embeddings
-            obj.process_person_embeddings()
+    # if config.UNIQUE_VISITORS_FLAG:
+    #      while True:
+    #          # process the logs and save the person_embeddings
+    #          obj.process_person_embeddings()
 
-            if time.time() - loop_timestamp >= config.process_data_interval_in_hr * 3600:
-                obj.start()
-                loop_timestamp = time.time()
+    #          if time.time() - loop_timestamp >= config.process_data_interval_in_hr * 3600:
+    #              obj.start()
+    #              loop_timestamp = time.time()
+    

@@ -1,6 +1,8 @@
 *.pyc
 *.db
 *.log
+*.dump
+data/
 obfuscated/
 app/data/
 *.jpg
